@@ -8,6 +8,13 @@
       "when": 1795838215649,
       "tag": "0000_recreate_aura_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795872578783,
+      "tag": "0001_restrict_avatar_reads",
+      "breakpoints": true
     }
   ]
 }
