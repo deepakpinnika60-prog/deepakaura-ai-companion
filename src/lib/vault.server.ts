@@ -6,7 +6,6 @@
  */
 const TTL_MS = 5 * 60 * 1000;
 let lastLoad = 0;
-let inflight: Promise<void> | null = null;
 const fromVault = new Set<string>();
 
 export function applyVaultKeys(keys: Record<string, unknown>, env: Record<string, string | undefined>): string[] {
@@ -49,9 +48,16 @@ async function load(): Promise<void> {
   lastLoad = Date.now();
 }
 
-/** Make sure vault keys are in memory. Cheap when cached; never throws. */
+/**
+ * Make sure vault keys are in memory. Cheap when cached; never throws.
+ * Each request runs its own load — Cloudflare Workers reject awaiting a promise
+ * created by another request, so a shared in-flight promise crashed page loads.
+ */
 export async function ensureVaultKeys(): Promise<void> {
   if (Date.now() - lastLoad < TTL_MS) return;
-  if (!inflight) inflight = load().finally(() => { inflight = null; });
-  await inflight;
+  try {
+    await load();
+  } catch (e) {
+    console.warn("[vault] load failed", (e as Error).message);
+  }
 }
