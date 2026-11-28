@@ -6,9 +6,9 @@ import {
   useRouter,
   HeadContent,
   Scripts,
-  type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -35,11 +35,12 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: ErrorComponentProps) {
+function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    import("@/lib/errorAlert").then((m) => m.sendErrorAlert(error, "page-crash"));
   }, [error]);
 
   return (
@@ -75,33 +76,35 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
-    // Each content route, / included, must still set its own head(). Never add og:image or
-    // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "AURA — Intelligent Autonomous Platform" },
+      { name: "description", content: "A unified autonomous AI platform for intelligent work, creative synthesis, and workflow automation." },
+      { name: "author", content: "Deepak" },
+      { property: "og:title", content: "AURA — Intelligent Autonomous Platform" },
+      { property: "og:description", content: "A unified autonomous AI platform for intelligent work, creative synthesis, and workflow automation." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:title", content: "AURA — Intelligent Autonomous Platform" },
+      { name: "twitter:description", content: "A unified autonomous AI platform for intelligent work, creative synthesis, and workflow automation." },
     ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&family=Exo+2:wght@200;300;400;500;600&display=swap" },
+      { rel: "icon", type: "image/png", href: "/favicon.png?v=halo" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=halo" },
     ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
-  errorComponent: ErrorComponent,
+  errorComponent: (props) => <ErrorComponent error={props.error as Error} reset={props.reset} />,
 });
 
 function RootShell({ children }: { children: ReactNode }) {
@@ -121,10 +124,29 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  useEffect(() => {
+    import("@/lib/errorAlert").then((m) => m.installErrorAlerts());
+    // Phone app: a tap on a "MAX finished" notification opens that task.
+    import("@/lib/maxPush").then((m) => m.listenForPushTaps()).catch(() => {});
+  }, []);
+
+  // AURA Desktop app opens the site with ?auraPair=CODE — pair automatically, no manual steps.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get("auraPair");
+    if (!code) return;
+    url.searchParams.delete("auraPair");
+    window.history.replaceState(null, "", url.toString());
+    import("@/lib/auraDesktop").then(({ pairDesktop, desktopToken }) => {
+      if (!desktopToken()) pairDesktop(code).catch(() => {});
+    });
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <Toaster position="top-center" theme="dark" richColors />
     </QueryClientProvider>
   );
 }

@@ -1,0 +1,77 @@
+# Tasks
+- [x] Meetings: faster status checks, answers when called "aura" (no @), leaner chat replies, honest notes when nobody spoke, fresh two-pane design — phone/laptop checked; no live Meet call run.
+- [x] Free daily-limit badges hidden next to MAX/Meetings (limits still work in background).
+- [x] MAX shows one "working" status.
+- [x] Chat: "send email to X saying Y" sends from the user's own connected Gmail — a real send not run.
+- [x] MAX: small tasks skip the planner; self-check only for big plans.
+- [x] MAX phone screen locked from sliding sideways — checked at phone size.
+- [x] Share links use auramax.space.
+- [x] MAX "Turn off link" removed.
+- [x] Abandoned phone GUI operator + AURA Studio code removed; typecheck clean, 268 tests pass.
+- [x] Live personalities (Veronica, Friday, Edith…) know what AURA is and answer about it instead of asking the user — 16 Live tests pass; not tried in a real voice call.
+- [x] Telegram error alerts in plain words: what broke, which user (email), which screen, what to do; /__l5e noise dropped — 6 tests pass; no real alert sent.
+- [x] Laptop/desktop adaptive with a full left sidebar; phone home rebuilt (Voice/MAX/Meetings chips + compact idea list) — signed-in phone/laptop/wide checked, no sideways scroll.
+- [x] Meetings home rebuilt with cards (join box + 3 steps, calendar, record in room, tidy list); meeting notes screen and all actions kept — phone/laptop checked.
+- [x] Plugins: removed Intercom, Neon, PayPal, Cloudflare Docs; added Exa Search (no sign-in), ClickUp, Airtable, Buffer — official links answer; sign-in for the new ones not tried.
+- [x] Work steps only in MAX (removed from chat); free daily limits 5 meetings + 3 MAX (no end date); new upgrade popup opens when MAX/Meetings/images/files limits hit and from Ultra buttons — popup checked phone/laptop; a real limit hit not run.
+- [x] Home screen adaptive for laptop and phone like the login screen (laptop side rail, readable phone cards).
+- [x] Meetings: Join feels instant (card + status right away); bot join time itself is the bot service's.
+- [ ] Verify the 10 Meetings checks signed in as Deepak — waiting on a live Meet call (bot admission can't be tested without one).
+- [x] Remove MAX "Do it in your apps" card.
+- [x] Free daily allowance for MAX and Meetings (now 3 MAX + 5 Meetings a day, no end date).
+- [x] Restyle MAX "Send to" (WhatsApp/Telegram/Email/Slack/Teams) bar shown after a result.
+- [x] Stylish dark code/prompt copy box in chat.
+- [x] (Replaced) Work steps moved to MAX only; chat shows "Thinking…" again.
+- [x] MAX page reorganized for first-time users: one clear question + typing box, popular-task chips, 3-step 'how it works', 'Your tasks' list, plain-named job categories with a one-line explanation, employee panel with start buttons first and details folded away. Laptop/phone checked signed-in, no sideways scrolling.
+- [x] MAX Autopilot: employees email the people you name in the task as soon as the work is done (no tap), plus 'Approve & send all' for the rest; already-sent emails show as Sent. Switch and composer verified signed-in; 8 rule tests pass; a real unattended send was not run.
+- [x] MAX closes the loop without Gmail: approved emails send from AURA's own address (replies reach the user; only addresses the task proposed, once each, 30/day), drafts open the mail app, and result tables download as an Excel spreadsheet. 23 rule tests pass, typecheck clean; a real email send was not run.
+- [x] Big-model features: deep document retrieval (long files kept whole, exact-word + meaning search, neighbouring passages, used by chat and MAX), MAX plan self-check before work, Web Operator eyes (look action + automatic look when stuck). Multi-agent teams and the cloud computer already existed. Real vision read and real plan critic verified; signed-in library search not run end-to-end (no test account available).
+- [x] MAX Digital Employees: 8 roles from the blueprint (SOP, deliverables, approval limits, KPIs, saved setup), Receive→Report cycle strip, forced Verify step, approval queue (Web Operator / Gmail send or draft / decisions). Real Logistics and Customer Support runs finished; Web Operator hand-off verified; Gmail send not verified (Google sign-in app not set up in this workspace).
+- [ ] Open Google plugins in full detail pages and give each catalog plugin three distinct interactive code-rendered previews.
+- [ ] Further refine Meetings layout and check desktop/phone; preserve meeting actions.
+- [ ] Verify current Lovable personal-account connection support and explain confirmed requirements; never use an owner's key for other users.
+- [x] Refresh Meetings presentation with MAX-inspired headings, visual symbols and reduced-motion-aware animations; signed-in saved notes, checkbox state, transcript search, question selection and phone/desktop verified. Preview clean; no paid bot or AI call run. src/main.tsx is absent, so reported error is not reproducible. Existing cloud action-item sync did not verify; meeting logic left unchanged for this presentation-only request.
+- [x] Elevate MAX's interface: editorial workspace, illustrated task ideas, clearer activity and refined task results; signed-in categories, idea selection, activity and phone history verified; 30 tests pass, preview clean. No paid generation task run. Reported menuRef does not exist in current source.
+- [x] MAX vs Muse/Dots/Grok Bot: parallel research agents, mid-task steering, attach your files, AURA memory, daily/weekly repeats that show what changed, suggested next tasks — real file-analysis task, steering, and repeat start verified.
+- [x] MAX: reads connected apps (read-only) inside tasks — real GitHub task verified; source ranking, deep page reading, second search engine; Share link on/off; Sources cards; phone layout (bottom typing box, filters, progress bars).
+- [x] MAX: reliable search via Tavily (free engines as backup) — real iPhone 16 vs Galaxy S25 task now reads Cashify/Gadgets360/91mobiles with real ₹ prices instead of Wikipedia; 5 rule tests pass.
+- [x] MAX: fact cross-check — every price/percentage in the answer is matched against the sites read (2+ sites / one site / calculated / not found), disagreements shown side by side; phone alert when a task finishes while AURA is in the background.
+- [x] MAX: "Do it in your apps" — suggests actions in connected apps (real GitHub task got issue + file suggestions); each runs only after Approve.
+- [x] MAX: Telegram "task finished" alerts that work with AURA fully closed (signed 30-min link code) — needs publishing, then Deepak taps Start in Telegram to confirm delivery.
+- [ ] MAX phone notifications (Muse/Dots style) — built and switched off until Deepak connects Firebase (connect card was declined) and adds GOOGLE_SERVICES_JSON to GitHub secrets, then rebuilds the APK.
+- [x] MAX big projects: up to 12 steps, several section writers + real files, reviewer adds summary/corrections on top of all sections.
+- [ ] MAX in Gmail / Calendar / Drive (each user's own account; read in tasks, send/create after Approve) — built, hidden until Deepak creates the Google sign-in app (setup card was declined).
+- [x] MAX: Send to WhatsApp / Telegram / Email / Slack / Teams (webhook links limited to Slack and Teams addresses).
+- [x] Build MAX in place of the hamburger-menu Resume Builder entry: Lead/Researcher/Analyst/Writer/Reviewer team, durable background runs (Inngest + 3-min safety schedule + open page), live progress, stop/delete; three real signed-in tasks finished end-to-end; 12 rule tests pass.
+- [ ] MAX: register the background runner with Inngest after publishing (sync https://deepakaura.lovable.app/api/public/inngest); until then the 3-minute schedule keeps tasks moving.
+- [x] Remove Resume Builder completely; retire AURA Flash (old Flash subscribers count as Ultra); MAX and Web Operator Ultra-only; MAX redesigned task-first (Muse/Dots style) for phone and laptop — 133 tests pass, signed-in phone/laptop screens checked.
+- [x] MAX personal cloud computer (E2B): real Python, charts, Excel/Word files, self-healing retry, follow-ups that remember earlier results, Word/PDF export — real budget task + follow-up finished end-to-end.
+- [x] Make Live camera opt-in on every opening and prevent screen-sharing fallback from enabling it; add media-consent regression tests.
+- [x] Preserve all completed plugin lookup results at the chaining limit and prevent blank AI summaries from hiding actual tool results.
+- [x] Verify Live camera off/on with authenticated phone-sized browser and test camera; real Gemini session reaches Listening. GitHub profile and Microsoft Learn chat lookups return 200; 33 focused tests and build pass. Reported utils.ts undefined error is not present in current source.
+- [ ] Finish promotion readiness: real human speech/barge-in and physical-phone checks need the user; Notion is unconnected and Canva consent is pending; Hugging Face chat returns a provider/planning failure after unsupported-action recheck, so full plugin parity is not verified.
+- [x] Move REST services out of Plugins into signed-in ordinary-chat grounding without @ mentions; 21 focused tests pass and build OK. Picker removal verified. Real ordinary-chat request returns 200 but answer remains empty during checks; provider failures/rate limits prevent end-to-end confirmation.
+- [x] Add Frankfurter, Open Library and Free Dictionary from public-apis; 19 focused tests and build pass, all three signed-in real lookups return 200, picker lists all three, and chat conversion returns 9,425 INR for 100 USD. Reported src/pages/NotFound.tsx does not exist in this project.
+- [x] Implement registered Canva MCP OAuth, PKCE, Basic token exchange/refresh, official transport and credential isolation; 16 focused tests and build pass. Signed-in UI Connect opens Canva authorization and stores pending status.
+- [ ] Verify Canva consent and real design search — Canva blocks the automated authorization browser; user must finish Canva sign-in/consent, then tools can be tested.
+- [x] Sweep plugin discovery across connection, callback, chat, picker and direct Actions; fix pagination/cap and OAuth picker refresh; 10 focused tests and build pass. Repeat chat browser check timed out; earlier signed-in profile/search/cancellation checks passed.
+- [x] Fix GitHub tool discovery; signed-in profile and repository search, desktop/mobile result, approval cancellation, and connection reload verified; eight focused tests pass.
+- [x] Implement GitHub plugin OAuth; six focused tests pass, signed-in connection returns GitHub authorization, and invalid callbacks are rejected.
+- [x] Verify GitHub tools after real authorization — existing user connection exposes 46 tools; profile and repository search succeed.
+- [x] Add key-free public plugins and connected-app @ selection; five real public connections and Microsoft Learn search verified.
+- [x] Verify signed-in GitHub plugin chat and phone-sized result display with the requesting account.
+- [ ] Run bounded, non-destructive AURA security probes and report confirmed weaknesses.
+- [x] Securely save the separate Gemini coding key.
+- [x] Isolate coding generation and verification from the chatbot credential.
+- [x] Verify dedicated coding credential routing with automated tests.
+- [ ] Verify a live website build — blocked by Gemini not responding within the direct provider test timeout.
+- [x] AURA Ultra Web Operator: research/compare, price/ticket watches + hourly checks, live step card in chat.
+- [x] Web Operator clicking & form filling in a real cloud browser.
+- [x] Web Operator: AURA Ultra only; take-control for password/OTP/card/UPI; tested shopping, Wikipedia, form, login, Telugu weather, news, price watch.
+- [x] Web Operator live view: AURA cursor on the exact element, live captions, timeline + replay, full-screen watch, mid-task Take control and new instructions.
+- [x] Web Operator: Routines — repeat any task automatically (daily/weekdays/weekly), "Repeat this automatically" button, My routines list, results pop up on next open (beats ChatGPT scheduled tasks + Mariner teach & repeat).
+- [x] Web Operator: stress-tested with big multi-step tasks (multi-category search, every-page counting in Tenglish, multi-site laptop compare, tricky form, add-to-cart, events with dates); fixed busy-AI stalls, star ratings, repeat-reading loops, missing today's date, dropdown fields, false "done", browser time cap.
+- [ ] Web Operator: more beat-the-competition features, then brand-new "mind-blowing" features (next, per Deepak).
+
+- [x] Redesign MAX only: organized workspace, task composer, categorized ideas, activity and task results; signed-in desktop/phone navigation checked, 35 tests passed. No paid task was run for this UI-only request.
+- [x] MAX page Looks & polish: bigger serif hero with copper aurora + hairline, sweeping copper rim on the typing box, staggered entrance, illustrated Digital Employee bands and card art (8 roles), connect-your-apps strip inside Email & calendar. Laptop/phone checked, build OK.

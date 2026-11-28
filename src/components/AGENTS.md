@@ -1,0 +1,1 @@
+- The browser new-chat screen is HomeScreen.tsx with separate phone and laptop layouts (split at lg) and stays chat-only; on laptops the empty-state composer is anchored mid-screen and HomeScreen pins greeting/pills around it with .aura-desk-frame, which must mirror the composer's horizontal frame; on phones the composer stays docked at the bottom.

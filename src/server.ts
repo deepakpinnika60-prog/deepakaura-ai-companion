@@ -44,17 +44,39 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-// Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
-// CompressionStream) or set content-encoding here or in a server route: the body gets encoded
-// twice and renders garbled.
+/** Safe-everywhere hardening headers (no frame blocking: the editor preview embeds the app). */
+function withSecurityHeaders(res: Response): Response {
+  try {
+    const h = new Headers(res.headers);
+    if (!h.has("x-content-type-options")) h.set("x-content-type-options", "nosniff");
+    if (!h.has("referrer-policy")) h.set("referrer-policy", "strict-origin-when-cross-origin");
+    if (!h.has("strict-transport-security")) h.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+  } catch {
+    return res;
+  }
+}
+
+/** Fire-and-forget Telegram alert; waitUntil keeps the worker alive until it is sent. */
+function alertOwner(ctx: unknown, report: { message: string; stack?: string; route?: string; source?: string }) {
+  const p = import("./lib/errorReport.server").then((m) => m.reportError(report)).catch(() => {});
+  const c = ctx as { waitUntil?: (p: Promise<unknown>) => void } | undefined;
+  if (typeof c?.waitUntil === "function") c.waitUntil(p);
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const url = new URL(request.url);
+      const raw = await handler.fetch(request, env, ctx);
+      if (raw.status >= 500) alertOwner(ctx, { message: `Server error ${raw.status}: ${request.method} ${url.pathname}`, route: url.pathname, source: "server" });
+      const response = await normalizeCatastrophicSsrResponse(raw);
+      return withSecurityHeaders(response);
     } catch (error) {
       console.error(error);
+      const e = error as { message?: string; stack?: string };
+      alertOwner(ctx, { message: `Server crash: ${e?.message ?? String(error)}`, stack: e?.stack, route: new URL(request.url).pathname, source: "server" });
       return new Response(renderErrorPage(), {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8" },

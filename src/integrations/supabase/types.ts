@@ -1,0 +1,1104 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.18"
+  }
+  public: {
+    Tables: {
+      app_user_connections: {
+        Row: {
+          connection_key_ciphertext: string
+          connector_id: string
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          connection_key_ciphertext: string
+          connector_id: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connection_key_ciphertext?: string
+          connector_id?: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      aura_error_logs: {
+        Row: {
+          created_at: string
+          id: string
+          message: string
+          resolved: boolean
+          route: string | null
+          source: string
+          stack: string | null
+          user_email: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          message: string
+          resolved?: boolean
+          route?: string | null
+          source?: string
+          stack?: string | null
+          user_email?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string
+          resolved?: boolean
+          route?: string | null
+          source?: string
+          stack?: string | null
+          user_email?: string | null
+        }
+        Relationships: []
+      }
+      aura_google_accounts: {
+        Row: {
+          email: string
+          refresh_token: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          email: string
+          refresh_token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          email?: string
+          refresh_token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      aura_meetings: {
+        Row: {
+          data: Json
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          data?: Json
+          id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          data?: Json
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      aura_payment_requests: {
+        Row: {
+          amount: number
+          created_at: string
+          email: string | null
+          id: string
+          plan: string
+          reviewed_at: string | null
+          status: string
+          user_id: string
+          utr_number: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          email?: string | null
+          id?: string
+          plan: string
+          reviewed_at?: string | null
+          status?: string
+          user_id: string
+          utr_number: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          email?: string | null
+          id?: string
+          plan?: string
+          reviewed_at?: string | null
+          status?: string
+          user_id?: string
+          utr_number?: string
+        }
+        Relationships: []
+      }
+      aura_scheduled_tasks: {
+        Row: {
+          body: string
+          created_at: string
+          error: string | null
+          id: string
+          kind: string
+          run_at: string
+          sent_at: string | null
+          status: string
+          subject: string
+          to_email: string
+          user_id: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind?: string
+          run_at: string
+          sent_at?: string | null
+          status?: string
+          subject?: string
+          to_email: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind?: string
+          run_at?: string
+          sent_at?: string | null
+          status?: string
+          subject?: string
+          to_email?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      aura_subscriptions: {
+        Row: {
+          created_at: string
+          current_period_end: string
+          id: string
+          plan: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          current_period_end: string
+          id?: string
+          plan: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          current_period_end?: string
+          id?: string
+          plan?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      conversations: {
+        Row: {
+          created_at: string
+          id: string
+          title: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          title?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      knowledge_chunks: {
+        Row: {
+          chunk_index: number
+          content: string
+          created_at: string
+          embedding: string | null
+          file_id: string | null
+          id: string
+          source_name: string
+          tsv: unknown
+          user_id: string
+        }
+        Insert: {
+          chunk_index?: number
+          content: string
+          created_at?: string
+          embedding?: string | null
+          file_id?: string | null
+          id?: string
+          source_name: string
+          tsv?: unknown
+          user_id: string
+        }
+        Update: {
+          chunk_index?: number
+          content?: string
+          created_at?: string
+          embedding?: string | null
+          file_id?: string | null
+          id?: string
+          source_name?: string
+          tsv?: unknown
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_chunks_file_id_fkey"
+            columns: ["file_id"]
+            isOneToOne: false
+            referencedRelation: "user_files"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      max_push_tokens: {
+        Row: {
+          platform: string
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          platform?: string
+          token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          platform?: string
+          token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      max_sent_mail: {
+        Row: {
+          created_at: string
+          id: string
+          subject: string
+          task_id: string
+          to_addr: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          subject?: string
+          task_id: string
+          to_addr: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          subject?: string
+          task_id?: string
+          to_addr?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      max_tasks: {
+        Row: {
+          artifacts: Json
+          created_at: string
+          error: string | null
+          goal: string
+          id: string
+          inputs: Json
+          lease_until: string | null
+          log: Json
+          next_run_at: string | null
+          notes: Json
+          parent_id: string | null
+          plan: Json
+          repeat: string | null
+          result: string | null
+          share_id: string | null
+          status: string
+          steps_done: number
+          suggestions: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          artifacts?: Json
+          created_at?: string
+          error?: string | null
+          goal: string
+          id?: string
+          inputs?: Json
+          lease_until?: string | null
+          log?: Json
+          next_run_at?: string | null
+          notes?: Json
+          parent_id?: string | null
+          plan?: Json
+          repeat?: string | null
+          result?: string | null
+          share_id?: string | null
+          status?: string
+          steps_done?: number
+          suggestions?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          artifacts?: Json
+          created_at?: string
+          error?: string | null
+          goal?: string
+          id?: string
+          inputs?: Json
+          lease_until?: string | null
+          log?: Json
+          next_run_at?: string | null
+          notes?: Json
+          parent_id?: string | null
+          plan?: Json
+          repeat?: string | null
+          result?: string | null
+          share_id?: string | null
+          status?: string
+          steps_done?: number
+          suggestions?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      max_telegram_links: {
+        Row: {
+          chat_id: string
+          linked_at: string
+          user_id: string
+        }
+        Insert: {
+          chat_id: string
+          linked_at?: string
+          user_id: string
+        }
+        Update: {
+          chat_id?: string
+          linked_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mcp_connections: {
+        Row: {
+          auth_meta: Json
+          created_at: string
+          id: string
+          name: string
+          oauth_state: string | null
+          secret_ciphertext: string | null
+          status: string
+          tools: Json
+          updated_at: string
+          url: string
+          user_id: string
+        }
+        Insert: {
+          auth_meta?: Json
+          created_at?: string
+          id?: string
+          name: string
+          oauth_state?: string | null
+          secret_ciphertext?: string | null
+          status?: string
+          tools?: Json
+          updated_at?: string
+          url: string
+          user_id: string
+        }
+        Update: {
+          auth_meta?: Json
+          created_at?: string
+          id?: string
+          name?: string
+          oauth_state?: string | null
+          secret_ciphertext?: string | null
+          status?: string
+          tools?: Json
+          updated_at?: string
+          url?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      memories: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      messages: {
+        Row: {
+          content: string
+          conversation_id: string
+          created_at: string
+          id: string
+          image_url: string | null
+          role: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          role: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operator_routines: {
+        Row: {
+          active: boolean
+          created_at: string
+          days: number[]
+          goal: string
+          hour: number
+          id: string
+          last_error: string | null
+          last_result: string | null
+          last_run: string | null
+          next_run: string
+          seen: boolean
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          days?: number[]
+          goal: string
+          hour?: number
+          id?: string
+          last_error?: string | null
+          last_result?: string | null
+          last_run?: string | null
+          next_run: string
+          seen?: boolean
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          days?: number[]
+          goal?: string
+          hour?: number
+          id?: string
+          last_error?: string | null
+          last_result?: string | null
+          last_run?: string | null
+          next_run?: string
+          seen?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
+      operator_watches: {
+        Row: {
+          active: boolean
+          alert: string | null
+          alert_at: string | null
+          condition: string
+          created_at: string
+          id: string
+          last_checked: string | null
+          last_number: number | null
+          last_value: string | null
+          seen: boolean
+          target: number | null
+          url: string
+          user_id: string
+          what: string
+        }
+        Insert: {
+          active?: boolean
+          alert?: string | null
+          alert_at?: string | null
+          condition?: string
+          created_at?: string
+          id?: string
+          last_checked?: string | null
+          last_number?: number | null
+          last_value?: string | null
+          seen?: boolean
+          target?: number | null
+          url: string
+          user_id?: string
+          what: string
+        }
+        Update: {
+          active?: boolean
+          alert?: string | null
+          alert_at?: string | null
+          condition?: string
+          created_at?: string
+          id?: string
+          last_checked?: string | null
+          last_number?: number | null
+          last_value?: string | null
+          seen?: boolean
+          target?: number | null
+          url?: string
+          user_id?: string
+          what?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          display_name: string | null
+          id: string
+          persona: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id: string
+          persona?: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          persona?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      published_sites: {
+        Row: {
+          created_at: string
+          html: string
+          id: string
+          title: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          html: string
+          id: string
+          title?: string | null
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          html?: string
+          id?: string
+          title?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      studio_app_records: {
+        Row: {
+          collection: string
+          created_at: string
+          data: Json
+          id: string
+          site_id: string
+        }
+        Insert: {
+          collection: string
+          created_at?: string
+          data?: Json
+          id?: string
+          site_id: string
+        }
+        Update: {
+          collection?: string
+          created_at?: string
+          data?: Json
+          id?: string
+          site_id?: string
+        }
+        Relationships: []
+      }
+      studio_app_roles: {
+        Row: {
+          app_user_id: string
+          id: string
+          role: string
+          site_id: string
+        }
+        Insert: {
+          app_user_id: string
+          id?: string
+          role: string
+          site_id: string
+        }
+        Update: {
+          app_user_id?: string
+          id?: string
+          role?: string
+          site_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_app_roles_app_user_id_fkey"
+            columns: ["app_user_id"]
+            isOneToOne: false
+            referencedRelation: "studio_app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_app_users: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          name: string
+          password_hash: string
+          salt: string
+          site_id: string
+          token_hash: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          name?: string
+          password_hash: string
+          salt: string
+          site_id: string
+          token_hash?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          name?: string
+          password_hash?: string
+          salt?: string
+          site_id?: string
+          token_hash?: string | null
+        }
+        Relationships: []
+      }
+      studio_site_settings: {
+        Row: {
+          custom_domain: string | null
+          razorpay_key_id: string | null
+          razorpay_key_secret: string | null
+          site_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          custom_domain?: string | null
+          razorpay_key_id?: string | null
+          razorpay_key_secret?: string | null
+          site_id: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          custom_domain?: string | null
+          razorpay_key_id?: string | null
+          razorpay_key_secret?: string | null
+          site_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_site_settings_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: true
+            referencedRelation: "published_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_site_views: {
+        Row: {
+          created_at: string
+          device: string
+          id: string
+          referrer: string
+          site_id: string
+        }
+        Insert: {
+          created_at?: string
+          device?: string
+          id?: string
+          referrer?: string
+          site_id: string
+        }
+        Update: {
+          created_at?: string
+          device?: string
+          id?: string
+          referrer?: string
+          site_id?: string
+        }
+        Relationships: []
+      }
+      usage_daily: {
+        Row: {
+          count: number
+          day: string
+          kind: string
+          user_id: string
+        }
+        Insert: {
+          count?: number
+          day?: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          count?: number
+          day?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_files: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          mime_type: string | null
+          name: string
+          path: string
+          size: number | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind?: string
+          mime_type?: string | null
+          name: string
+          path: string
+          size?: number | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          mime_type?: string | null
+          name?: string
+          path?: string
+          size?: number | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_plans: {
+        Row: {
+          expires_at: string | null
+          plan: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          expires_at?: string | null
+          plan?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string | null
+          plan?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      consume_usage: {
+        Args: { _kind: string; _limit: number; _user: string }
+        Returns: Json
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      match_knowledge_chunks: {
+        Args: {
+          match_count?: number
+          query_embedding: string
+          similarity_threshold?: number
+        }
+        Returns: {
+          content: string
+          id: string
+          similarity: number
+          source_name: string
+        }[]
+      }
+      match_knowledge_chunks_for: {
+        Args: {
+          match_count?: number
+          p_user: string
+          query_embedding: string
+          similarity_threshold?: number
+        }
+        Returns: {
+          chunk_index: number
+          content: string
+          id: string
+          similarity: number
+          source_name: string
+        }[]
+      }
+      review_payment: {
+        Args: { _approve: boolean; _id: string }
+        Returns: undefined
+      }
+      search_knowledge_text: {
+        Args: { match_count?: number; p_user: string; q: string }
+        Returns: {
+          chunk_index: number
+          content: string
+          id: string
+          rank: number
+          source_name: string
+        }[]
+      }
+    }
+    Enums: {
+      app_role: "admin" | "moderator" | "user"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      app_role: ["admin", "moderator", "user"],
+    },
+  },
+} as const

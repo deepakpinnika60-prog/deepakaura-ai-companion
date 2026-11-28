@@ -1,0 +1,28 @@
+{
+  "name": "aura-desktop",
+  "productName": "AURA",
+  "version": "1.0.1",
+  "description": "AURA Desktop — AI assistant that chats and does tasks on your laptop",
+  "author": "Deepak",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.aura.desktop",
+    "productName": "AURA",
+    "files": ["main.cjs", "aura-companion.mjs", "icon.png", "icon.ico"],
+    "asarUnpack": ["aura-companion.mjs"],
+    "icon": "icon.png",
+    "copyright": "Copyright © Deepak",
+    "win": { "icon": "icon.ico", "target": ["nsis", "zip"], "artifactName": "Aura-Windows.${ext}", "requestedExecutionLevel": "asInvoker", "publisherName": "Deepak" },
+    "nsis": { "artifactName": "Aura-Setup.exe", "oneClick": true, "perMachine": false, "allowElevation": false, "createStartMenuShortcut": true, "runAfterFinish": true, "createDesktopShortcut": true, "shortcutName": "AURA", "installerIcon": "icon.ico", "uninstallerIcon": "icon.ico" },
+    "mac": { "target": "dmg", "artifactName": "Aura.dmg", "category": "public.app-category.productivity" },
+    "linux": { "target": "AppImage", "artifactName": "Aura.AppImage", "category": "Utility" }
+  }
+}

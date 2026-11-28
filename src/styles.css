@@ -1,10 +1,3 @@
-/*
- * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
- * - Keep every @import in this top block, above @theme and the rest of the file. Install an
- *   npm package before @importing its CSS. Never @import a remote URL (web fonts, CDN CSS): the
- *   build resolves @import from the filesystem. Load those with a <link> in the head() of
- *   src/routes/__root.tsx and name the family in a --font-* token in @theme inline below.
- */
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
@@ -13,10 +6,6 @@
 
 /*
  * Design system definition.
- *
- * The design lives in this file: oklch color tokens on the shadcn variables
- * (--background, --foreground, --primary, --secondary, --muted, --accent, ...) plus
- * new tokens as needed, font tokens, and custom styles and animations.
  *
  * The @theme inline block maps CSS custom properties to Tailwind utility
  * classes (e.g. --color-primary -> bg-primary, text-primary).
@@ -30,6 +19,7 @@
  */
 
 @theme inline {
+  --font-serif: "Instrument Serif", Georgia, serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -70,46 +60,62 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-settings: var(--settings-bg);
+  --color-settings-card: var(--settings-card);
+  --color-settings-line: var(--settings-line);
+  --color-aura: var(--aura-lav);
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
+  --radius: 1rem;
+  /* Settings screen (AURA): warm graphite page, soft raised cards, hairline dividers */
+  --settings-bg: oklch(0.175 0.006 55);
+  --settings-card: oklch(0.215 0.007 55);
+  --settings-line: oklch(0.95 0.01 70 / 0.075);
+  /* AURA — black void, silver-white, titanium silver */
+  --background: oklch(0.205 0.004 60);
+  --foreground: oklch(0.96 0.008 80);
+  --card: oklch(0.245 0.005 60);
+  --card-foreground: oklch(0.97 0.004 285);
+  --popover: oklch(0.25 0.005 60);
+  --popover-foreground: oklch(0.97 0.004 285);
+  --primary: oklch(0.7 0.14 45);
+  --primary-foreground: oklch(0.99 0.005 60);
+  --secondary: oklch(0.27 0.005 60);
+  --secondary-foreground: oklch(0.97 0.004 285);
+  --muted: oklch(0.27 0.005 60);
+  --muted-foreground: oklch(0.7 0.01 70);
+  --accent: oklch(0.3 0.006 60);
+  --accent-foreground: oklch(0.98 0.004 285);
+  --destructive: oklch(0.64 0.2 22);
+  --destructive-foreground: oklch(0.98 0.000 0);
+  --border: oklch(0.95 0.01 70 / 0.1);
+  --input: oklch(0.95 0.01 70 / 0.12);
+  --ring: oklch(0.7 0.14 45);
+  --jarvis-cyan: oklch(0.7 0.14 45);
+  --aura-lav: oklch(0.75 0.12 50);
+  --jarvis-cyan-deep: oklch(0.48 0.006 285);
+  --jarvis-gold: oklch(0.88 0.006 285);
+  --jarvis-red: oklch(0.64 0.2 22);
+  --gradient-hud: radial-gradient(ellipse 90% 60% at 50% 22%, oklch(0.24 0.006 292 / 0.55) 0%, oklch(0.03 0.004 285) 62%);
+  --shadow-glow: 0 8px 30px -12px oklch(0 0 0 / 0.5);
+  --shadow-glow-gold: 0 0 40px oklch(0.9 0.006 285 / 0.35);
+  --chart-1: oklch(0.646 0.006 41.116);
+  --chart-2: oklch(0.6 0.006 184.704);
+  --chart-3: oklch(0.398 0.006 227.392);
+  --chart-4: oklch(0.828 0.006 84.429);
+  --chart-5: oklch(0.769 0.006 70.08);
   --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
+  --sidebar-foreground: oklch(0.129 0.006 264.695);
+  --sidebar-primary: oklch(0.208 0.006 265.755);
   --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
+  --sidebar-accent: oklch(0.968 0.006 247.896);
+  --sidebar-accent-foreground: oklch(0.208 0.006 265.755);
+  --sidebar-border: oklch(0.929 0.006 255.508);
+  --sidebar-ring: oklch(0.704 0.006 256.788);
 }
 
 .dark {
-  color-scheme: dark;
   --background: oklch(0.129 0.042 264.695);
   --foreground: oklch(0.984 0.003 247.858);
   --card: oklch(0.208 0.042 265.755);
@@ -144,6 +150,41 @@
   --sidebar-ring: oklch(0.551 0.027 264.364);
 }
 
+/* Light AURA theme — luminous variant */
+.light {
+  --background: oklch(0.975 0.005 290);
+  --settings-bg: oklch(0.965 0.012 75);
+  --settings-card: oklch(0.993 0.005 75);
+  --settings-line: oklch(0.3 0.03 50 / 0.09);
+  --foreground: oklch(0.18 0.02 290);
+  --card: oklch(0.995 0.003 290);
+  --card-foreground: oklch(0.18 0.02 290);
+  --popover: oklch(0.995 0.003 290);
+  --popover-foreground: oklch(0.18 0.02 290);
+  --primary: oklch(0.5 0.22 292);
+  --primary-foreground: oklch(0.99 0.003 290);
+  --secondary: oklch(0.93 0.015 292);
+  --secondary-foreground: oklch(0.18 0.02 290);
+  --muted: oklch(0.94 0.01 292);
+  --muted-foreground: oklch(0.42 0.03 292);
+  --accent: oklch(0.55 0.2 288);
+  --accent-foreground: oklch(0.99 0.003 290);
+  --destructive: oklch(0.58 0.22 22);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.5 0.22 292 / 0.3);
+  --input: oklch(0.9 0.015 292);
+  --ring: oklch(0.5 0.22 292);
+  --jarvis-cyan: oklch(0.5 0.22 292);
+  --jarvis-cyan-deep: oklch(0.42 0.22 288);
+  --jarvis-gold: oklch(0.42 0.02 290);
+  --jarvis-red: oklch(0.58 0.22 22);
+  --gradient-hud: radial-gradient(ellipse 90% 60% at 50% 22%, oklch(0.9 0.06 292) 0%, oklch(0.985 0.004 290) 65%);
+  --shadow-glow: 0 0 40px oklch(0.5 0.22 292 / 0.3), 0 0 80px oklch(0.5 0.22 292 / 0.18);
+  --shadow-glow-gold: 0 0 40px oklch(0.5 0.02 290 / 0.25);
+}
+
+
+
 @layer base {
   * {
     border-color: var(--color-border);
@@ -152,5 +193,411 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    background-image: var(--gradient-hud);
+    background-attachment: fixed;
+    font-family: "Inter", "Exo 2", ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
 }
+
+@utility text-glow {
+  text-shadow: 0 0 14px oklch(0.62 0.22 292 / 0.75), 0 0 36px oklch(0.5 0.22 288 / 0.45);
+}
+
+@utility text-glow-gold {
+  text-shadow: 0 0 14px oklch(0.95 0.01 285 / 0.55);
+}
+
+@utility font-hud {
+  font-family: "Exo 2", "Inter", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* AURA wordmark — thin, wide-tracked */
+@utility font-aura {
+  font-family: "Exo 2", "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 300;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+}
+
+@keyframes jarvis-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes jarvis-spin-reverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes jarvis-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+@keyframes jarvis-scan {
+  0% { transform: translateY(-100%); opacity: 0; }
+  50% { opacity: 0.7; }
+  100% { transform: translateY(100vh); opacity: 0; }
+}
+@keyframes jarvis-flicker {
+  0%, 100% { opacity: 1; }
+  45% { opacity: 0.85; }
+  55% { opacity: 0.6; }
+}
+
+.animate-spin-slow { animation: jarvis-spin-slow 22s linear infinite; }
+.animate-spin-reverse { animation: jarvis-spin-reverse 14s linear infinite; }
+.animate-jarvis-pulse { animation: jarvis-pulse 2.4s ease-in-out infinite; }
+.animate-jarvis-scan { animation: jarvis-scan 6s linear infinite; }
+.animate-jarvis-flicker { animation: jarvis-flicker 4s ease-in-out infinite; }
+
+@keyframes jarvis-radar {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes jarvis-data-stream {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+@keyframes jarvis-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+@keyframes jarvis-search-bar {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+.animate-jarvis-radar { animation: jarvis-radar 2.2s linear infinite; }
+.animate-jarvis-data-stream { animation: jarvis-data-stream 6s linear infinite; }
+.animate-jarvis-blink { animation: jarvis-blink 1s ease-in-out infinite; }
+.animate-jarvis-search-bar { animation: jarvis-search-bar 1.4s ease-in-out infinite; }
+
+@keyframes splash-fade-out {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Cover the injected "Edit with Lovable" badge */
+#lovable-badge,
+#lovable-badge-container,
+[id^="lovable-badge"],
+a[href*="lovable.dev/projects"],
+a[href*="lovable.dev?utm"],
+a[href*="lovable.app/?utm"] {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+/* AURA Studio split screen (laptop): chat pane left, Studio docked right */
+html.aura-split #aura-main { width: 696px; padding-left: 256px; height: 100vh; overflow-y: auto; transform: translateZ(0); border-right: 1px solid var(--border); }
+
+
+@utility aura-sky {
+  background: var(--background);
+}
+
+/* Warm light surface for the sign-in screen (Claude-style cream) */
+.auth-light {
+  --background: oklch(0.955 0.014 75);
+  --foreground: oklch(0.22 0.01 60);
+  --card: oklch(0.995 0.004 85);
+  --muted: oklch(0.94 0.01 80);
+  --muted-foreground: oklch(0.5 0.012 65);
+  --border: oklch(0.22 0.01 60 / 0.14);
+  --primary: oklch(0.6 0.15 42);
+  --primary-foreground: oklch(0.99 0 0);
+  color-scheme: light;
+}
+.auth-light::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 45% at 50% 0%, color-mix(in oklab, var(--primary) 22%, transparent), transparent 70%),
+    radial-gradient(40% 35% at 85% 100%, color-mix(in oklab, var(--primary) 12%, transparent), transparent 70%),
+    radial-gradient(35% 30% at 10% 90%, oklch(0.85 0.05 60 / 0.35), transparent 70%);
+}
+
+/* AURA settings backdrop: graphite with a faint copper halo at the top */
+.aura-settings {
+  background-image: radial-gradient(120% 55% at 50% -12%, color-mix(in oklch, var(--aura-lav) 16%, transparent) 0%, transparent 60%);
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+
+/* MAX: editorial task desk. All overrides stay inside its workspace. */
+@theme inline {
+  --color-max-rail: var(--max-rail);
+  --color-max-mint: var(--max-mint);
+  --color-max-blue: var(--max-blue);
+}
+.max-workspace {
+  --max-rail: oklch(0.17 0.002 60);
+  --max-mint: oklch(0.76 0.085 165);
+  --max-blue: oklch(0.75 0.075 240);
+  --background: oklch(0.205 0.002 60);
+  --card: oklch(0.235 0.003 60);
+  --muted: oklch(0.28 0.004 60);
+  --primary: oklch(0.7 0.14 45);
+  --primary-foreground: oklch(0.99 0.005 60);
+  --foreground: oklch(0.96 0.005 80);
+  --muted-foreground: oklch(0.71 0.008 70);
+  --border: oklch(0.95 0.01 70 / 0.1);
+  --max-art-surface: oklch(0.22 0.003 60);
+  --max-composer-shadow: 0 12px 32px oklch(0 0 0 / 0.12);
+  letter-spacing: 0;
+  font-family: "Exo 2", ui-sans-serif, sans-serif;
+}
+.light .max-workspace {
+  --background: oklch(0.98 0.002 60);
+  --max-rail: oklch(0.95 0.003 60);
+  --card: oklch(0.995 0.001 60);
+  --muted: oklch(0.92 0.003 60);
+  --foreground: oklch(0.22 0.005 60);
+  --muted-foreground: oklch(0.48 0.008 70);
+  --border: oklch(0.2 0.01 70 / 0.12);
+  --max-mint: oklch(0.48 0.085 165);
+  --max-blue: oklch(0.48 0.075 240);
+  --max-art-surface: oklch(0.97 0.003 60);
+  --max-composer-shadow: 0 12px 32px oklch(0.2 0 0 / 0.05);
+}
+.max-workspace button, .max-workspace span { letter-spacing: 0; }
+.max-workspace .max-label { font-family: "Exo 2", sans-serif; font-size: 10px; font-weight: 500; text-transform: uppercase; color: var(--muted-foreground); }
+.max-workspace .max-wordmark { font-size: 88px; line-height: .92; font-weight: 400; }
+.max-workspace .max-hero-title { font-size: clamp(42px, 6.2vw, 76px); line-height: 1.02; font-weight: 400; letter-spacing: -0.025em; }
+.max-workspace .max-category-pill { height: 36px; font-size: 12px; }
+.max-workspace .max-desk-question { font-size: 30px; }
+.max-workspace .max-composer { box-shadow: var(--max-composer-shadow); border-color: color-mix(in oklch, var(--foreground) 17%, transparent); }
+.max-workspace .max-composer:focus-within { border-color: var(--aura-lav); }
+.max-workspace .max-home-composer textarea { min-height: 74px; font-size: 16px; padding-top: 12px; }
+.max-workspace .max-new-task { background: color-mix(in oklch, var(--aura-lav) 7%, var(--max-rail)); border-color: color-mix(in oklch, var(--aura-lav) 30%, transparent); color: var(--foreground); border-radius: 6px; }
+.max-workspace .max-category-tab { position: relative; height: 44px; background: transparent; font-size: 12px; }
+.max-workspace .max-category-tab[aria-selected="true"]::after { content: ""; position: absolute; height: 2px; background: var(--aura-lav); bottom: 0; left: 0; right: 0; }
+.max-workspace .max-art-surface { background: var(--max-art-surface); }
+.max-workspace .max-idea-art { display: block; width: 100%; height: 100px; }
+.max-workspace .max-idea:hover { border-color: color-mix(in oklch, var(--aura-lav) 55%, var(--border)); background: var(--card); }
+.max-workspace .max-idea:focus-visible { outline: 2px solid var(--aura-lav); outline-offset: 3px; }
+.max-workspace .max-step-panel { border-top: none; }
+.max-workspace .max-step-panel ol { border-left: 1px solid var(--border); margin: 16px 0 16px 13px; padding: 0 0 0 12px; }
+.max-workspace .max-step-panel li { border-radius: 6px; }
+.max-workspace .max-task-title { overflow-wrap: anywhere; }
+.max-workspace .max-result-section { background: transparent; }
+.max-workspace .max-scroll { scrollbar-width: thin; }
+
+/* Hero: copper aurora behind a larger serif question. */
+.max-workspace .max-hero { position: relative; }
+.max-workspace .max-hero::before {
+  content: ""; position: absolute; left: 50%; top: -150px; translate: -50% 0; z-index: 0;
+  width: min(920px, 96vw); height: 470px; pointer-events: none;
+  background:
+    radial-gradient(52% 44% at 50% 40%, color-mix(in oklch, var(--aura-lav) 20%, transparent), transparent 70%),
+    radial-gradient(34% 30% at 19% 66%, color-mix(in oklch, var(--max-mint) 12%, transparent), transparent 74%),
+    radial-gradient(30% 26% at 83% 28%, color-mix(in oklch, var(--max-blue) 12%, transparent), transparent 74%);
+}
+.max-workspace .max-hero > * { position: relative; z-index: 1; }
+.max-workspace .max-hero-rule { height: 1px; width: 120px; margin: 22px auto 0; background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--aura-lav) 70%, transparent), transparent); }
+
+/* Desk: a copper light sweeps the composer rim; the send button answers when there is a task. */
+.max-workspace .max-composer { position: relative; }
+.max-workspace .max-composer::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit; padding: 1px;
+  background: linear-gradient(100deg, transparent 18%, color-mix(in oklch, var(--aura-lav) 75%, transparent) 44%, color-mix(in oklch, var(--max-mint) 45%, transparent) 56%, transparent 82%);
+  background-size: 260% 100%; background-position: 130% 0;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+  opacity: .35;
+}
+.max-workspace .max-composer:focus-within::before { opacity: .95; }
+.max-workspace .max-send { background: color-mix(in oklch, var(--aura-lav) 78%, var(--primary)); box-shadow: 0 6px 18px color-mix(in oklch, var(--aura-lav) 28%, transparent); }
+
+/* Illustrated employee cards and the employee detail band. */
+.max-workspace .max-employee { position: relative; overflow: hidden; }
+.max-workspace .max-employee-art { position: absolute; right: -14px; bottom: -10px; width: 128px; height: 62px; opacity: .18; pointer-events: none; }
+.max-workspace .max-employee[aria-selected="true"] .max-employee-art { opacity: .34; }
+.max-workspace .max-emp-band {
+  background-color: var(--max-art-surface);
+  background-image: radial-gradient(color-mix(in oklch, var(--foreground) 12%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.max-workspace .max-emp-band svg { display: block; width: 100%; height: 118px; }
+@media (max-width: 639px) {
+  .max-workspace .max-desk { padding-top: 26px; }
+  .max-workspace .max-wordmark { font-size: 66px; }
+  .max-workspace .max-hero-title { font-size: 34px; }
+  .max-workspace .max-desk-question { font-size: 22px; }
+  .max-workspace .max-desk-heading { gap: 12px; }
+  .max-workspace .max-idea-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .max-workspace .max-idea-art { height: 85px; }
+  .max-workspace .max-idea > span { padding-left: 12px; padding-right: 12px; }
+  .max-workspace .max-idea > span:first-of-type { flex-wrap: wrap; }
+  .max-workspace .max-idea > span:first-of-type > span { flex-basis: calc(100% - 24px); }
+  .max-workspace .max-idea > span:first-of-type > svg:last-child { display: none; }
+  .max-workspace .max-idea > span:last-child { min-height: 64px; font-size: 11px; }
+  .max-workspace .max-work-summary { gap: 12px; }
+  .max-workspace .max-category-tabs { gap: 20px; }
+  .max-workspace .max-activity h1 { font-size: 38px; }
+}
+@keyframes max-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes max-rim { 0% { background-position: 130% 0; } 50% { background-position: -30% 0; } 100% { background-position: 130% 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .max-workspace .max-idea { transition: background 160ms ease, border-color 160ms ease, transform 160ms ease; }
+  .max-workspace .max-idea:hover .max-idea-art { transform: translateY(-2px); }
+  .max-workspace .max-idea-art { transition: transform 180ms ease; }
+  .max-workspace .max-composer::before { animation: max-rim 7s ease-in-out infinite; }
+  .max-workspace .max-hero > * { animation: max-rise 640ms both ease-out; }
+  .max-workspace .max-hero > *:nth-child(2) { animation-delay: 80ms; }
+  .max-workspace .max-hero > *:nth-child(3) { animation-delay: 150ms; }
+  .max-workspace .max-hero > *:nth-child(4) { animation-delay: 220ms; }
+  .max-workspace .max-hero > *:nth-child(5) { animation-delay: 290ms; }
+  .max-workspace .max-hero > *:nth-child(6) { animation-delay: 360ms; }
+  .max-workspace .max-how > li { animation: max-rise 520ms both ease-out; }
+  .max-workspace .max-how > li:nth-child(2) { animation-delay: 90ms; }
+  .max-workspace .max-how > li:nth-child(3) { animation-delay: 170ms; }
+  .max-workspace .max-idea, .max-workspace .max-employee { animation: max-rise 420ms both ease-out; }
+  .max-workspace .max-employee:nth-child(2n) { animation-delay: 60ms; }
+  .max-workspace .max-employee:nth-child(3n) { animation-delay: 110ms; }
+}
+
+/* Meetings uses its own tokens; MAX and the rest of AURA are untouched. */
+@theme inline {
+  --color-meeting-mint: var(--meeting-mint);
+  --color-meeting-blue: var(--meeting-blue);
+}
+.meetings-workspace {
+  --background: oklch(0.205 0.002 60);
+  --foreground: oklch(0.96 0.005 80);
+  --card: oklch(0.235 0.003 60);
+  --muted: oklch(0.28 0.004 60);
+  --muted-foreground: oklch(0.71 0.008 70);
+  --border: oklch(0.95 0.01 70 / 0.1);
+  --primary: oklch(0.7 0.14 45);
+  --primary-foreground: oklch(0.99 0.005 60);
+  --meeting-mint: oklch(0.76 0.085 165);
+  --meeting-blue: oklch(0.75 0.075 240);
+  font-family: "Exo 2", ui-sans-serif, sans-serif;
+  letter-spacing: 0;
+}
+.light .meetings-workspace {
+  --background: oklch(0.98 0.002 60);
+  --foreground: oklch(0.22 0.005 60);
+  --card: oklch(0.995 0.001 60);
+  --muted: oklch(0.92 0.003 60);
+  --muted-foreground: oklch(0.48 0.008 70);
+  --border: oklch(0.2 0.01 70 / 0.12);
+  --meeting-mint: oklch(0.48 0.085 165);
+  --meeting-blue: oklch(0.48 0.075 240);
+}
+.meetings-workspace * { letter-spacing: 0; }
+.meetings-workspace .meeting-title { font-size: 72px; line-height: 1; font-weight: 400; }
+.meetings-workspace .meeting-label { text-transform: uppercase; font-size: 10px; font-weight: 500; color: var(--muted-foreground); }
+.meetings-workspace .meeting-icon { width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid color-mix(in oklch, currentColor 25%, transparent); border-radius: 8px; background: color-mix(in oklch, currentColor 7%, transparent); }
+.meetings-workspace .meeting-link-entry:focus-within { border-color: var(--aura-lav); }
+.meetings-workspace .meeting-section > p { margin-top: 14px; line-height: 1.7; }
+.meetings-workspace .meeting-room:hover, .meetings-workspace .meeting-history-row:hover { background: color-mix(in oklch, var(--muted) 40%, transparent); }
+.meetings-workspace .meeting-tab { position: relative; height: 48px; background: transparent; font-size: 13px; }
+.meetings-workspace .meeting-tab[aria-selected="true"] { color: var(--foreground); }
+.meetings-workspace .meeting-tab[aria-selected="true"]::after { content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: var(--aura-lav); }
+.meetings-workspace button { max-width: 100%; }
+.meetings-workspace .meeting-section button { height: auto; min-height: 30px; white-space: normal; }
+.meetings-workspace .meeting-section li { line-height: 1.8; }
+.meetings-workspace .meeting-section li button { padding: 0; justify-content: flex-start; font-weight: 400; }
+.meetings-workspace .meeting-section textarea { line-height: 1.8; border-radius: 8px; }
+.meetings-workspace .meeting-signal { display: flex; align-items: center; justify-content: center; gap: 5px; height: 64px; margin-top: 16px; color: var(--aura-lav); overflow: hidden; }
+.meetings-workspace .meeting-signal-line { flex: 1; height: 1px; background: var(--border); }
+.meetings-workspace .meeting-signal-bar { width: 3px; flex-shrink: 0; border-radius: 2px; background: currentColor; opacity: .45; }
+.meetings-workspace .signal-height-0 { height: 10px; }
+.meetings-workspace .signal-height-1 { height: 18px; }
+.meetings-workspace .signal-height-2 { height: 27px; }
+.meetings-workspace .signal-height-3 { height: 37px; }
+.meetings-workspace .signal-height-4 { height: 48px; }
+.meetings-workspace .signal-delay-0 { animation-delay: 0ms; }
+.meetings-workspace .signal-delay-1 { animation-delay: 160ms; }
+.meetings-workspace .signal-delay-2 { animation-delay: 320ms; }
+.meetings-workspace .signal-delay-3 { animation-delay: 480ms; }
+.meetings-workspace .signal-delay-4 { animation-delay: 640ms; }
+.meetings-workspace .meeting-live .meeting-signal { width: 100px; min-width: 100px; margin: 0; gap: 3px; }
+.meetings-workspace .meeting-live .meeting-signal-bar:nth-child(n+16) { display: none; }
+@keyframes meeting-wave { 0%, 100% { transform: scaleY(.65); opacity: .3; } 50% { transform: scaleY(1); opacity: .7; } }
+@keyframes meeting-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .meetings-workspace .meeting-signal-bar { animation: meeting-wave 3.5s ease-in-out infinite; }
+  .meetings-workspace .meeting-signal.is-active .meeting-signal-bar { animation-duration: 1.2s; }
+  .meetings-workspace .meeting-intro, .meetings-workspace .meeting-detail-heading { animation: meeting-enter 350ms ease-out both; }
+  .meetings-workspace .meeting-history-row { transition: background 160ms ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meetings-workspace .animate-pulse, .meetings-workspace .animate-spin { animation: none; }
+}
+@media (max-width: 639px) {
+  .meetings-workspace .meeting-title { font-size: 52px; }
+  .meetings-workspace .meeting-intro { align-items: flex-start; flex-direction: column; gap: 14px; }
+  .meetings-workspace .meeting-tagline { font-size: 25px; }
+  .meetings-workspace .meeting-tagline br { display: block; }
+  .meetings-workspace .meeting-tabs { gap: 18px; }
+  .meetings-workspace .meeting-tab { font-size: 12px; }
+  .meetings-workspace .meeting-section h2 { font-size: 22px; }
+}
+
+/* Code/prompt copy boxes in chat: graphite card, copper header, one clean border (same in light and dark). */
+[data-streamdown="code-block"], .prose pre {
+  --code-bg: oklch(0.19 0.008 60); --code-head: oklch(0.23 0.012 55); --code-line: oklch(0.36 0.04 50 / 0.55); --code-fg: oklch(0.93 0.01 70);
+  background: var(--code-bg) !important; color: var(--code-fg) !important;
+  border: 1px solid var(--code-line) !important; border-radius: 14px !important; padding: 0 !important; gap: 0 !important;
+  overflow: hidden; box-shadow: 0 10px 30px -18px oklch(0.1 0.02 50 / 0.8), inset 0 1px 0 oklch(1 0 0 / 0.04);
+}
+[data-streamdown="code-block"] * { background-color: transparent !important; }
+[data-streamdown="code-block-header"] {
+  background: var(--code-head) !important; border-bottom: 1px solid var(--code-line);
+  padding: 8px 14px !important; min-height: 38px; display: flex; align-items: center;
+  font-family: var(--font-hud, ui-monospace, monospace); font-size: 10px !important; letter-spacing: 0.22em; text-transform: uppercase; color: var(--aura-lav) !important;
+}
+[data-streamdown="code-block-header"] * { color: var(--aura-lav) !important; }
+[data-streamdown="code-block"] > div:has(> [data-streamdown="code-block-actions"]) { margin-top: -38px !important; height: 38px !important; top: 0 !important; }
+[data-streamdown="code-block-actions"] { border: 0 !important; padding: 0 !important; margin-right: 8px; gap: 2px !important; backdrop-filter: none !important; }
+[data-streamdown="code-block-copy-button"], [data-streamdown="code-block-download-button"] {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px !important;
+  color: oklch(0.78 0.02 70) !important; border: 1px solid transparent; transition: all 0.15s ease;
+}
+[data-streamdown="code-block-copy-button"]:hover, [data-streamdown="code-block-download-button"]:hover {
+  color: var(--aura-lav) !important; border-color: var(--code-line); background-color: oklch(1 0 0 / 0.06) !important;
+}
+[data-streamdown="code-block-body"] { border: 0 !important; border-radius: 0 !important; padding: 14px 16px !important; font-size: 13px !important; line-height: 1.65; }
+[data-streamdown="code-block"] pre, [data-streamdown="code-block"] code { color: var(--code-fg) !important; font-family: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, monospace; }
+/* Always use the dark syntax colours — light-theme token colours vanish on the graphite card. */
+[data-streamdown="code-block"] code span { color: var(--shiki-dark, var(--code-fg)) !important; }
+[data-streamdown="inline-code"] { background: oklch(0.5 0.08 50 / 0.14) !important; color: var(--aura-lav) !important; border: 1px solid oklch(0.6 0.08 50 / 0.22); border-radius: 6px; padding: 0.1em 0.4em; font-size: 0.88em; }
+
+/* New-chat home (HomeScreen) — quiet, product-like. Laptop composer sits mid-screen on the empty state. */
+@keyframes max-rise-soft { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.aura-rise { animation: max-rise-soft .45s cubic-bezier(.2,.7,.2,1) both; }
+.aura-rail { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.aura-rail::-webkit-scrollbar { display: none; }
+.aura-suggest { min-width: 0; border-radius: 18px; border: 1px solid var(--border); background: color-mix(in oklab, var(--card) 72%, transparent); padding: 14px; text-align: left; transition: border-color .15s ease, background .15s ease; }
+.aura-suggest:active { background: color-mix(in oklab, var(--primary) 9%, var(--card)); border-color: color-mix(in oklab, var(--primary) 35%, var(--border)); }
+.aura-suggest:disabled, .aura-pill:disabled { opacity: .45; pointer-events: none; }
+/* Same horizontal frame as the laptop composer (left rail 264px + 2rem gutter, max 48rem). */
+.aura-desk-frame { position: fixed; left: calc(264px + 2rem); right: 2rem; z-index: 20; margin-inline: auto; max-width: 48rem; }
+.aura-pill { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; border: 1px solid var(--border); background: color-mix(in oklab, var(--card) 60%, transparent); padding: 8px 15px; font-size: 13.5px; color: var(--foreground); transition: border-color .15s ease, background .15s ease; }
+.aura-pill:hover { border-color: color-mix(in oklab, var(--primary) 40%, var(--border)); background: color-mix(in oklab, var(--primary) 8%, var(--card)); }
+@media (max-height: 620px) and (max-width: 1023px) { .aura-suggest { padding: 11px 12px; } .aura-suggest > span:last-child { display: none; } }
+@media (max-height: 560px) and (min-width: 1024px) { .aura-desk-sub { display: none; } }
+.meetings-workspace .meet-main, .meetings-workspace .meet-side { overscroll-behavior: contain; overflow-x: hidden; }
+.meetings-workspace .meeting-history-row { transition: background 160ms ease; }
+.meetings-workspace .meeting-history-row:hover { background: color-mix(in oklch, var(--muted) 50%, transparent); }
+.meetings-workspace .meet-join { background-image: radial-gradient(120% 80% at 100% 0%, color-mix(in oklch, var(--aura-lav) 10%, transparent), transparent 60%); }
+@media (prefers-reduced-motion: no-preference) {
+  .meetings-workspace .meet-detail, .meetings-workspace .meet-empty { animation: meeting-enter 320ms ease-out both; }
+}
+/* MAX on phones: the page scrolls up and down only, never sideways. */
+.max-workspace, .max-workspace main, .max-workspace .max-scroll { overflow-x: clip; max-width: 100vw; }
+.max-workspace .max-scroll { overscroll-behavior-x: none; }
+.max-workspace .max-thread, .max-workspace .max-thread * { min-width: 0; }
+.max-workspace .max-thread pre, .max-workspace .max-thread table { max-width: 100%; }

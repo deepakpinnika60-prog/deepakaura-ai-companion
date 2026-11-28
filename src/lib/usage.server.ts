@@ -1,0 +1,40 @@
+import { FREE_LIMITS, TRIAL, type TrialKind, type UsageKind } from "@/lib/usageLimits";
+export { FREE_LIMITS, type UsageKind };
+
+export type UsageResult = { ok: boolean; plan: "free" | "pro"; remaining: number; limit?: number; status?: number; error?: string };
+
+export const LIMIT_MESSAGES: Record<UsageKind, string> = {
+  image: `You've used your ${FREE_LIMITS.image} free images for today. Upgrade to AURA Ultra (₹400/month) for unlimited images, or come back tomorrow.`,
+  file: `You've used your ${FREE_LIMITS.file} free file analyses for today. Upgrade to AURA Ultra (₹400/month) for unlimited files, or come back tomorrow.`,
+};
+
+export async function consumeUsage(request: Request, kind: UsageKind): Promise<UsageResult> {
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return { ok: false, plan: "free", remaining: 0, status: 401, error: "Sign in to use this feature." };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: u, error: ue } = await supabaseAdmin.auth.getUser(token);
+  if (ue || !u.user) return { ok: false, plan: "free", remaining: 0, status: 401, error: "Sign in to use this feature." };
+  const { data, error } = await supabaseAdmin.rpc("consume_usage" as never, {
+    _user: u.user.id,
+    _kind: kind,
+    _limit: FREE_LIMITS[kind],
+  } as never);
+  if (error) {
+    console.warn("[aura] usage check failed", error.message);
+    return { ok: true, plan: "free", remaining: -1 }; // fail open: never block users on our own outage
+  }
+  const r = data as unknown as UsageResult;
+  return r.ok ? r : { ...r, status: 429, error: LIMIT_MESSAGES[kind] };
+}
+
+const TRIAL_NAME: Record<TrialKind, string> = { max: "MAX tasks", meeting: "meeting joins" };
+
+/** Free daily allowance for MAX / Meetings. Paid users pass without counting. Returns an error message when not allowed. */
+export async function consumeTrial(userId: string, kind: TrialKind): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const feature = kind === "max" ? "MAX" : "AURA Meetings";
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.rpc("consume_usage" as never, { _user: userId, _kind: kind, _limit: TRIAL[kind] } as never);
+  if (error) { console.warn("[aura] trial check failed", error.message); return { ok: false, status: 503, error: "Couldn't check your free uses. Try again in a moment." }; }
+  if ((data as unknown as UsageResult).ok) return { ok: true };
+  return { ok: false, status: 429, error: `You've used today's ${TRIAL[kind]} free ${TRIAL_NAME[kind]}. Come back tomorrow, or get AURA Ultra (₹400/month) for unlimited ${feature}.` };
+}
