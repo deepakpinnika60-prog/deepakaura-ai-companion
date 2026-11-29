@@ -328,6 +328,7 @@ function JarvisPage() {
     if (fact && !memoriesRef.current.includes(fact)) {
       save([fact, ...memoriesRef.current]);
       if (signedIn) void addMemory(fact);
+      toast("🧠 Memory updated", { description: fact.slice(0, 120) });
     }
     void (async () => {
       try {
@@ -342,6 +343,8 @@ function JarvisPage() {
         const added = j.add.filter((a) => !before.includes(a));
         if (!removed.size && !added.length) return;
         save([...added, ...memoriesRef.current.filter((m) => !removed.has(m))]);
+        if (added.length) toast("🧠 Memory updated", { description: added.join(" · ").slice(0, 160) });
+        else if (removed.size) toast("🧠 Memory updated", { description: "Outdated memory removed" });
         if (signedIn) {
           if (removed.size) {
             const rows = await listMemories();
