@@ -51,22 +51,38 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
 
         const now = new Date();
         const approve = action === "approve";
-        await supabaseAdmin.from("aura_payment_requests")
-          .update({ status: approve ? "approved" : "rejected", reviewed_at: now.toISOString() })
-          .eq("id", id).eq("status", "pending");
+        const original = String(cq.message?.text ?? "").split("\n\n👉")[0];
+        // Show progress now, not after subscription writes. Never claim success early.
+        const [, payment, subscription] = await Promise.all([
+          telegramApi("editMessageText", {
+            chat_id: cq.message?.chat?.id,
+            message_id: cq.message?.message_id,
+            text: `${original}\n\n⏳ ${approve ? "Approving…" : "Rejecting…"}`.slice(0, 4000),
+            reply_markup: { inline_keyboard: [] },
+          }),
+          supabaseAdmin.from("aura_payment_requests")
+            .update({ status: approve ? "approved" : "rejected", reviewed_at: now.toISOString() })
+            .eq("id", id).eq("status", "pending"),
+          approve
+            ? supabaseAdmin.from("aura_subscriptions").select("current_period_end")
+              .eq("user_id", r.user_id).eq("plan", r.plan).maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
+        ]);
+        if (payment.error || subscription.error) {
+          return new Response("Payment processing failed", { status: 500 });
+        }
 
         if (approve) {
-          const { data: sub } = await supabaseAdmin.from("aura_subscriptions").select("current_period_end")
-            .eq("user_id", r.user_id).eq("plan", r.plan).maybeSingle();
+          const sub = subscription.data;
           const base = Math.max(Date.now(), sub ? new Date(sub.current_period_end).getTime() : 0);
-          await supabaseAdmin.from("aura_subscriptions").upsert(
+          const { error } = await supabaseAdmin.from("aura_subscriptions").upsert(
             { user_id: r.user_id, plan: r.plan, status: "active", current_period_end: new Date(base + 30 * 864e5).toISOString() },
             { onConflict: "user_id,plan" },
           );
+          if (error) return new Response("Subscription processing failed", { status: 500 });
         }
 
         const time = now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
-        const original = String(cq.message?.text ?? "").split("\n\n👉")[0];
         await telegramApi("editMessageText", {
           chat_id: cq.message?.chat?.id,
           message_id: cq.message?.message_id,

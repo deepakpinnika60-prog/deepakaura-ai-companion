@@ -38,4 +38,4 @@
 - "Send an email to …" in chat goes through /api/chat-mail with the user's own Gmail connection and may only send to addresses typed in that message — the model must never pick recipients.
 - AURA Studio (site builder, published sites) and the phone GUI operator were removed; the Studio tables are left in the database untouched so no user data is lost.
 - AURA Vault bridge (src/lib/vault.server.ts) loads keys from AURA_VAULT_URL into process.env via request middleware in src/start.ts; project secrets win, vault only fills missing names — a vault outage must never break working keys.
-- Telegram payment callbacks start acknowledgement and payment lookup concurrently and await both inside the request, reducing latency without detached Worker work.
+- Telegram payment callbacks acknowledge alongside lookup, then show Processing alongside payment update and subscription read; show Approved only after subscription save and await all work within the request to avoid false success or lost Worker work.
