@@ -1812,16 +1812,16 @@ function JarvisPage() {
       <div id="aura-chat-bg" className="pointer-events-none fixed inset-0 bg-background" />
       {/* Laptop: clean workspace top bar (mobile header below stays unchanged) */}
       {/* Header (mobile) */}
-      <header className="relative z-10 flex items-center gap-3 px-3 pt-4 sm:px-8">
+      <header className="aura-chat-header relative z-10 flex h-[68px] items-center gap-3 px-3 sm:px-8">
         <button
           type="button"
           onClick={() => setSidebarOpen(true)}
           aria-label="Open menu"
-          className="flex h-10 w-10 shrink-0 items-center justify-center text-foreground transition hover:opacity-80 lg:invisible"
+          className="flex h-10 w-10 shrink-0 items-center justify-center text-foreground transition hover:opacity-80 lg:hidden"
         >
           <Menu className="h-6 w-6" strokeWidth={1.25} />
         </button>
-        <div className="flex min-w-0 flex-1 flex-col items-center leading-tight lg:invisible">
+        <div className="flex min-w-0 flex-1 flex-col items-center leading-tight lg:hidden">
           <div className="flex items-center gap-2.5">
             <AuraLogo size={32} variant="home" />
             <span className="font-aura text-[17px] tracking-[0.4em] text-foreground">AURA</span>
@@ -1830,6 +1830,7 @@ function JarvisPage() {
           <span className="sr-only"><ModeSwitcher mode={mode} setMode={setMode} /></span>
         </div>
 
+        <div className="mr-auto hidden items-center gap-2 text-sm lg:flex"><span className="text-foreground">AURA</span><span className="text-muted-foreground">/</span><span className="text-muted-foreground">Chat</span></div>
         {/* Live Vision */}
         <div className="flex shrink-0 items-center gap-2">
           <button
@@ -2076,7 +2077,7 @@ function JarvisPage() {
             setPendingDoc(null);
             void sendUserMessage(t, img ?? undefined, doc ?? undefined);
           }}
-          className={`fixed bottom-[calc(env(safe-area-inset-bottom)+2.25rem)] left-4 right-4 z-30 mx-auto w-auto max-w-2xl sm:left-8 sm:right-8 lg:left-[calc(264px+2rem)] lg:max-w-3xl ${messages.length === 0 ? "lg:bottom-auto lg:top-[calc(50dvh-40px)]" : ""}`}
+          className={`aura-composer fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-4 right-4 z-30 mx-auto w-auto max-w-2xl sm:left-8 sm:right-8 lg:left-[calc(264px+2rem)] lg:max-w-3xl ${messages.length === 0 ? "lg:bottom-auto lg:top-[calc(50dvh-40px)]" : ""}`}
         >
           {incognito && (
             <button
@@ -2088,7 +2089,7 @@ function JarvisPage() {
               <EyeOff className="h-3 w-3" /> SOVEREIGN MODE · NOT SAVED · DIRECT ANSWERS
             </button>
           )}
-          <div className="relative flex flex-col gap-2 rounded-[26px] border border-border bg-card shadow-[var(--shadow-glow)] px-3.5 pt-3 pb-2.5 backdrop-blur-xl focus-within:border-foreground/40 transition">
+          <div className="aura-composer-surface relative flex flex-col gap-2 rounded-xl border border-border bg-card shadow-[var(--shadow-glow)] px-3.5 pt-3 pb-2.5 backdrop-blur-xl focus-within:border-foreground/40 transition">
             {(pendingImage || pendingDoc) && (
               <div className="flex flex-wrap items-start gap-2">
                 {pendingImage && (
@@ -2122,6 +2123,7 @@ function JarvisPage() {
                 )}
               </div>
             )}
+            <div className="aura-composer-input flex items-start gap-2">
             <textarea
               ref={composerRef}
               rows={1}
@@ -2135,21 +2137,14 @@ function JarvisPage() {
               }}
               placeholder={pendingImage ? "Ask AURA about this image…" : pendingDoc ? "Ask AURA about this document…" : "Message AURA..."}
               disabled={busy}
-              className="max-h-[180px] min-h-[1.75rem] w-full resize-none overflow-y-auto bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground/60 disabled:opacity-50"
+              className="max-h-[180px] min-h-[2.25rem] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground/60 disabled:opacity-50"
               aria-label="Message AURA"
             />
-            <div className="flex flex-wrap items-center gap-2">
-              <UploadMenu onImage={setPendingImage} onDoc={setPendingDoc} disabled={busy} />
-              <ChatWorkspace signedIn={!!user} projectId={projectId} onProject={(id) => { if (id !== projectRef.current) startNewChat(); setProjectId(id); }} seed={canvasSeed} lastAnswer={messages.filter(m => m.role === "assistant").at(-1)?.content ?? ""} disabled={busy} onRevise={(prompt) => void sendUserMessage(prompt)} onChat={(id, rows) => { const next: Msg[] = rows.filter(r => r.role === "user" || r.role === "assistant").map(r => ({ role: r.role === "user" ? "user" : "assistant", content: r.content, ts: new Date(r.created_at).getTime(), ...(r.image_url ? { imageUrl: r.image_url } : {}) })); conversationIdRef.current = id; threadIdRef.current = null; messagesRef.current = next; setMessages(next); }} />
-              <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Chat tools" aria-label="Chat tools"><Compass /></Button></DropdownMenuTrigger><DropdownMenuContent align="start"><DropdownMenuItem onSelect={() => setTextInput("/max ")}>MAX research</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/operator ")}>Web Operator</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/meet ")}>Meetings</DropdownMenuItem><DropdownMenuItem onSelect={() => openLive(false)}>Live voice</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
-              <Button variant={thinkingMode ? "secondary" : "ghost"} size="icon" type="button" aria-label="AURA Think" aria-pressed={thinkingMode} title="AURA Think" disabled={busy || !user} onClick={() => setThinkingMode(v => !v)}><Brain className={thinkingMode ? "text-primary" : ""} /></Button>
-              {artifacts.length > 0 && <Button variant="ghost" size="icon" type="button" aria-label="Open artifacts" title="Open artifacts" onClick={() => setArtifactsOpen(v => !v)}><Code2 /></Button>}
-              <PluginPicker text={textInput} onChange={(t) => { setTextInput(t); composerRef.current?.focus(); }} onManage={() => setWorkspaceView("plugins")} disabled={busy} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[12px] text-foreground transition hover:bg-card">
+                  <Button variant="ghost" type="button" aria-label="Choose AURA model" className="aura-model-picker h-9 shrink-0 gap-1.5 rounded-md px-2 text-xs">
                     <Sparkles className="h-4 w-4" strokeWidth={1.5} />{auraModel} <ChevronDown className="h-3.5 w-3.5" />
-                  </button>
+                  </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
                   {[
@@ -2179,32 +2174,41 @@ function JarvisPage() {
                   })}
                 </DropdownMenuContent>
               </DropdownMenu>
+            </div>
+            <div className="aura-composer-tools flex items-center gap-1">
+              <UploadMenu onImage={setPendingImage} onDoc={setPendingDoc} disabled={busy} />
+              <ChatWorkspace signedIn={!!user} projectId={projectId} onProject={(id) => { if (id !== projectRef.current) startNewChat(); setProjectId(id); }} seed={canvasSeed} lastAnswer={messages.filter(m => m.role === "assistant").at(-1)?.content ?? ""} disabled={busy} onRevise={(prompt) => void sendUserMessage(prompt)} onChat={(id, rows) => { const next: Msg[] = rows.filter(r => r.role === "user" || r.role === "assistant").map(r => ({ role: r.role === "user" ? "user" : "assistant", content: r.content, ts: new Date(r.created_at).getTime(), ...(r.image_url ? { imageUrl: r.image_url } : {}) })); conversationIdRef.current = id; threadIdRef.current = null; messagesRef.current = next; setMessages(next); }} />
+              <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Chat tools" aria-label="Chat tools"><Compass /></Button></DropdownMenuTrigger><DropdownMenuContent align="start"><DropdownMenuItem onSelect={() => setTextInput("/max ")}>MAX research</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/operator ")}>Web Operator</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/meet ")}>Meetings</DropdownMenuItem><DropdownMenuItem onSelect={() => openLive(false)}>Live voice</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+              <Button variant={thinkingMode ? "secondary" : "ghost"} size="icon" type="button" aria-label="AURA Think" aria-pressed={thinkingMode} title="AURA Think" disabled={busy || !user} onClick={() => setThinkingMode(v => !v)}><Brain className={thinkingMode ? "text-primary" : ""} /></Button>
+              {artifacts.length > 0 && <Button variant="ghost" size="icon" type="button" aria-label="Open artifacts" title="Open artifacts" onClick={() => setArtifactsOpen(v => !v)}><Code2 /></Button>}
+              <PluginPicker text={textInput} onChange={(t) => { setTextInput(t); composerRef.current?.focus(); }} onManage={() => setWorkspaceView("plugins")} disabled={busy} />
+
               <AuraUpgradeModal
                 open={upgradeOpen}
                 initial={upgradeFor}
                 reason={upgradeReason}
                 onOpenChange={(v) => { setUpgradeOpen(v); if (!v) setUpgradeReason(undefined); }}
               />
-              <div className="ml-auto flex items-center gap-1">
+              <div className="ml-auto flex shrink-0 items-center gap-1">
                 {!busy && <DictationMic value={textInput} onChange={setTextInput} />}
                 {busy ? (
-                  <button
+                  <Button variant="secondary" size="icon"
                     type="button"
                     onClick={stopGenerating}
                     aria-label="Stop response"
                     className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background transition hover:opacity-80"
                   >
                     <Square className="h-3.5 w-3.5 fill-current" />
-                  </button>
+                  </Button>
                 ) : textInput.trim() || pendingImage || pendingDoc ? (
-                  <button
+                  <Button size="icon"
                     type="submit"
                     disabled={busy}
                     aria-label="Send message"
-                    className="flex h-9 w-9 items-center justify-center rounded-full bg-[oklch(0.3_0.06_260)] text-foreground transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="aura-send rounded-lg"
                   >
                     <ArrowUp className="h-5 w-5" />
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             </div>
@@ -2301,7 +2305,7 @@ function JarvisPage() {
 
 
       {/* Footer glow */}
-      <div className={`${artifactsOpen && messages.length ? "hidden" : ""} pointer-events-none fixed bottom-2 left-0 right-0 z-20 text-center lg:left-[264px]`}>
+      <div className={`${artifactsOpen && messages.length ? "hidden" : "hidden lg:block"} pointer-events-none fixed bottom-2 left-0 right-0 z-20 text-center lg:left-[264px]`}>
         <span className="font-hud text-[9px] tracking-[0.3em] text-muted-foreground">
           AURA  ·  SECURE CHANNEL  ·  CREATED BY DEEPAK
         </span>

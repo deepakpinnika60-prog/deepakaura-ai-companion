@@ -1,2 +1,3 @@
 - The browser new-chat screen is HomeScreen.tsx with separate phone and laptop layouts (split at lg) and stays chat-only; on laptops the empty-state composer is anchored mid-screen and HomeScreen pins greeting/pills around it with .aura-desk-frame, which must mirror the composer's horizontal frame; on phones the composer stays docked at the bottom.
 - Generated chat artifacts use the side Canvas at lg and a bottom drawer below lg, reserving the same width for the conversation and composer; previews use an opaque sandbox and network-blocking CSP so generated code cannot access the app session.
+- Keep the chat model selector in the input row and commands in a stable icon row; workspace sheets become bottom drawers below lg so phone controls do not wrap or obscure content.

@@ -125,7 +125,7 @@ export function JarvisWorkspace({
     <Sheet open={!!view} onOpenChange={(v) => !v && onClose()}>
       <SheetContent
         side="bottom"
-        className="flex h-[85vh] flex-col rounded-t-3xl border-t border-[color:var(--aura-lav)]/30 bg-[oklch(0.1_0.018_265/0.97)] p-0 backdrop-blur-xl"
+        className="aura-library-sheet flex h-[85dvh] flex-col rounded-t-xl border-t border-border bg-background p-0"
       >
         <SheetHeader className="shrink-0 px-5 pb-2 pt-5 text-left">
           {active ? (

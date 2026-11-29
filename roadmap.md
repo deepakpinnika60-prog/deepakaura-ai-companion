@@ -1,4 +1,5 @@
 # Tasks
+- [x] Refine existing AURA screens for phone and laptop: stable chat controls, navigation, Projects/Canvas drawers, Plugins, settings, MAX, Meetings and Live text layout. Temporary signed-in account verified at 360/390/1068/1440 widths; Canvas saved/reopened/downloaded and test rows removed; 38 focused tests pass, preview clean. No paid chat/bot/Live generation started; actual microphone session not tested.
 - [x] AURA chat upgrades: model-specific cooldown, Retry-After, request-local tier credentials and interrupted-stream errors; automated failover/key-isolation tests pass.
 - [x] AURA chat upgrades: bounded Tavily-first follow-up research, streamed status and opt-in Think; real cited web answer and verified 3,468-rupee arithmetic checked as a temporary test user.
 - [x] AURA chat upgrades: desktop Canvas/artifacts split and mobile bottom drawer; real generated HTML counter increments, isolated preview, clipboard, download, save and reopen verified at 1068×582 and 390×844.

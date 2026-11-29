@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { AudioLines, Bot, Crown, MessageSquarePlus, Plug, Search, Trash2, Video } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { AuraLogo } from "@/components/AuraMark";
 
 type Chat = { id: string; query: string; title?: string; ts: number };
@@ -18,7 +19,7 @@ type Props<T extends Chat> = {
   avatarUrl?: string | null;
 };
 
-const nav = "group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-foreground";
+const nav = "group flex h-10 w-full items-center justify-start gap-3 rounded-md px-3 py-2 text-[13.5px] text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-foreground";
 const navIcon = "h-[17px] w-[17px] shrink-0 transition group-hover:text-aura";
 
 /** Groups chats like Lovable/ChatGPT: Today, Yesterday, Last 7 days, Older. */
@@ -57,11 +58,11 @@ export function DesktopRail<T extends Chat>({ history, onSelect, onDelete, onNew
       </div>
 
       <div className="space-y-2 px-3">
-        <button type="button" onClick={onNewChat}
-          className="flex w-full items-center gap-2.5 rounded-xl border border-aura/40 bg-aura/10 px-3 py-2.5 text-sm font-medium text-foreground transition hover:border-aura hover:bg-aura/15">
+        <Button variant="ghost" type="button" onClick={onNewChat}
+          className="flex w-full items-center gap-2.5 h-11 justify-start rounded-md border border-aura/40 bg-aura/10 px-3 py-2.5 text-sm font-medium text-foreground transition hover:border-aura hover:bg-aura/15">
           <MessageSquarePlus className="h-4 w-4 text-aura" strokeWidth={1.75} />New chat
-        </button>
-        <label className="flex items-center gap-2 rounded-xl border border-border/70 bg-background/60 px-3 py-2 focus-within:border-aura/60">
+        </Button>
+        <label className="flex items-center gap-2 rounded-md border border-border/70 bg-background/60 px-3 py-2 focus-within:border-aura/60">
           <Search className="h-3.5 w-3.5 text-muted-foreground" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats" aria-label="Search chats"
             className="w-full bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground" />
@@ -69,10 +70,10 @@ export function DesktopRail<T extends Chat>({ history, onSelect, onDelete, onNew
       </div>
 
       <nav className="mt-3 space-y-0.5 px-3">
-        <button type="button" onClick={onOpenVoice} className={nav}><AudioLines className={navIcon} strokeWidth={1.6} />Live voice</button>
+        <Button variant="ghost" type="button" onClick={onOpenVoice} className={nav}><AudioLines className={navIcon} strokeWidth={1.6} />Live voice</Button>
         <Link to="/max" className={nav}><Bot className={navIcon} strokeWidth={1.6} />MAX<span className="ml-auto rounded-full bg-aura/15 px-1.5 py-0.5 font-hud text-[8px] tracking-[0.18em] text-aura">AGENT</span></Link>
         <Link to="/meetings" className={nav}><Video className={navIcon} strokeWidth={1.6} />Meetings</Link>
-        <button type="button" onClick={onOpenPlugins} className={nav}><Plug className={navIcon} strokeWidth={1.6} />Plugins</button>
+        <Button variant="ghost" type="button" onClick={onOpenPlugins} className={nav}><Plug className={navIcon} strokeWidth={1.6} />Plugins</Button>
       </nav>
 
       <div className="mx-4 my-3 h-px bg-border/70" />
@@ -84,8 +85,8 @@ export function DesktopRail<T extends Chat>({ history, onSelect, onDelete, onNew
             <p className="px-3 pb-1 font-hud text-[9px] tracking-[0.3em] text-muted-foreground/80">{label.toUpperCase()}</p>
             {items.map((h) => (
               <div key={h.id} className="group flex items-center rounded-lg hover:bg-foreground/[0.06]">
-                <button type="button" onClick={() => onSelect(h)} className="min-w-0 flex-1 truncate px-3 py-1.5 text-left text-[13px] text-foreground/90">{h.title || h.query}</button>
-                <button type="button" aria-label="Delete chat" onClick={() => onDelete(h.id)} className="mr-1 hidden rounded p-1 text-muted-foreground hover:text-destructive group-hover:block"><Trash2 className="h-3.5 w-3.5" /></button>
+                <Button variant="ghost" type="button" onClick={() => onSelect(h)} className="h-9 min-w-0 flex-1 justify-start truncate px-3 py-1.5 text-left text-[13px] text-foreground/90">{h.title || h.query}</Button>
+                <Button variant="ghost" type="button" aria-label="Delete chat" onClick={() => onDelete(h.id)} size="icon-sm" title="Delete chat" className="mr-1 opacity-0 text-muted-foreground hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"><Trash2 className="h-3.5 w-3.5" /></Button>
               </div>
             ))}
           </div>
@@ -94,13 +95,13 @@ export function DesktopRail<T extends Chat>({ history, onSelect, onDelete, onNew
 
       <div className="space-y-2 border-t border-border/60 p-3">
         {!isUltra && (
-          <button type="button" onClick={onUpgrade}
-            className="group relative w-full overflow-hidden rounded-xl border border-aura/35 bg-gradient-to-br from-aura/20 via-aura/5 to-transparent p-3 text-left transition hover:border-aura">
+          <Button variant="ghost" type="button" onClick={onUpgrade}
+            className="group relative h-auto w-full flex-col items-start gap-0 whitespace-normal rounded-md border border-aura/35 bg-aura/5 p-3 text-left transition hover:border-aura">
             <span className="flex items-center gap-2 text-sm font-medium text-foreground"><Crown className="h-4 w-4 text-aura" />Get AURA Ultra</span>
             <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">Unlimited MAX, Meetings, images & files</span>
-          </button>
+          </Button>
         )}
-        <button type="button" onClick={onOpenProfile} className="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition hover:bg-foreground/[0.06]">
+        <Button variant="ghost" type="button" onClick={onOpenProfile} className="flex h-auto w-full items-center justify-start gap-2.5 rounded-md p-1.5 text-left transition hover:bg-foreground/[0.06]">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-aura/40 bg-card font-serif text-sm text-aura">
             {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : name.charAt(0).toUpperCase()}
           </span>
@@ -108,7 +109,7 @@ export function DesktopRail<T extends Chat>({ history, onSelect, onDelete, onNew
             <span className="block truncate text-[13px] text-foreground">{name}</span>
             <span className="block text-[10.5px] text-muted-foreground">{isUltra ? "AURA Ultra" : "Free plan"}</span>
           </span>
-        </button>
+        </Button>
       </div>
     </aside>
   );

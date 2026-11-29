@@ -552,7 +552,7 @@ export function LiveVisionOverlay({
     : guide ? (source === "off" ? "Turn the camera on so I can guide you" : "Watching — do the step, I'll guide you") : "";
 
   return (
-    <div className="fixed inset-0 z-[72] flex flex-col overflow-hidden bg-black text-white">
+    <div className="aura-live-screen fixed inset-0 z-[72] flex flex-col overflow-hidden bg-black text-white">
       {/* Screen share is never mirrored back on screen (that caused the endless tunnel). */}
       <video
         ref={videoRef}
@@ -610,7 +610,7 @@ export function LiveVisionOverlay({
       </div>
 
       {/* Center */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-7 text-center">
+      <div className="aura-live-content relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-7 text-center">
         {source === "screen" ? (
           <>
             <MonitorUp className="mb-4 h-10 w-10 text-white/80" />
@@ -632,7 +632,7 @@ export function LiveVisionOverlay({
       <div className="relative z-10 px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         {camOn && reply && captions && <InsightPill key={reply.slice(0, 24)} text={reply} />}
         {heard && captions && <HeardBubble text={heard} />}
-        <div className="mb-4 h-5 text-center text-sm text-white/65 [text-shadow:0_1px_8px_rgb(0_0_0/0.8)]">{status}</div>
+        <div className="mb-4 min-h-5 break-words text-center text-sm text-white/65 [text-shadow:0_1px_8px_rgb(0_0_0/0.8)]">{status}</div>
 
         <div className="mx-auto flex max-w-md items-center justify-between gap-2">
           <button

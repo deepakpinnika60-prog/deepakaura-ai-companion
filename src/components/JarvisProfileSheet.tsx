@@ -302,7 +302,7 @@ export function JarvisProfileSheet({
     <Sheet open={open} onOpenChange={(v) => (v ? onOpenChange(true) : close())}>
       <SheetContent
         side="bottom"
-        className="aura-settings inset-0 flex h-[100dvh] max-h-[100dvh] w-full flex-col gap-0 rounded-none border-0 bg-settings p-0 [&>button:first-of-type]:hidden"
+        className="aura-settings aura-account-settings inset-0 flex h-[100dvh] max-h-[100dvh] w-full flex-col gap-0 rounded-none border-0 bg-settings p-0 [&>button:first-of-type]:hidden"
       >
         {/* Header: quiet back chevron, serif page title, info on the main page */}
         <div className={`flex shrink-0 items-center gap-1.5 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+10px)] ${view === "account" ? "absolute inset-x-0 top-0 z-10" : "relative"}`}>

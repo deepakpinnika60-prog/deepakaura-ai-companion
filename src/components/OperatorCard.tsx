@@ -27,7 +27,7 @@ export function OperatorCard({ view, onApprove, onStop, onDecline, onTakeoverDon
   const kind = view.handoff?.kind ?? "help";
   const steps = open ? view.steps : view.steps.slice(-4);
   return (
-    <section className="my-3 overflow-hidden rounded-2xl border border-primary/25 bg-card shadow-[0_18px_40px_-24px_color-mix(in_oklab,var(--primary)_55%,transparent)]">
+    <section className="aura-operator-card my-3 overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_18px_40px_-24px_color-mix(in_oklab,var(--primary)_55%,transparent)]">
       <div className="h-px bg-gradient-to-r from-transparent via-primary/70 to-transparent" />
       <div className="p-4">
         <div className="flex items-center justify-between gap-3">

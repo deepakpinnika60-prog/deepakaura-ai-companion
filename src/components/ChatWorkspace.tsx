@@ -39,9 +39,9 @@ export function ChatWorkspace({signedIn,projectId,onProject,onChat,seed,lastAnsw
   }
   return <>
     <Button type="button" size="icon" variant="ghost" disabled={!signedIn} aria-label="Projects and Canvas" title={active?.name??"Projects and Canvas"} onClick={()=>setOpen(true)}><Folder className={projectId?"text-primary":""}/></Button>
-    <Sheet open={open} onOpenChange={setOpen} modal={false}><SheetContent className="flex w-full flex-col overflow-y-auto bg-background p-5 sm:max-w-xl">
-      <SheetTitle>AURA Workspace</SheetTitle><SheetDescription>{active?.name??"Personal workspace"}</SheetDescription>
-      <div className="flex gap-1 border-b border-border pb-3">{[{id:"projects",label:"Projects",Icon:Folder},{id:"canvas",label:"Canvas",Icon:PenLine},{id:"quality",label:"Quality",Icon:BarChart3}].map(({id,label,Icon})=><Button key={id} variant={tab===id?"secondary":"ghost"} onClick={()=>setTab(id)}><Icon/>{label}</Button>)}</div>
+    <Sheet open={open} onOpenChange={setOpen} modal={false}><SheetContent className="aura-workspace-sheet flex w-full flex-col overflow-y-auto bg-background p-5 sm:max-w-xl">
+      <SheetTitle className="pr-9 font-serif text-2xl font-normal">AURA Workspace</SheetTitle><SheetDescription>{active?.name??"Personal workspace"}</SheetDescription>
+      <div className="aura-workspace-tabs grid grid-cols-3 gap-1 border-b border-border pb-3">{[{id:"projects",label:"Projects",Icon:Folder},{id:"canvas",label:"Canvas",Icon:PenLine},{id:"quality",label:"Quality",Icon:BarChart3}].map(({id,label,Icon})=><Button key={id} aria-pressed={tab===id} className="min-w-0 px-2" variant={tab===id?"secondary":"ghost"} onClick={()=>setTab(id)}><Icon/>{label}</Button>)}</div>
       {busy&&<Loader2 className="h-4 w-4 animate-spin text-muted-foreground"/>}
       {tab==="projects"&&<div className="space-y-4">
         <div className="flex items-center gap-2"><select aria-label="Active project" className={field} value={projectId??""} onChange={e=>onProject(e.target.value||null)}><option value="">No project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><Button size="icon" variant="outline" aria-label="New project" title="New project" onClick={()=>{onProject(null);setName("");setInstructions("");setMemory("");}}><Plus/></Button></div>
