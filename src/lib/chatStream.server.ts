@@ -35,13 +35,14 @@ export function streamChatResponse(opts: {
         const question = typeof lastUser?.content === "string" ? lastUser.content : "";
         const instant = !opts.sources.length ? instantAnswer(question) : null;
         if (instant) {
+          send({ type: "meta", provider: "aura-local", model: "aura-brain" });
           send({ type: "delta", text: instant });
           send({ type: "done" });
           return;
         }
         const task = classifyTask(shielded);
         const safe = [{ role: "system", content: SHIELD_NOTE }, { role: "system", content: PERSONA }, plan(task), ...shielded];
-        const stream = fleetStream({ messages: safe, maxTokens: opts.maxTokens, signal: opts.signal, task, tier: opts.tier });
+        const stream = fleetStream({ messages: safe, maxTokens: opts.maxTokens, signal: opts.signal, task, tier: opts.tier, onModel: info => send({ type: "meta", ...info }) });
 
         if (task === "reasoning") {
           // Stage 3: draft silently, verify with an independent pass, then show.

@@ -75,3 +75,7 @@
 
 - [x] Redesign MAX only: organized workspace, task composer, categorized ideas, activity and task results; signed-in desktop/phone navigation checked, 35 tests passed. No paid task was run for this UI-only request.
 - [x] MAX page Looks & polish: bigger serif hero with copper aurora + hairline, sweeping copper rim on the typing box, staggered entrance, illustrated Digital Employee bands and card art (8 roles), connect-your-apps strip inside Email & calendar. Laptop/phone checked, build OK.
+- [x] Connect existing MAX, Meetings and Live to chat while preserving separate pages: real MAX task finished in chat, meeting link prefills its page, Live opens camera-off (microphone denied in browser); existing Operator and approval gates preserved. Payments/release prep unchanged; no real meeting or voice call tested.
+- [x] Private Projects: instructions, files, memory and grouped cloud chats; saved file answered correctly and cloud chat reopened; cross-owner insert rejected and anonymous reads empty.
+- [x] Editable Canvas: selected passage revised through real chat, surrounding text preserved, saved document reopened, Word downloaded; Markdown download and browser-print PDF export included.
+- [x] Persistent answer ratings, provider/model, first-response/completion timing and failures: signed-in ratings/timings read back; simulated outage recorded. 27 focused tests plus 2 live access checks passed; desktop/phone checked; preview clean. Reported utils.ts useCallback error not present in current source.

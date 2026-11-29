@@ -186,6 +186,7 @@ export const Route = createFileRoute("/api/jarvis-chat")({
           intelligentUI?: boolean;
           auraModel?: string;
           knowledge?: Array<{ source?: string; content?: string }>;
+          projectId?: string;
         };
         const { recent, digest } = compressHistory(Array.isArray(body.messages) ? body.messages : []);
         const history = capHistory(recent);
@@ -211,6 +212,15 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         const mode = MODE_PROMPTS[body.mode ?? "general"] ?? MODE_PROMPTS.general;
 
         const sections = [BASE_PROMPT, persona.personality, mode];
+        if (body.projectId && signedIn && !body.incognito) {
+          const { data: project } = await signedIn.sb.from("aura_projects").select("name,instructions,memory").eq("id", body.projectId).maybeSingle();
+          if (!project) return Response.json({ error: "Project not found." }, { status: 404 });
+          const { data: files, error } = await signedIn.sb.from("aura_project_items").select("name,content").eq("project_id", body.projectId).eq("kind", "file");
+          if (error) return Response.json({ error: "Couldn't read project files." }, { status: 500 });
+          const { projectContext } = await import("@/lib/projectContext");
+          const last = history.at(-1)?.content;
+          sections.push(projectContext(project, files ?? [], typeof last === "string" ? last : ""));
+        }
         if (typeof body.customInstructions === "string" && body.customInstructions.trim()) sections.push(`USER CUSTOM INSTRUCTIONS (follow these preferences):\n${body.customInstructions.slice(0, 2000)}`);
         if (body.voice) sections.push(VOICE_PROMPT);
         else {

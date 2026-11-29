@@ -49,6 +49,7 @@ function MeetingsPage() {
   const [list, setList] = useState<Meeting[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [link, setLink] = useState("");
+  useEffect(() => { const value = new URL(window.location.href).searchParams.get("meeting"); if (value) setLink(value); }, []);
   const [busy, setBusy] = useState("");
   const [listening, setListening] = useState(false);
   const [question, setQuestion] = useState("");

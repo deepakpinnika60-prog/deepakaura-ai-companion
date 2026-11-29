@@ -118,6 +118,7 @@ export async function* fleetStream(opts: {
   signal: AbortSignal;
   task?: Task;
   tier?: "lite" | "ultra";
+  onModel?: (info: { provider: string; model: string }) => void;
 }): AsyncGenerator<string> {
   const tier = opts.tier ?? "ultra";
   const task = opts.task ?? classifyTask(opts.messages);
@@ -181,7 +182,7 @@ export async function* fleetStream(opts: {
               d = d.slice(end + 8);
               if (!d) continue;
             }
-            if (!emitted) { emitted = true; clearTimeout(firstByte); }
+            if (!emitted) { emitted = true; clearTimeout(firstByte); opts.onModel?.({ provider: id, model: p.model(task) }); }
             yield d;
           } catch {
             /* partial line */

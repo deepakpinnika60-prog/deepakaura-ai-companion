@@ -41,6 +41,83 @@ export type Database = {
         }
         Relationships: []
       }
+      aura_answer_quality: {
+        Row: {
+          created_at: string
+          duration_ms: number
+          first_token_ms: number | null
+          id: string
+          message_key: string
+          model: string | null
+          outcome: string
+          provider: string | null
+          rating: string | null
+          tier: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          duration_ms?: number
+          first_token_ms?: number | null
+          id?: string
+          message_key: string
+          model?: string | null
+          outcome?: string
+          provider?: string | null
+          rating?: string | null
+          tier?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          duration_ms?: number
+          first_token_ms?: number | null
+          id?: string
+          message_key?: string
+          model?: string | null
+          outcome?: string
+          provider?: string | null
+          rating?: string | null
+          tier?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      aura_canvases: {
+        Row: {
+          content: string
+          id: string
+          project_id: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          content?: string
+          id?: string
+          project_id?: string | null
+          title?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          id?: string
+          project_id?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aura_canvases_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "aura_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       aura_error_logs: {
         Row: {
           created_at: string
@@ -149,6 +226,81 @@ export type Database = {
           status?: string
           user_id?: string
           utr_number?: string
+        }
+        Relationships: []
+      }
+      aura_project_items: {
+        Row: {
+          content: string
+          conversation_id: string | null
+          created_at: string
+          id: string
+          kind: string
+          name: string
+          project_id: string
+          user_id: string
+        }
+        Insert: {
+          content?: string
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          name: string
+          project_id: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string
+          project_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aura_project_items_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "aura_project_items_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "aura_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      aura_projects: {
+        Row: {
+          created_at: string
+          id: string
+          instructions: string
+          memory: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          instructions?: string
+          memory?: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          instructions?: string
+          memory?: string
+          name?: string
+          user_id?: string
         }
         Relationships: []
       }

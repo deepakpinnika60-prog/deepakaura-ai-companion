@@ -1,0 +1,64 @@
+import { useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Folder, Plus, Save, Trash2, FileText, Paperclip, X, Download, PenLine, BarChart3, Loader2, Check } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { workspaceAction } from "@/lib/workspace.functions";
+import { extractDocText } from "@/lib/docExtract";
+import { qualitySummary, reviseSelection } from "@/lib/chatWorkspace";
+import type { Database } from "@/integrations/supabase/types";
+type Project=Database["public"]["Tables"]["aura_projects"]["Row"];
+type Item=Database["public"]["Tables"]["aura_project_items"]["Row"];
+type Canvas=Database["public"]["Tables"]["aura_canvases"]["Row"];
+type Quality=Database["public"]["Tables"]["aura_answer_quality"]["Row"];
+export type CanvasSeed={text:string;key:number};
+export function ChatWorkspace({signedIn,projectId,onProject,onChat,seed,lastAnswer,onRevise,disabled}: {signedIn:boolean;projectId:string|null;onProject:(id:string|null)=>void;onChat:(id:string,messages:{role:string;content:string;created_at:string;image_url:string|null}[])=>void;seed:CanvasSeed|null;lastAnswer:string;onRevise:(prompt:string)=>void;disabled:boolean}) {
+  const action=useServerFn(workspaceAction);
+  const [open,setOpen]=useState(false),[tab,setTab]=useState("projects"),[busy,setBusy]=useState(false);
+  const [projects,setProjects]=useState<Project[]>([]),[items,setItems]=useState<Item[]>([]),[canvases,setCanvases]=useState<Canvas[]>([]),[quality,setQuality]=useState<Quality[]>([]);
+  const [name,setName]=useState(""),[instructions,setInstructions]=useState(""),[memory,setMemory]=useState("");
+  const [canvasId,setCanvasId]=useState<string|null>(null),[title,setTitle]=useState("Untitled"),[content,setContent]=useState(""),[revision,setRevision]=useState("");
+  const [selection,setSelection]=useState<{start:number;end:number;original:string}|null>(null);
+  const editor=useRef<HTMLTextAreaElement>(null),upload=useRef<HTMLInputElement>(null);
+  const active=projects.find(p=>p.id===projectId);
+  async function load() { const r=await action({data:{action:"list"}}); if("projects" in r) {setProjects(r.projects ?? []);setCanvases(r.canvases ?? []);setQuality(r.quality ?? []);} }
+  async function loadItems(id:string) {const r=await action({data:{action:"items",id}});if("items" in r)setItems(r.items ?? []);}
+  async function run(job:()=>Promise<void>) {setBusy(true);try{await job();}catch(e){toast.error(e instanceof Error?e.message:"Couldn't save.");}finally{setBusy(false);}}
+  useEffect(()=>{if(signedIn && open)void run(load);},[signedIn,open]);
+  useEffect(()=>{if(!signedIn){setProjects([]);setItems([]);setCanvases([]);setQuality([]);onProject(null);}},[signedIn]);
+  useEffect(()=>{setName(active?.name??"");setInstructions(active?.instructions??"");setMemory(active?.memory??"");if(projectId)void run(()=>loadItems(projectId));else setItems([]);},[projectId,active?.id]);
+  useEffect(()=>{if(seed){setContent(seed.text);setCanvasId(null);setTitle("AURA document");setSelection(null);setTab("canvas");setOpen(true);}},[seed]);
+  const stats=qualitySummary(quality);
+  const field="w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:ring-1 focus:ring-ring";
+  function download(text:string,filename:string,type="text/plain") {const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  async function exportDoc(format:"pdf"|"doc") {
+    if(format==="doc") {const escape=(s:string)=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");download(`<html><head><meta charset="UTF-8"></head><body><h1>${escape(title)}</h1>${content.split("\n").map(l=>`<p>${escape(l)}</p>`).join("")}</body></html>`,`${title}.doc`,"application/msword");return;}
+    // Browser printing preserves Telugu/Hindi fonts and offers Save as PDF.
+    const w=window.open("","_blank");if(!w){toast.error("Allow pop-ups to export PDF.");return;}w.document.title=title;const h=w.document.createElement("h1");h.textContent=title;const pre=w.document.createElement("div");pre.textContent=content;pre.style.whiteSpace="pre-wrap";w.document.body.append(h,pre);w.document.close();w.focus();w.print();
+  }
+  return <>
+    <Button type="button" size="icon" variant="ghost" disabled={!signedIn} aria-label="Projects and Canvas" title={active?.name??"Projects and Canvas"} onClick={()=>setOpen(true)}><Folder className={projectId?"text-primary":""}/></Button>
+    <Sheet open={open} onOpenChange={setOpen} modal={false}><SheetContent className="flex w-full flex-col overflow-y-auto bg-background p-5 sm:max-w-xl">
+      <SheetTitle>AURA Workspace</SheetTitle><SheetDescription>{active?.name??"Personal workspace"}</SheetDescription>
+      <div className="flex gap-1 border-b border-border pb-3">{[{id:"projects",label:"Projects",Icon:Folder},{id:"canvas",label:"Canvas",Icon:PenLine},{id:"quality",label:"Quality",Icon:BarChart3}].map(({id,label,Icon})=><Button key={id} variant={tab===id?"secondary":"ghost"} onClick={()=>setTab(id)}><Icon/>{label}</Button>)}</div>
+      {busy&&<Loader2 className="h-4 w-4 animate-spin text-muted-foreground"/>}
+      {tab==="projects"&&<div className="space-y-4">
+        <div className="flex items-center gap-2"><select aria-label="Active project" className={field} value={projectId??""} onChange={e=>onProject(e.target.value||null)}><option value="">No project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><Button size="icon" variant="outline" aria-label="New project" title="New project" onClick={()=>{onProject(null);setName("");setInstructions("");setMemory("");}}><Plus/></Button></div>
+        <label className="block space-y-1 text-sm">Project name<input aria-label="Project name" className={field} value={name} onChange={e=>setName(e.target.value)}/></label>
+        <label className="block space-y-1 text-sm">Instructions<textarea aria-label="Project instructions" className={field} rows={3} value={instructions} onChange={e=>setInstructions(e.target.value)}/></label>
+        <label className="block space-y-1 text-sm">Project memory<textarea aria-label="Project memory" className={field} rows={3} value={memory} onChange={e=>setMemory(e.target.value)}/></label>
+        <div className="flex gap-2"><Button disabled={busy||!name.trim()} onClick={()=>void run(async()=>{const r=await action({data:{action:"project",...(projectId?{id:projectId}:{}),name,instructions,memory}});await load();if(r.project)onProject(r.project.id);toast.success("Project saved");})}><Save/>Save project</Button>{projectId&&<Button variant="ghost" size="icon" aria-label="Delete project" title="Delete project" onClick={()=>{if(window.confirm("Delete this project? Chats remain in your history."))void run(async()=>{await action({data:{action:"deleteProject",id:projectId}});onProject(null);await load();});}}><Trash2/></Button>}</div>
+        {projectId&&<><div className="flex items-center justify-between border-t border-border pt-4"><h3 className="text-sm font-medium">Files & chats</h3><Button variant="outline" size="sm" disabled={busy} onClick={()=>upload.current?.click()}><Paperclip/>Add file</Button></div><input ref={upload} hidden type="file" accept=".txt,.md,.csv,.json,.pdf,.docx,.xlsx,.pptx,.ts,.tsx,.js,.py" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(!f)return;void run(async()=>{const text=await extractDocText(f);await action({data:{action:"file",projectId,name:f.name,content:text}});await loadItems(projectId);toast.success("File added");});}}/>
+          {items.length===0&&<p className="text-sm text-muted-foreground">No files or chats yet.</p>}{items.map(i=><div key={i.id} className="flex items-center gap-2 border-b border-border py-2"><FileText className="h-4 w-4 shrink-0 text-muted-foreground"/><Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start whitespace-normal text-left" onClick={()=>{if(i.kind==="chat"&&i.conversation_id)void run(async()=>{const r=await action({data:{action:"chat",id:i.conversation_id??""}});if("messages" in r&&i.conversation_id){onChat(i.conversation_id,r.messages ?? []);setOpen(false);}});else{setCanvasId(null);setContent(i.content);setTitle(i.name);setTab("canvas");}}}>{i.name}</Button><Button size="icon" variant="ghost" aria-label={`Remove ${i.name}`} title="Remove" onClick={()=>void run(async()=>{await action({data:{action:"deleteItem",id:i.id}});await loadItems(projectId);})}><X/></Button></div>)}</>}
+      </div>}
+      {tab==="canvas"&&<div className="flex min-h-0 flex-1 flex-col gap-3"><div className="flex gap-2"><select aria-label="Saved canvas" className={field} value={canvasId??""} onChange={e=>{const c=canvases.find(c=>c.id===e.target.value);setCanvasId(c?.id??null);setTitle(c?.title??"Untitled");setContent(c?.content??"");setSelection(null);}}><option value="">New document</option>{canvases.filter(c=>!projectId||c.project_id===projectId).map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select><Button variant="ghost" size="icon" title="New document" aria-label="New canvas" onClick={()=>{setCanvasId(null);setContent("");setTitle("Untitled");setSelection(null);}}><Plus/></Button></div><input aria-label="Canvas title" className={field} value={title} onChange={e=>setTitle(e.target.value)}/>
+        <textarea ref={editor} aria-label="Canvas document" className={`${field} min-h-64 flex-1 resize-y font-mono leading-6`} value={content} onChange={e=>{setContent(e.target.value);setSelection(null);}} onSelect={e=>{const {selectionStart:start,selectionEnd:end}=e.currentTarget;setSelection(end>start?{start,end,original:content.slice(start,end)}:null);}}/>
+        <div className="flex flex-wrap gap-2"><Button disabled={busy||!title.trim()} onClick={()=>void run(async()=>{const r=await action({data:{action:"canvas",...(canvasId?{id:canvasId}:{}),projectId,title,content}});if(r.canvas)setCanvasId(r.canvas.id);await load();toast.success("Document saved");})}><Save/>Save</Button><Button variant="outline" onClick={()=>download(content,`${title}.md`)}><Download/>Markdown</Button><Button variant="outline" onClick={()=>void exportDoc("doc")}>Word</Button><Button variant="outline" onClick={()=>void exportDoc("pdf")}>PDF</Button>{canvasId&&<Button variant="ghost" size="icon" aria-label="Delete canvas" title="Delete canvas" onClick={()=>{if(window.confirm("Delete this document?"))void run(async()=>{await action({data:{action:"deleteCanvas",id:canvasId}});setCanvasId(null);setContent("");await load();});}}><Trash2/></Button>}</div>
+        <input aria-label="Canvas revision" className={field} value={revision} onChange={e=>setRevision(e.target.value)} placeholder="Revision request"/>
+        <div className="flex flex-wrap gap-2"><Button variant="secondary" disabled={disabled||!selection||!revision.trim()} onClick={()=>{if(selection){onRevise(`Revise ONLY this selected passage. Return ONLY the replacement text, with no introduction or code fences. Request: ${revision}\n\nSelected passage:\n${selection.original}`);}}}><PenLine/>Revise selection</Button><Button variant="outline" disabled={disabled||!selection||!lastAnswer} onClick={()=>{if(!selection)return;if(content.slice(selection.start,selection.end)!==selection.original){toast.error("Select the passage again.");return;}setContent(reviseSelection(content,selection.start,selection.end,lastAnswer));setSelection(null);toast.success("Selection replaced");}}><Check/>Apply latest answer</Button></div>
+      </div>}
+      {tab==="quality"&&<div className="space-y-4"><div className="grid grid-cols-2 gap-4 border-b border-border py-3">{[["Requests",stats.total],["Failed",stats.failed],["First response",stats.firstMs===null?"—":`${stats.firstMs} ms`],["Completion",stats.averageMs===null?"—":`${stats.averageMs} ms`],["Helpful",stats.good],["Not helpful",stats.bad]].map(([label,value])=><div key={label}><p className="text-xs text-muted-foreground">{label}</p><p className="text-xl font-semibold tabular-nums">{value}</p></div>)}</div><Button variant="outline" size="sm" onClick={()=>void run(load)}>Refresh</Button>{quality.slice(0,30).map(q=><div key={q.id} className="border-b border-border py-2 text-sm"><div className="flex justify-between gap-2"><span>{q.tier}</span><span>{q.outcome} · {(q.duration_ms/1000).toFixed(1)}s</span></div><p className="break-words text-xs text-muted-foreground">{q.provider??"Provider not reported"}{q.model?` · ${q.model}`:""}{q.rating?` · ${q.rating==="up"?"Helpful":"Not helpful"}`:""}</p></div>)}</div>}
+    </SheetContent></Sheet>
+  </>;
+}

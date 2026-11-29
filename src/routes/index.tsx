@@ -1,4 +1,9 @@
 import { authHeaders } from "@/lib/authHeaders";
+import { Button } from "@/components/ui/button";
+import { ChatWorkspace, type CanvasSeed } from "@/components/ChatWorkspace";
+import { ChatMaxTask } from "@/components/ChatMaxTask";
+import { chatTool } from "@/lib/chatWorkspace";
+import { workspaceAction } from "@/lib/workspace.functions";
 import { PluginPicker } from "@/components/PluginPicker";
 import { PluginResult } from "@/components/PluginResult";
 import { pluginMention } from "@/lib/pluginChat";
@@ -9,7 +14,7 @@ import { stripSiteCode } from "@/lib/stripSiteCode";
 import { setChatThemeActive } from "@/lib/chatTheme";
 import { RichAnswer } from "@/components/RichAnswer";
 import { ImageSketching } from "@/components/ImageSketching";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { memoryEnabled, hapticsEnabled, webSearchEnabled, librarySearchEnabled, loadPrefs, applyAccent, resolveTheme, PREFS_EVENT } from "@/lib/auraPrefs";
 import { useServerFn } from "@tanstack/react-start";
 import { retrieveKnowledge, ingestKnowledgeText } from "@/lib/rag.functions";
@@ -161,7 +166,7 @@ function readGuestCount() {
   return Number.isFinite(n) ? n : 0;
 }
 type McpConfirm = { id: string; tool: string; args: Record<string, unknown>; description?: string };
-type Msg = { role: "user" | "assistant"; content: string; ts: number; imageUrl?: string; generating?: boolean; sources?: Source[]; docName?: string; docText?: string; mcp?: { app: string; tool?: string; confirm?: McpConfirm }; operator?: OperatorView; watchesList?: boolean; routinesList?: boolean };
+type Msg = { role: "user" | "assistant"; content: string; ts: number; qualityKey?: string; maxTaskId?: string; imageUrl?: string; generating?: boolean; sources?: Source[]; docName?: string; docText?: string; mcp?: { app: string; tool?: string; confirm?: McpConfirm }; operator?: OperatorView; watchesList?: boolean; routinesList?: boolean };
 type State = "idle" | "listening" | "thinking" | "speaking";
 type HistoryItem = { id: string; query: string; reply?: string; title?: string; ts: number; messages?: Msg[] };
 const HISTORY_KEY = "jarvis.history";
@@ -208,6 +213,13 @@ function JarvisPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [historyQuery, setHistoryQuery] = useState("");
   const [textInput, setTextInput] = useState("");
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const projectRef = useRef<string | null>(null);
+  projectRef.current = projectId;
+  const [canvasSeed, setCanvasSeed] = useState<CanvasSeed | null>(null);
+  const workspace = useServerFn(workspaceAction);
+  const workspaceRef = useRef(workspace);
+  workspaceRef.current = workspace;
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
     const el = composerRef.current;
@@ -349,6 +361,7 @@ function JarvisPage() {
         }
         if (conversationIdRef.current) {
           await saveMessage(conversationIdRef.current, role, content, imageUrl ?? null);
+          if (projectRef.current) await workspaceRef.current({ data: { action: "linkChat", projectId: projectRef.current, conversationId: conversationIdRef.current, name: content.slice(0, 80) } });
         }
       } catch { /* best effort */ }
     },
@@ -474,11 +487,11 @@ function JarvisPage() {
       persistHistory(historyRef.current.map((h) => (h.id === id ? { ...h, title } : h)));
     } catch { /* noop */ }
   }, [persistHistory]);
-  const attachReplyToHistory = useCallback((id: string, reply: string, imageUrl?: string) => {
+  const attachReplyToHistory = useCallback((id: string, reply: string, imageUrl?: string, details?: { qualityKey?: string; maxTaskId?: string }) => {
     if (incognitoRef.current) return;
     const existing = historyRef.current.find((h) => h.id === id);
     const now = Date.now();
-    const aMsg: Msg = { role: "assistant", content: reply, ts: now, imageUrl: imageRef(`a${now}`, imageUrl) };
+    const aMsg: Msg = { role: "assistant", content: reply, ts: now, imageUrl: imageRef(`a${now}`, imageUrl), ...details };
     persistHistory(historyRef.current.map((h) => (h.id === id ? { ...h, reply: h.reply ?? reply, messages: [...(h.messages ?? []), aMsg] } : h)));
     if (existing && !existing.title) void generateTitle(id, existing.query, reply);
   }, [persistHistory, generateTitle]);
@@ -1064,6 +1077,30 @@ function JarvisPage() {
       return;
     }
 
+    const tool = !imageUrl && !doc ? chatTool(userText) : null;
+    if (tool) {
+      if (!userRef.current) { setAuthOpen(true); setState("idle"); return; }
+      let reply = "";
+      let maxTaskId: string | undefined;
+      try {
+        if (tool.tool === "max") {
+          const res = await fetch("/api/max", { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: JSON.stringify({ action: "create", goal: tool.goal }) });
+          const data = await res.json() as { task?: { id: string }; error?: string };
+          if (!res.ok || !data.task) throw new Error(data.error || "Couldn't start MAX.");
+          maxTaskId = data.task.id; reply = `MAX started your research. [Open task](/max?task=${maxTaskId})`;
+        } else if (tool.tool === "meetings") {
+          reply = `[Open meeting](/meetings?meeting=${encodeURIComponent(tool.goal)})`;
+        } else {
+          setLiveCam(false); setLiveVisionOpen(true); reply = "Live voice opened. Camera stays off.";
+        }
+        setMessages(m => [...m, { role: "assistant", content: reply, ts: Date.now(), ...(maxTaskId ? { maxTaskId } : {}) }]);
+        attachReplyToHistory(historyId, reply, undefined, maxTaskId ? { maxTaskId } : {});
+        void persistTurn("assistant", reply);
+      } catch (e) { setError(e instanceof Error ? e.message : "Couldn't start this task."); }
+      finally { setState("idle"); setStatus("Tap the core to speak"); }
+      return;
+    }
+
     if (userText.startsWith("@") && !imageUrl && !doc) {
       try {
         const headers = await authHeaders();
@@ -1165,6 +1202,16 @@ function JarvisPage() {
       }
     }
 
+    const requestKey = crypto.randomUUID();
+    const responseTs = Date.now();
+    const started = performance.now();
+    let firstMs: number | null = null;
+    let provider: string | null = null;
+    let model: string | null = null;
+    const saveQuality = (outcome: "success" | "failed" | "cancelled") => {
+      if (!userRef.current || incognitoRef.current) return;
+      void workspaceRef.current({ data: { action: "quality", key: requestKey, tier: auraModelRef.current, provider, model, firstMs, durationMs: Math.round(performance.now() - started), outcome } }).catch(() => {});
+    };
     try {
       // Build API payload — convert the last user message to content blocks when an image is attached.
       // Documents stay in context for follow-ups, but only the latest one carries full text.
@@ -1198,7 +1245,7 @@ function JarvisPage() {
         }
         return { role: m.role, content: m.content };
       });
-      const useLibrary = !(doc || imageUrl || incognitoRef.current || !librarySearchEnabled());
+      const useLibrary = !(projectRef.current || doc || imageUrl || incognitoRef.current || !librarySearchEnabled());
       const knowledge = useLibrary ? await getKnowledge(userText) : [];
       const ctrl = new AbortController();
       chatAbortRef.current = ctrl;
@@ -1212,6 +1259,7 @@ function JarvisPage() {
         },
         body: JSON.stringify({
           messages: apiMessages,
+          projectId: projectRef.current ?? undefined,
           mode: modeRef.current,
           persona: personaRef.current, customInstructions: (typeof window !== "undefined" ? localStorage.getItem("aura.customInstructions") : null) || undefined,
           memories: memoryEnabled() ? memoriesRef.current : [],
@@ -1235,13 +1283,13 @@ function JarvisPage() {
       }
       let reply = "";
       if ((chatRes.headers.get("Content-Type") ?? "").includes("ndjson") && chatRes.body) {
-        const ts = Date.now();
+        const ts = responseTs;
         let sources: Msg["sources"];
         const upsert = () => {
           const content = reply;
           setMessages((m) => {
             // Check the list itself (not a flag) so a repeated state update can never drop the answer.
-            if (!m.some((x) => x.ts === ts && x.role === "assistant")) return [...m, { role: "assistant", content, ts, sources }];
+            if (!m.some((x) => x.ts === ts && x.role === "assistant")) return [...m, { role: "assistant", content, ts, sources, qualityKey: requestKey }];
             return m.map((x) => (x.ts === ts && x.role === "assistant" ? { ...x, content, sources } : x));
           });
         };
@@ -1256,9 +1304,10 @@ function JarvisPage() {
           buf = lines.pop() ?? "";
           for (const line of lines) {
             if (!line.trim()) continue;
-            const ev = JSON.parse(line) as { type: string; text?: string; error?: string; sources?: Msg["sources"] };
-            if (ev.type === "sources") { sources = ev.sources; }
-            else if (ev.type === "delta" && ev.text) { reply += ev.text; setState("speaking"); upsert(); }
+            const ev = JSON.parse(line) as { type: string; text?: string; error?: string; sources?: Msg["sources"]; provider?: string; model?: string };
+            if (ev.type === "meta") { provider = ev.provider ?? null; model = ev.model ?? null; }
+            else if (ev.type === "sources") { sources = ev.sources; }
+            else if (ev.type === "delta" && ev.text) { firstMs ??= Math.round(performance.now() - started); reply += ev.text; setState("speaking"); upsert(); }
             else if (ev.type === "error") throw new Error(ev.error || "AI request failed");
           }
         }
@@ -1266,19 +1315,23 @@ function JarvisPage() {
         if (!reply) {
           setState("idle");
           setStatus("No response. Tap to try again.");
+          saveQuality("failed");
           return;
         }
       } else {
-        const chatData = (await chatRes.json()) as { reply?: string };
+        const chatData = (await chatRes.json()) as { reply?: string; provider?: string; model?: string };
+        provider = chatData.provider ?? null; model = chatData.model ?? null; firstMs = Math.round(performance.now() - started);
         reply = (chatData.reply ?? "").trim();
         if (!reply) {
           setState("idle");
           setStatus("No response. Tap to try again.");
+          saveQuality("failed");
           return;
         }
-        setMessages((m) => [...m, { role: "assistant", content: reply, ts: Date.now() }]);
+        setMessages((m) => [...m, { role: "assistant", content: reply, ts: responseTs, qualityKey: requestKey }]);
       }
-      attachReplyToHistory(historyId, reply);
+      saveQuality("success");
+      attachReplyToHistory(historyId, reply, undefined, { qualityKey: requestKey });
       void persistTurn("assistant", reply);
       setState("speaking");
       setStatus("Responding…");
@@ -1286,6 +1339,7 @@ function JarvisPage() {
       setState("idle");
       setStatus("Tap the core to speak");
     } catch (e) {
+      saveQuality(e instanceof DOMException && e.name === "AbortError" ? "cancelled" : "failed");
       if (e instanceof DOMException && e.name === "AbortError") {
         setState("idle");
         setStatus("Tap the core to speak");
@@ -2050,6 +2104,8 @@ function JarvisPage() {
             />
             <div className="flex items-center gap-2">
               <UploadMenu onImage={setPendingImage} onDoc={setPendingDoc} disabled={busy} />
+              <ChatWorkspace signedIn={!!user} projectId={projectId} onProject={(id) => { if (id !== projectRef.current) startNewChat(); setProjectId(id); }} seed={canvasSeed} lastAnswer={messages.filter(m => m.role === "assistant").at(-1)?.content ?? ""} disabled={busy} onRevise={(prompt) => void sendUserMessage(prompt)} onChat={(id, rows) => { const next: Msg[] = rows.filter(r => r.role === "user" || r.role === "assistant").map(r => ({ role: r.role === "user" ? "user" : "assistant", content: r.content, ts: new Date(r.created_at).getTime(), ...(r.image_url ? { imageUrl: r.image_url } : {}) })); conversationIdRef.current = id; threadIdRef.current = null; messagesRef.current = next; setMessages(next); }} />
+              <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Chat tools" aria-label="Chat tools"><Compass /></Button></DropdownMenuTrigger><DropdownMenuContent align="start"><DropdownMenuItem onSelect={() => setTextInput("/max ")}>MAX research</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/operator ")}>Web Operator</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/meet ")}>Meetings</DropdownMenuItem><DropdownMenuItem onSelect={() => openLive(false)}>Live voice</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
               <PluginPicker text={textInput} onChange={(t) => { setTextInput(t); composerRef.current?.focus(); }} onManage={() => setWorkspaceView("plugins")} disabled={busy} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -2163,6 +2219,7 @@ function JarvisPage() {
               },
             }}
             messages={messages}
+            onCanvas={(text) => setCanvasSeed({ text, key: Date.now() })}
             thinking={state === "thinking"}
             onSpeak={(text) => void speak(text, true)}
             onEdit={(text) => {
@@ -2395,6 +2452,7 @@ function ChatMessages({
   onEdit,
   onEditSubmit,
   conversationId,
+  onCanvas,
   operatorActions,
 }: {
   messages: Msg[];
@@ -2405,10 +2463,14 @@ function ChatMessages({
   onEdit: (text: string) => void;
   onEditSubmit: (index: number, text: string) => void;
   conversationId: string | null;
+  onCanvas: (text: string) => void;
   operatorActions?: { stop: () => void; approve: (ts: number) => void; takeoverDone: (ts: number) => void; decline: (ts: number) => void; grab: (ts: number) => void; steer: (ts: number, text: string) => void; runRoutine: (goal: string) => void; openResult: (goal: string, text: string) => void };
 }) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
-  const [ratings, setRatings] = useState<Record<number, "up" | "down">>({});
+  const [ratings, setRatings] = useState<Record<string, "up" | "down">>({});
+  const quality = useServerFn(workspaceAction);
+  useEffect(() => { void quality({ data: { action: "list" } }).then(r => { if (r.quality) setRatings(Object.fromEntries(r.quality.filter(q => q.rating === "up" || q.rating === "down").map(q => [q.message_key, q.rating as "up" | "down"]))); }).catch(() => {}); }, [conversationId]);
+  const rate = async (message: Msg, rating: "up" | "down") => { const key = message.qualityKey ?? String(message.ts); try { await quality({ data: { action: "rate", key, rating } }); setRatings(current => ({ ...current, [key]: rating })); } catch { toast.error("Sign in to save your rating."); } };
   const [menuIndex, setMenuIndex] = useState<number | null>(null);
   const [selectIndex, setSelectIndex] = useState<number | null>(null);
   const [editIndex, setEditIndex] = useState<number | null>(null);
@@ -2477,6 +2539,11 @@ function ChatMessages({
     <div className="mt-8 w-full max-w-2xl space-y-8 pb-64" aria-label="Conversation">
       {messages.map((message, index) => {
         const isUser = message.role === "user";
+        const ratingKey = message.qualityKey ?? String(message.ts);
+        const maxId = message.maxTaskId ?? message.content.match(/\/max\?task=([0-9a-f-]{36})/)?.[1];
+        const meetingParam = message.content.match(/^\[Open meeting\]\(\/meetings\?meeting=([^)]*)\)$/)?.[1];
+        let meetingUrl: string | null = null;
+        try { if (meetingParam) meetingUrl = decodeURIComponent(meetingParam); } catch { /* Invalid saved handoff. */ }
         return (
           <Message key={`${message.ts}-${index}`} from={message.role} className={isUser ? "max-w-[88%]" : "max-w-full"}>
             <div className={isUser ? "flex justify-end" : "w-full"}>
@@ -2522,6 +2589,8 @@ function ChatMessages({
                   </DropdownMenu>
                 ) : (
                 <MessageContent className="w-full bg-transparent p-0 text-base leading-7">
+                  {maxId ? <ChatMaxTask id={maxId} /> : null}
+                  {meetingUrl ? <Button asChild variant="outline"><Link to="/meetings" search={{ meeting: meetingUrl }}><AudioLines />Open meeting</Link></Button> : null}
                   {message.mcp ? <PluginResult {...message.mcp} /> : null}
                   {message.generating ? <ImageSketching /> : null}
                   {message.sources?.length ? <SourceCards sources={message.sources} /> : null}
@@ -2538,7 +2607,7 @@ function ChatMessages({
                       onSteer={(t) => operatorActions?.steer(message.ts, t)}
                     />
                   ) : null}
-                  {hasIntelligent(message.content)
+                  {meetingUrl ? null : hasIntelligent(message.content)
 
                     ? splitIntelligent(message.content).map((p, k) =>
                         p.kind === "md" ? <RichAnswer key={k} text={p.text} sources={message.sources} />
@@ -2586,16 +2655,17 @@ function ChatMessages({
                     <MessageAction tooltip="Copy" onClick={() => void copyMessage(message.content)}><Copy /></MessageAction>
                     <MessageAction
                       tooltip="Good response"
-                      aria-pressed={ratings[index] === "up"}
-                      className={ratings[index] === "up" ? "text-primary" : undefined}
-                      onClick={() => setRatings((current) => ({ ...current, [index]: "up" }))}
+                      aria-pressed={ratings[ratingKey] === "up"}
+                      className={ratings[ratingKey] === "up" ? "text-primary" : undefined}
+                      onClick={() => void rate(message, "up")}
                     ><ThumbsUp /></MessageAction>
                     <MessageAction
                       tooltip="Bad response"
-                      aria-pressed={ratings[index] === "down"}
-                      className={ratings[index] === "down" ? "text-destructive" : undefined}
-                      onClick={() => setRatings((current) => ({ ...current, [index]: "down" }))}
+                      aria-pressed={ratings[ratingKey] === "down"}
+                      className={ratings[ratingKey] === "down" ? "text-destructive" : undefined}
+                      onClick={() => void rate(message, "down")}
                     ><ThumbsDown /></MessageAction>
+                    <MessageAction tooltip="Open in Canvas" onClick={() => onCanvas(message.content)}><Pencil /></MessageAction>
                     <MessageAction tooltip="Read aloud" onClick={() => onSpeak(message.content)}><Volume2 /></MessageAction>
                     <MessageAction tooltip="Share" onClick={() => void shareConversation()}><Share2 /></MessageAction>
                     <DropdownMenu>
