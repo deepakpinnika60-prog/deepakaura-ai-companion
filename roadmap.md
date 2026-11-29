@@ -1,4 +1,9 @@
 # Tasks
+- [ ] AURA chat upgrades: model-specific fleet cooldown and tier-safe credential routing.
+- [ ] AURA chat upgrades: bounded follow-up web research, streamed status and opt-in Think.
+- [ ] AURA chat upgrades: desktop Canvas/artifacts split and mobile bottom drawer with isolated previews.
+- [ ] AURA chat upgrades: private CSV/JSON/Excel inputs and inline E2B Python outputs.
+- [ ] AURA chat upgrades: focused regression tests and signed-in desktop/phone end-to-end verification.
 - [x] Meetings: faster status checks, answers when called "aura" (no @), leaner chat replies, honest notes when nobody spoke, fresh two-pane design — phone/laptop checked; no live Meet call run.
 - [x] Free daily-limit badges hidden next to MAX/Meetings (limits still work in background).
 - [x] MAX shows one "working" status.
