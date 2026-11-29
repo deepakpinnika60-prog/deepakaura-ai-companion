@@ -1,9 +1,10 @@
 # Tasks
-- [ ] AURA chat upgrades: model-specific fleet cooldown and tier-safe credential routing.
-- [ ] AURA chat upgrades: bounded follow-up web research, streamed status and opt-in Think.
-- [ ] AURA chat upgrades: desktop Canvas/artifacts split and mobile bottom drawer with isolated previews.
-- [ ] AURA chat upgrades: private CSV/JSON/Excel inputs and inline E2B Python outputs.
-- [ ] AURA chat upgrades: focused regression tests and signed-in desktop/phone end-to-end verification.
+- [x] AURA chat upgrades: model-specific cooldown, Retry-After, request-local tier credentials and interrupted-stream errors; automated failover/key-isolation tests pass.
+- [x] AURA chat upgrades: bounded Tavily-first follow-up research, streamed status and opt-in Think; real cited web answer and verified 3,468-rupee arithmetic checked as a temporary test user.
+- [x] AURA chat upgrades: desktop Canvas/artifacts split and mobile bottom drawer; real generated HTML counter increments, isolated preview, clipboard, download, save and reopen verified at 1068×582 and 390×844.
+- [x] AURA chat upgrades: owner-private CSV/JSON/Excel inputs and inline E2B outputs; real Ultra CSV total 60 and chart/download verified. JSON/Excel are supported but not separately live-tested.
+- [x] AURA chat upgrades: full regression suite passed (293 tests before the final arithmetic-path test); preview build OK. MAX/Meetings/auth behavior unchanged; no real meeting or background MAX job started.
+- [ ] AURA chat upgrades: live-test Lite Python — blocked by missing LITE_GEMINI_CODER_API_KEY; requests fail before charging the file allowance, never substitute the chat key.
 - [x] Meetings: faster status checks, answers when called "aura" (no @), leaner chat replies, honest notes when nobody spoke, fresh two-pane design — phone/laptop checked; no live Meet call run.
 - [x] Free daily-limit badges hidden next to MAX/Meetings (limits still work in background).
 - [x] MAX shows one "working" status.

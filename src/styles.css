@@ -601,3 +601,12 @@ html.aura-split #aura-main { width: 696px; padding-left: 256px; height: 100vh; o
 .max-workspace .max-scroll { overscroll-behavior-x: none; }
 .max-workspace .max-thread, .max-workspace .max-thread * { min-width: 0; }
 .max-workspace .max-thread pre, .max-workspace .max-thread table { max-width: 100%; }
+
+/* Canvas shares the chat's desktop frame; phones use a dismissible bottom drawer. */
+.aura-artifact-panel { position: fixed; z-index: 40; inset: auto 0 0; height: 72dvh; border-top: 1px solid var(--border); }
+@media (min-width: 1024px) {
+  .aura-has-artifacts { --artifact-width: clamp(320px, calc((100vw - 264px) * .44), 512px); }
+  .aura-has-artifacts > main { margin-right: var(--artifact-width); padding-inline: 1.5rem; }
+  .aura-has-artifacts main > form { right: calc(var(--artifact-width) + 1rem); left: calc(264px + 1.5rem); }
+  .aura-artifact-panel { inset: 68px 0 0 auto; width: var(--artifact-width); height: auto; border-top: 0; border-left: 1px solid var(--border); }
+}

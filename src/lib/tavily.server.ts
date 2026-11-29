@@ -30,7 +30,7 @@ export function parseTavily(json: unknown, limit = 6): TavilyHit[] {
 }
 
 /** Searches with Tavily; returns [] (never throws) when the key is missing or the call fails. */
-export async function tavilySearch(query: string, limit = 6): Promise<TavilyHit[]> {
+export async function tavilySearch(query: string, limit = 6, signal?: AbortSignal): Promise<TavilyHit[]> {
   const key = process.env.TAVILY_API_KEY;
   const q = query.trim().slice(0, 380);
   if (!key || !q) return [];
@@ -41,7 +41,7 @@ export async function tavilySearch(query: string, limit = 6): Promise<TavilyHit[
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
       body: JSON.stringify({ query: q, max_results: Math.min(limit + 2, 10), search_depth: "basic", include_raw_content: "markdown" }),
-      signal: ctrl.signal,
+      signal: signal ? AbortSignal.any([ctrl.signal, signal]) : ctrl.signal,
     });
     if (!res.ok) return [];
     return parseTavily(await res.json(), limit);

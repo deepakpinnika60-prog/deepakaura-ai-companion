@@ -15,14 +15,22 @@ export function streamChatResponse(opts: {
   signal: AbortSignal;
   fallback: () => Promise<string>;
   tier?: "lite" | "ultra";
+  thinking?: boolean;
+  prepare?: (send: (event: unknown) => void, signal: AbortSignal) => Promise<{ context: string; sources?: SearchResult[]; reply?: string }>;
 }): Response {
   const enc = new TextEncoder();
+  const cancel = new AbortController();
+  const signal = AbortSignal.any([opts.signal, cancel.signal]);
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (o: unknown) => controller.enqueue(enc.encode(JSON.stringify(o) + "\n"));
+      const send = (o: unknown) => { signal.throwIfAborted(); controller.enqueue(enc.encode(JSON.stringify(o) + "\n")); };
       if (opts.sources.length) send({ type: "sources", sources: opts.sources });
       let emitted = false;
       try {
+        send({ type: "status", text: opts.thinking ? "Deep reasoning…" : "Thinking…" });
+        const prepared = await opts.prepare?.(send, signal);
+        if (prepared?.reply) { send({ type: "delta", text: prepared.reply }); send({ type: "done" }); return; }
+        if (prepared?.sources?.length) send({ type: "sources", sources: prepared.sources });
         const { shield, SHIELD_NOTE } = await import("@/lib/auraShield.server");
         const { fleetStream, classifyTask } = await import("@/lib/auraFleet.server");
         const { plan, checkCode, verify } = await import("@/lib/auraCognition.server");
@@ -33,7 +41,7 @@ export function streamChatResponse(opts: {
         const { instantAnswer, PERSONA, scrub, createScrubber } = await import("@/lib/bujjiCore.server");
         const lastUser = [...shielded].reverse().find((m) => m.role === "user");
         const question = typeof lastUser?.content === "string" ? lastUser.content : "";
-        const instant = !opts.sources.length ? instantAnswer(question) : null;
+        const instant = !opts.thinking && !prepared?.context && !opts.sources.length ? instantAnswer(question) : null;
         if (instant) {
           send({ type: "meta", provider: "aura-local", model: "aura-brain" });
           send({ type: "delta", text: instant });
@@ -41,15 +49,15 @@ export function streamChatResponse(opts: {
           return;
         }
         const task = classifyTask(shielded);
-        const safe = [{ role: "system", content: SHIELD_NOTE }, { role: "system", content: PERSONA }, plan(task), ...shielded];
-        const stream = fleetStream({ messages: safe, maxTokens: opts.maxTokens, signal: opts.signal, task, tier: opts.tier, onModel: info => send({ type: "meta", ...info }) });
+        const safe = [{ role: "system", content: SHIELD_NOTE }, { role: "system", content: PERSONA }, plan(task), ...shielded, ...(prepared?.context ? [{ role: "system", content: prepared.context }] : [])];
+        const stream = fleetStream({ messages: safe, maxTokens: opts.maxTokens, signal, task: opts.thinking && task === "general" ? "reasoning" : task, tier: opts.tier, thinking: opts.thinking, onModel: info => send({ type: "meta", ...info }) });
 
-        if (task === "reasoning") {
+        if (opts.thinking && task !== "code") {
           // Stage 3: draft silently, verify with an independent pass, then show.
           let draft = "";
           for await (const t of stream) draft += t;
           if (draft.trim()) {
-            const { answer } = await verify({ question, draft, issues: [], signal: opts.signal });
+            const { answer } = await verify({ question, draft, issues: [], signal, tier: opts.tier });
             emitted = true;
             send({ type: "delta", text: scrub(answer) });
           }
@@ -68,7 +76,7 @@ export function streamChatResponse(opts: {
           if (task === "code" && full && !/<html/i.test(full)) {
             const issues = checkCode(full);
             if (issues.length) {
-              const { answer, corrected } = await verify({ question, draft: full, issues, signal: opts.signal, task: "code" });
+              const { answer, corrected } = await verify({ question, draft: full, issues, signal, tier: opts.tier, task: "code" });
               if (corrected) send({ type: "delta", text: `\n\n---\n**✅ AURA self-check fixed an issue — corrected version:**\n\n${answer}` });
             }
           }
@@ -79,13 +87,14 @@ export function streamChatResponse(opts: {
         }
         send({ type: "done" });
       } catch (err) {
-        if (!(err instanceof DOMException && err.name === "AbortError")) {
+        if (!cancel.signal.aborted && !(err instanceof DOMException && err.name === "AbortError")) {
           send({ type: "error", error: err instanceof Error ? err.message : "AI request failed" });
         }
       } finally {
-        controller.close();
+        if (!cancel.signal.aborted) controller.close();
       }
     },
+    cancel() { cancel.abort(); },
   });
   return new Response(body, {
     headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-cache" },

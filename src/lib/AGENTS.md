@@ -20,3 +20,5 @@
 - Free daily access to MAX and Meetings goes through consumeTrial (usage.server) counted in usage_daily, with the per-day limits in usageLimits TRIAL; Web Operator steps stay Ultra-only — the cloud browser is the costliest provider.
 - Meet chat questions are detected by meetingJoin auraRequest (calling "aura" anywhere natural, not only @AURA) and notes are written only when hasRealDiscussion passes — silence or AURA's own greeting must never become invented notes.
 - MAX quick goals (maxCore quickGoal) skip the planner and self-check; only plans with 5+ work steps get the critic — small tasks must finish fast.
+- Chat research runs inside the NDJSON lifecycle with at most two searches; Python uses owner-bound raw files and the dedicated tier coding key, then returns only executed output — private reasoning and invented execution must never reach the chat.
+- Fleet credentials are request-local and cooldowns are keyed by tier/provider/model; verification forwards the tier — concurrent Lite/Ultra requests must not cross credentials.

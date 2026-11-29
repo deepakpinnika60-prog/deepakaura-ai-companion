@@ -61,11 +61,11 @@ async function stop(box: Box) {
 
 const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-async function execute(box: Box, code: string, ms = 90_000) {
+async function execute(box: Box, code: string, ms = 90_000, signal?: AbortSignal) {
   const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
   try {
     const r = await fetch(`${box.host(49999)}/execute`, {
-      method: "POST", signal: c.signal, headers: { ...box.headers, "Content-Type": "application/json" },
+      method: "POST", signal: signal ? AbortSignal.any([signal, c.signal]) : c.signal, headers: { ...box.headers, "Content-Type": "application/json" },
       body: JSON.stringify({ code: wrapCode(code), language: "python" }),
     });
     if (!r.ok) throw new Error(`Code run failed [${r.status}]: ${(await r.text()).slice(0, 160)}`);
@@ -104,21 +104,23 @@ async function readFile(box: Box, name: string): Promise<Uint8Array | null> {
  * Runs Python on a fresh computer. When the code crashes, `fix` gets the traceback and may
  * return corrected code for one more try on the same machine (self-healing).
  */
-export async function runOnComputer(code: string, fix?: (err: string) => Promise<string | null>, inputs: { name: string; bytes: Uint8Array }[] = []): Promise<RunResult & { code: string }> {
+export async function runOnComputer(code: string, fix?: (err: string) => Promise<string | null>, inputs: { name: string; bytes: Uint8Array }[] = [], signal?: AbortSignal): Promise<RunResult & { code: string }> {
   const box = await start();
   try {
+    signal?.throwIfAborted();
+    if (inputs.length) await execute(box, `os.makedirs(${JSON.stringify(IN_DIR)}, exist_ok=True)`, 15_000, signal);
     for (const f of inputs) {
       const name = safeFileName(f.name);
       if (!name) continue;
       const fd = new FormData();
       fd.append("file", new Blob([f.bytes as BlobPart]), name);
-      const r = await fetch(`${box.host(49983)}/files?path=${encodeURIComponent(`${IN_DIR}/${name}`)}`, { method: "POST", headers: box.headers, body: fd });
+      const r = await fetch(`${box.host(49983)}/files?path=${encodeURIComponent(`${IN_DIR}/${name}`)}`, { method: "POST", signal, headers: box.headers, body: fd });
       if (!r.ok) throw new Error(`Couldn't copy your file to MAX's computer [${r.status}]`);
     }
-    let run = await execute(box, code);
+    let run = await execute(box, code, signal ? 45_000 : 90_000, signal);
     if (run.error && fix) {
       const next = await fix(run.error).catch(() => null);
-      if (next && next.trim() !== code.trim()) { code = next; run = await execute(box, code); }
+      if (next && next.trim() !== code.trim()) { code = next; run = await execute(box, code, signal ? 45_000 : 90_000, signal); }
     }
     const files: RunFile[] = [];
     for (const name of run.names) {

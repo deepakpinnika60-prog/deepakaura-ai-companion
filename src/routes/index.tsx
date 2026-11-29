@@ -1,3 +1,5 @@
+import { ChatArtifacts } from "@/components/ChatArtifacts";
+import { detectArtifacts, ndjsonParser, type ChatArtifact } from "@/lib/chatArtifacts";
 import { authHeaders } from "@/lib/authHeaders";
 import { Button } from "@/components/ui/button";
 import { ChatWorkspace, type CanvasSeed } from "@/components/ChatWorkspace";
@@ -217,6 +219,11 @@ function JarvisPage() {
   const projectRef = useRef<string | null>(null);
   projectRef.current = projectId;
   const [canvasSeed, setCanvasSeed] = useState<CanvasSeed | null>(null);
+  const [artifacts, setArtifacts] = useState<ChatArtifact[]>([]);
+  const [artifactsOpen, setArtifactsOpen] = useState(false);
+  const [thinkingMode, setThinkingMode] = useState(false);
+  const thinkingRef = useRef(false);
+  thinkingRef.current = thinkingMode;
   const workspace = useServerFn(workspaceAction);
   const workspaceRef = useRef(workspace);
   workspaceRef.current = workspace;
@@ -265,7 +272,7 @@ function JarvisPage() {
       });
   }, [user, upgradeOpen]);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
-  const [pendingDoc, setPendingDoc] = useState<{ name: string; text: string } | null>(null);
+  const [pendingDoc, setPendingDoc] = useState<{ name: string; text: string; file?: File } | null>(null);
   const [showAccount, setShowAccount] = useState(false);
   const [pinEnabled, setPinEnabled] = useState(false);
   const [pinChecked, setPinChecked] = useState(false);
@@ -904,7 +911,8 @@ function JarvisPage() {
       if (!chatRes.ok) {
         if (chatRes.status === 429) throw new Error("Rate limited. Try again in a moment.");
         if (chatRes.status === 402) throw new Error("AI credits exhausted. Add credits in Settings.");
-        throw new Error(`Chat ${chatRes.status}`);
+        const failure = await chatRes.json().catch(() => ({})) as { error?: string };
+        throw new Error(failure.error || `Chat ${chatRes.status}`);
       }
       const chatData = (await chatRes.json()) as { reply?: string };
       const reply = (chatData.reply ?? "").trim();
@@ -1035,12 +1043,14 @@ function JarvisPage() {
     });
   }, [user?.email]);
 
-  const sendUserMessage = useCallback(async (raw: string, imageUrl?: string, doc?: { name: string; text: string }) => {
+  const sendUserMessage = useCallback(async (raw: string, imageUrl?: string, doc?: { name: string; text: string; file?: File }) => {
     const userText = raw.trim();
     if (!userText && !imageUrl) return;
     if (!guestGate()) return;
     setError(null);
-    if (doc) {
+    const dataFile = doc?.file && /\.(csv|json|xlsx|xls)$/i.test(doc.name) ? doc.file : undefined;
+    if (dataFile && !userRef.current) { setAuthOpen(true); return; }
+    if (doc && !dataFile) {
       const r = await fetch("/api/usage", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await usageAuthHeaders()) },
@@ -1061,7 +1071,7 @@ function JarvisPage() {
     rememberFrom(userText);
     void persistTurn("user", doc ? `📎 ${doc.name}\n${userText}` : userText || "(image attached)", imageUrl ?? null);
     if (imageUrl) void saveDataUrlImage(imageUrl, userText || "chat-image");
-    if (doc && !incognitoRef.current) void ingestRef.current({ data: { name: doc.name, text: doc.text } }).catch(() => {});
+    if (doc && !dataFile && !incognitoRef.current) void ingestRef.current({ data: { name: doc.name, text: doc.text } }).catch(() => {});
 
     if (!imageUrl && !doc && userRef.current && wantsEmail(userText)) {
       setStatus("Writing your email…");
@@ -1206,6 +1216,7 @@ function JarvisPage() {
     }
 
     const requestKey = crypto.randomUUID();
+    setArtifactsOpen(false);
     const responseTs = Date.now();
     const started = performance.now();
     let firstMs: number | null = null;
@@ -1253,6 +1264,17 @@ function JarvisPage() {
       const ctrl = new AbortController();
       chatAbortRef.current = ctrl;
       const { data: sess } = await supabase.auth.getSession();
+      let dataInput: { path: string; name: string } | undefined;
+      if (dataFile && doc) {
+        if (!sess.session) throw new Error("Sign in to analyze data.");
+        if (dataFile.size > 5 * 1024 * 1024) throw new Error("Data files must be 5 MB or smaller.");
+        const name = doc.name.replace(/[^\w .-]/g, "_").slice(-80);
+        const path = `${sess.session.user.id}/inputs/${crypto.randomUUID()}-${name}`;
+        const { error } = await supabase.storage.from("max-artifacts").upload(path, dataFile, { contentType: dataFile.type || "application/octet-stream" });
+        if (error) throw new Error("Couldn't upload your private data file.");
+        dataInput = { path, name };
+        apiMessages[apiMessages.length - 1] = { role: "user", content: userText || `Analyze ${name}` };
+      }
       const chatRes = await fetch("/api/jarvis-chat", {
         method: "POST",
         signal: ctrl.signal,
@@ -1269,6 +1291,8 @@ function JarvisPage() {
           auraModel: auraModelRef.current,
           knowledge,
           stream: true,
+          thinking: thinkingRef.current,
+          dataInput,
           intelligentUI: true,
           incognito: incognitoRef.current,
           ...(webSearchEnabled() ? {} : { grounding: false }),
@@ -1282,7 +1306,8 @@ function JarvisPage() {
         }
         if (chatRes.status === 429) throw new Error("Rate limited. Try again in a moment.");
         if (chatRes.status === 402) throw new Error("AI credits exhausted.");
-        throw new Error(`Chat ${chatRes.status}`);
+        const failure = await chatRes.json().catch(() => ({})) as { error?: string };
+        throw new Error(failure.error || `Chat ${chatRes.status}`);
       }
       let reply = "";
       if ((chatRes.headers.get("Content-Type") ?? "").includes("ndjson") && chatRes.body) {
@@ -1296,24 +1321,32 @@ function JarvisPage() {
             return m.map((x) => (x.ts === ts && x.role === "assistant" ? { ...x, content, sources } : x));
           });
         };
+        let terminal = false;
+        let responseArtifacts: ChatArtifact[] = [];
+        const parser = ndjsonParser(ev => {
+          if (ev.type === "meta") { provider = ev.provider ?? null; model = ev.model ?? null; }
+          else if (ev.type === "sources") { sources = ev.sources; upsert(); }
+          else if (ev.type === "status" && ev.text) setStatus(ev.text);
+          else if (ev.type === "execution") {
+            responseArtifacts = ev.artifacts ?? [];
+            setArtifacts(responseArtifacts); setArtifactsOpen(responseArtifacts.length > 0);
+            reply += `**Python output**\n\n\`\`\`text\n${ev.stdout || "(No stdout)"}\n${ev.stderr || ""}\n\`\`\`\n\n`;
+            for (const artifact of responseArtifacts) if (artifact.url && artifact.mime?.startsWith("image/")) reply += `![${artifact.name}](${artifact.url})\n\n`;
+            upsert();
+          }
+          else if (ev.type === "delta" && ev.text) { firstMs ??= Math.round(performance.now() - started); reply += ev.text; setState("speaking"); upsert(); }
+          else if (ev.type === "done") terminal = true;
+          else if (ev.type === "error") throw new Error(ev.error || "AI request failed");
+        });
         const reader = chatRes.body.getReader();
         const dec = new TextDecoder();
-        let buf = "";
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buf += dec.decode(value, { stream: true });
-          const lines = buf.split("\n");
-          buf = lines.pop() ?? "";
-          for (const line of lines) {
-            if (!line.trim()) continue;
-            const ev = JSON.parse(line) as { type: string; text?: string; error?: string; sources?: Msg["sources"]; provider?: string; model?: string };
-            if (ev.type === "meta") { provider = ev.provider ?? null; model = ev.model ?? null; }
-            else if (ev.type === "sources") { sources = ev.sources; }
-            else if (ev.type === "delta" && ev.text) { firstMs ??= Math.round(performance.now() - started); reply += ev.text; setState("speaking"); upsert(); }
-            else if (ev.type === "error") throw new Error(ev.error || "AI request failed");
-          }
-        }
+        try {
+          for (;;) { const { value, done } = await reader.read(); if (done) break; parser.push(dec.decode(value, { stream: true })); }
+          parser.push(dec.decode()); parser.finish();
+          if (!terminal) throw new Error("Response interrupted. Please retry.");
+        } finally { await reader.cancel().catch(() => {}); }
+        const found = detectArtifacts(reply);
+        if (!responseArtifacts.length && found.length) { setArtifacts(found); setArtifactsOpen(true); }
         reply = reply.trim();
         if (!reply) {
           setState("idle");
@@ -1747,7 +1780,7 @@ function JarvisPage() {
   }
 
   return (
-    <div id="aura-main" className={`relative w-full overflow-hidden text-foreground lg:pl-[264px] ${messages.length === 0 ? "h-[100dvh]" : "min-h-screen"}`}>
+    <div id="aura-main" className={`${artifactsOpen && messages.length ? "aura-has-artifacts" : ""} relative w-full overflow-hidden text-foreground lg:pl-[264px] ${messages.length === 0 ? "h-[100dvh]" : "min-h-screen"}`}>
       {!user && (
         <button
           type="button"
@@ -2105,10 +2138,12 @@ function JarvisPage() {
               className="max-h-[180px] min-h-[1.75rem] w-full resize-none overflow-y-auto bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground/60 disabled:opacity-50"
               aria-label="Message AURA"
             />
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <UploadMenu onImage={setPendingImage} onDoc={setPendingDoc} disabled={busy} />
               <ChatWorkspace signedIn={!!user} projectId={projectId} onProject={(id) => { if (id !== projectRef.current) startNewChat(); setProjectId(id); }} seed={canvasSeed} lastAnswer={messages.filter(m => m.role === "assistant").at(-1)?.content ?? ""} disabled={busy} onRevise={(prompt) => void sendUserMessage(prompt)} onChat={(id, rows) => { const next: Msg[] = rows.filter(r => r.role === "user" || r.role === "assistant").map(r => ({ role: r.role === "user" ? "user" : "assistant", content: r.content, ts: new Date(r.created_at).getTime(), ...(r.image_url ? { imageUrl: r.image_url } : {}) })); conversationIdRef.current = id; threadIdRef.current = null; messagesRef.current = next; setMessages(next); }} />
               <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Chat tools" aria-label="Chat tools"><Compass /></Button></DropdownMenuTrigger><DropdownMenuContent align="start"><DropdownMenuItem onSelect={() => setTextInput("/max ")}>MAX research</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/operator ")}>Web Operator</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/meet ")}>Meetings</DropdownMenuItem><DropdownMenuItem onSelect={() => openLive(false)}>Live voice</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+              <Button variant={thinkingMode ? "secondary" : "ghost"} size="icon" type="button" aria-label="AURA Think" aria-pressed={thinkingMode} title="AURA Think" disabled={busy || !user} onClick={() => setThinkingMode(v => !v)}><Brain className={thinkingMode ? "text-primary" : ""} /></Button>
+              {artifacts.length > 0 && <Button variant="ghost" size="icon" type="button" aria-label="Open artifacts" title="Open artifacts" onClick={() => setArtifactsOpen(v => !v)}><Code2 /></Button>}
               <PluginPicker text={textInput} onChange={(t) => { setTextInput(t); composerRef.current?.focus(); }} onManage={() => setWorkspaceView("plugins")} disabled={busy} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -2176,6 +2211,8 @@ function JarvisPage() {
           </div>
         </form>
 
+        {busy && <div role="status" className="mt-3 flex w-full max-w-2xl items-center gap-2 text-sm text-primary"><Brain className="h-4 w-4 shrink-0 motion-safe:animate-pulse" /><span className="break-words">{status}</span></div>}
+        {artifactsOpen && messages.length > 0 && <ChatArtifacts artifacts={artifacts} onClose={() => setArtifactsOpen(false)} onSave={async artifact => { try { await workspaceRef.current({ data: { action: "canvas", projectId: projectRef.current, title: artifact.name, content: artifact.content } }); toast.success("Canvas saved"); } catch { toast.error("Sign in to save Canvas."); } }} />}
         {/* Conversation */}
         {messages.length > 0 && (
           <ChatMessages
@@ -2222,7 +2259,7 @@ function JarvisPage() {
               },
             }}
             messages={messages}
-            onCanvas={(text) => setCanvasSeed({ text, key: Date.now() })}
+            onCanvas={(text) => { const found = detectArtifacts(text); if (found.length) { setArtifacts(found); setArtifactsOpen(true); } else setCanvasSeed({ text, key: Date.now() }); }}
             thinking={state === "thinking"}
             onSpeak={(text) => void speak(text, true)}
             onEdit={(text) => {
@@ -2264,7 +2301,7 @@ function JarvisPage() {
 
 
       {/* Footer glow */}
-      <div className="pointer-events-none fixed bottom-2 left-0 right-0 z-20 text-center lg:left-[264px]">
+      <div className={`${artifactsOpen && messages.length ? "hidden" : ""} pointer-events-none fixed bottom-2 left-0 right-0 z-20 text-center lg:left-[264px]`}>
         <span className="font-hud text-[9px] tracking-[0.3em] text-muted-foreground">
           AURA  ·  SECURE CHANNEL  ·  CREATED BY DEEPAK
         </span>
@@ -3310,7 +3347,7 @@ function fileToDataUrl(file: File, maxDim = 1024): Promise<string> {
   });
 }
 
-function UploadMenu({ onImage, onDoc, disabled }: { onImage: (dataUrl: string) => void; onDoc?: (d: { name: string; text: string }) => void; disabled?: boolean }) {
+function UploadMenu({ onImage, onDoc, disabled }: { onImage: (dataUrl: string) => void; onDoc?: (d: { name: string; text: string; file?: File }) => void; disabled?: boolean }) {
   const photoRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -3327,7 +3364,7 @@ function UploadMenu({ onImage, onDoc, disabled }: { onImage: (dataUrl: string) =
       }
       const { extractDocText } = await import("@/lib/docExtract");
       const text = await extractDocText(f);
-      onDoc?.({ name: f.name, text });
+      onDoc?.({ name: f.name, text, file: f });
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Upload failed");
     }
