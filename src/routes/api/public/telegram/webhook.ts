@@ -36,10 +36,14 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
         const [, action, id] = m;
 
         const approveTap = action === "approve";
-        // Answer the tap first so the button stops spinning instantly.
-        await telegramApi("answerCallbackQuery", { callback_query_id: cq.id, text: approveTap ? "✅ Approving…" : "❌ Rejecting…" });
+        // Start the acknowledgement immediately; read the request while Telegram responds.
+        // Await both within this request so Workers never lose unfinished work.
+        const acknowledgement = telegramApi("answerCallbackQuery", { callback_query_id: cq.id, text: approveTap ? "✅ Approving…" : "❌ Rejecting…" });
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: r } = await supabaseAdmin.from("aura_payment_requests").select("*").eq("id", id).maybeSingle();
+        const [, { data: r }] = await Promise.all([
+          acknowledgement,
+          supabaseAdmin.from("aura_payment_requests").select("*").eq("id", id).maybeSingle(),
+        ]);
         if (!r || r.status !== "pending") {
           await telegramApi("sendMessage", { chat_id: cq.message?.chat?.id, text: `Already ${r?.status ?? "missing"}.` });
           return ok();
