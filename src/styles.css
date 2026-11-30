@@ -626,7 +626,7 @@ html.aura-split #aura-main { width: 696px; padding-left: 256px; height: 100vh; o
 }
 .aura-chat-header { border-bottom: 1px solid var(--border); background: var(--background); }
 .aura-composer-surface { box-shadow: var(--workspace-shadow); }
-.aura-composer-input textarea { padding: 6px 2px; font-size: 16px; line-height: 1.5; }
+.aura-composer-input textarea { width: 100%; padding: 6px 4px; font-size: 16px; line-height: 1.6; }
 .aura-composer-tools { border-top: 1px solid var(--border); padding-top: 6px; }
 .aura-composer-tools > button { flex-shrink: 0; }
 .aura-model-picker { color: var(--muted-foreground); }
@@ -721,3 +721,6 @@ html.aura-split #aura-main { width: 696px; padding-left: 256px; height: 100vh; o
 .aura-workspace-tabs > button { border-radius: 8px; }
 .aura-workspace-tabs > button[aria-pressed="true"] { color: var(--primary); }
 .aura-workspace-sheet h3 { letter-spacing: .01em; }
+
+/* Code boxes: no light outline from Streamdown's inner body or the action pill. */
+[data-streamdown="code-block-body"], [data-streamdown="code-block-actions"], [data-streamdown="code-block"] pre { border-color: transparent !important; box-shadow: none !important; }

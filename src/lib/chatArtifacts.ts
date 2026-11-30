@@ -27,7 +27,7 @@ export function detectArtifacts(answer: string): ChatArtifact[] {
     if (!match[2] && lines < 12 && !/^(html|svg)$/.test(language)) continue;
     const extension = ({ javascript: "js", typescript: "ts", python: "py", markdown: "md" } as Record<string,string>)[language] ?? language;
     const candidate = match[2]?.trim().replace(/^filename[=:]\s*/i, "");
-    const name = candidate && /^[\w .-]{1,100}$/.test(candidate) ? candidate : `aura-${result.length + 1}.${extension}`;
+    const name = candidate && /^[\w .-]{1,100}$/.test(candidate) ? candidate : `${smartName(content, result.length + 1)}.${extension}`;
     result.push({ id: `code-${result.length}`, name, language, content });
   }
   if (!result.length && answer.length > 1800 && /^#{1,3}\s/m.test(answer)) result.push({ id: "document", name: "AURA document.md", language: "markdown", content: answer });
@@ -36,7 +36,8 @@ export function detectArtifacts(answer: string): ChatArtifact[] {
 export function previewDocument(content: string): string {
   // Opaque origin, no network, no forms/popups/top navigation; scripts may only operate inside the preview.
   const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}">`;
+  const base = /<style|style=|<svg/i.test(content) ? "" : "<style>body{margin:0;padding:24px;font-family:system-ui,sans-serif;color:#1f2937;background:linear-gradient(135deg,#fff7ed,#fdf2f8 50%,#eef2ff);min-height:100vh}button{background:linear-gradient(135deg,#f97316,#ec4899);color:#fff;border:0;border-radius:10px;padding:8px 16px;cursor:pointer}</style>";
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}">${base}`;
   return /<head[\s>]/i.test(content) ? content.replace(/(<head[^>]*>)/i, `$1${meta}`) : `${meta}${content}`;
 }
 export type ChatEvent = { type: string; text?: string; error?: string; provider?: string; model?: string; sources?: { title: string; snippet: string; url: string }[]; artifacts?: ChatArtifact[]; stdout?: string; stderr?: string };
@@ -49,4 +50,11 @@ export function ndjsonParser(onEvent: (event: ChatEvent) => void) {
     onEvent(value as ChatEvent);
   };
   return { push(chunk: string) { buffer += chunk; const lines = buffer.split("\n"); buffer = lines.pop() ?? ""; lines.forEach(read); }, finish() { read(buffer); buffer = ""; } };
+}
+/** Readable file name from the code itself (title, heading, class or function name), like ChatGPT. */
+export function smartName(content: string, n: number): string {
+  const hit = content.match(/<title>([^<]{2,60})<\/title>/i)?.[1] ?? content.match(/<h1[^>]*>([^<]{2,60})</i)?.[1]
+    ?? content.match(/^#\s+(.{2,60})$/m)?.[1] ?? content.match(/\b(?:class|def|function|const)\s+([A-Za-z_]\w{2,40})/)?.[1];
+  const slug = (hit ?? "").replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+  return slug || `aura-${n}`;
 }

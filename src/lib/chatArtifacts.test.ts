@@ -47,3 +47,11 @@ describe("chat boundaries", () => {
     expect(doc.indexOf("connect-src 'none'")).toBeLessThan(doc.indexOf("<script>"));
   });
 });
+import { smartName } from "./chatArtifacts";
+describe("smartName", () => {
+  it("names files from their title, else falls back", () => {
+    expect(smartName("<title>Pomodoro Timer</title>", 1)).toBe("pomodoro-timer");
+    expect(smartName("def salesChart():\n pass", 2)).toBe("sales-chart");
+    expect(smartName("x = 1", 3)).toBe("aura-3");
+  });
+});

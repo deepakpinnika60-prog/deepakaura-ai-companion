@@ -335,7 +335,6 @@ function JarvisPage() {
     if (fact && !memoriesRef.current.includes(fact)) {
       save([fact, ...memoriesRef.current]);
       if (signedIn) void addMemory(fact);
-      toast("🧠 Memory updated", { description: fact.slice(0, 120) });
     }
     void (async () => {
       try {
@@ -350,8 +349,6 @@ function JarvisPage() {
         const added = j.add.filter((a) => !before.includes(a));
         if (!removed.size && !added.length) return;
         save([...added, ...memoriesRef.current.filter((m) => !removed.has(m))]);
-        if (added.length) toast("🧠 Memory updated", { description: added.join(" · ").slice(0, 160) });
-        else if (removed.size) toast("🧠 Memory updated", { description: "Outdated memory removed" });
         if (signedIn) {
           if (removed.size) {
             const rows = await listMemories();
@@ -2123,7 +2120,7 @@ function JarvisPage() {
                 )}
               </div>
             )}
-            <div className="aura-composer-input flex items-start gap-2">
+            <div className="aura-composer-input flex items-start">
             <textarea
               ref={composerRef}
               rows={1}
@@ -2140,13 +2137,29 @@ function JarvisPage() {
               className="max-h-[180px] min-h-[2.25rem] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground/60 disabled:opacity-50"
               aria-label="Message AURA"
             />
+            </div>
+            <div className="aura-composer-tools flex items-center gap-1">
+              <UploadMenu onImage={setPendingImage} onDoc={setPendingDoc} disabled={busy} />
+              <ChatWorkspace signedIn={!!user} projectId={projectId} onProject={(id) => { if (id !== projectRef.current) startNewChat(); setProjectId(id); }} seed={canvasSeed} lastAnswer={messages.filter(m => m.role === "assistant").at(-1)?.content ?? ""} disabled={busy} onRevise={(prompt) => void sendUserMessage(prompt)} onChat={(id, rows) => { const next: Msg[] = rows.filter(r => r.role === "user" || r.role === "assistant").map(r => ({ role: r.role === "user" ? "user" : "assistant", content: r.content, ts: new Date(r.created_at).getTime(), ...(r.image_url ? { imageUrl: r.image_url } : {}) })); conversationIdRef.current = id; threadIdRef.current = null; messagesRef.current = next; setMessages(next); }} />
+              <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Chat tools" aria-label="Chat tools"><Compass /></Button></DropdownMenuTrigger><DropdownMenuContent align="start"><DropdownMenuItem onSelect={() => setTextInput("/max ")}>MAX research</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/operator ")}>Web Operator</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/meet ")}>Meetings</DropdownMenuItem><DropdownMenuItem onSelect={() => openLive(false)}>Live voice</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+              <Button variant={thinkingMode ? "secondary" : "ghost"} size="icon" type="button" aria-label="AURA Think" aria-pressed={thinkingMode} title="AURA Think" disabled={busy || !user} onClick={() => setThinkingMode(v => !v)}><Brain className={thinkingMode ? "text-primary" : ""} /></Button>
+              {artifacts.length > 0 && <Button variant="ghost" size="icon" type="button" aria-label="Open artifacts" title="Open artifacts" onClick={() => setArtifactsOpen(v => !v)}><Code2 /></Button>}
+              <PluginPicker text={textInput} onChange={(t) => { setTextInput(t); composerRef.current?.focus(); }} onManage={() => setWorkspaceView("plugins")} disabled={busy} />
+
+              <AuraUpgradeModal
+                open={upgradeOpen}
+                initial={upgradeFor}
+                reason={upgradeReason}
+                onOpenChange={(v) => { setUpgradeOpen(v); if (!v) setUpgradeReason(undefined); }}
+              />
+              <div className="ml-auto flex shrink-0 items-center gap-1">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" type="button" aria-label="Choose AURA model" className="aura-model-picker h-9 shrink-0 gap-1.5 rounded-md px-2 text-xs">
-                    <Sparkles className="h-4 w-4" strokeWidth={1.5} />{auraModel} <ChevronDown className="h-3.5 w-3.5" />
+                    <Sparkles className="h-4 w-4" strokeWidth={1.5} />{auraModel.replace("AURA ", "")} <ChevronDown className="h-3.5 w-3.5" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
+                <DropdownMenuContent align="end">
                   {[
                     ["AURA Lite", "Lightweight · Basic"],
                     ["AURA Ultra", "Paid Model 1"],
@@ -2174,22 +2187,6 @@ function JarvisPage() {
                   })}
                 </DropdownMenuContent>
               </DropdownMenu>
-            </div>
-            <div className="aura-composer-tools flex items-center gap-1">
-              <UploadMenu onImage={setPendingImage} onDoc={setPendingDoc} disabled={busy} />
-              <ChatWorkspace signedIn={!!user} projectId={projectId} onProject={(id) => { if (id !== projectRef.current) startNewChat(); setProjectId(id); }} seed={canvasSeed} lastAnswer={messages.filter(m => m.role === "assistant").at(-1)?.content ?? ""} disabled={busy} onRevise={(prompt) => void sendUserMessage(prompt)} onChat={(id, rows) => { const next: Msg[] = rows.filter(r => r.role === "user" || r.role === "assistant").map(r => ({ role: r.role === "user" ? "user" : "assistant", content: r.content, ts: new Date(r.created_at).getTime(), ...(r.image_url ? { imageUrl: r.image_url } : {}) })); conversationIdRef.current = id; threadIdRef.current = null; messagesRef.current = next; setMessages(next); }} />
-              <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Chat tools" aria-label="Chat tools"><Compass /></Button></DropdownMenuTrigger><DropdownMenuContent align="start"><DropdownMenuItem onSelect={() => setTextInput("/max ")}>MAX research</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/operator ")}>Web Operator</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/meet ")}>Meetings</DropdownMenuItem><DropdownMenuItem onSelect={() => openLive(false)}>Live voice</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
-              <Button variant={thinkingMode ? "secondary" : "ghost"} size="icon" type="button" aria-label="AURA Think" aria-pressed={thinkingMode} title="AURA Think" disabled={busy || !user} onClick={() => setThinkingMode(v => !v)}><Brain className={thinkingMode ? "text-primary" : ""} /></Button>
-              {artifacts.length > 0 && <Button variant="ghost" size="icon" type="button" aria-label="Open artifacts" title="Open artifacts" onClick={() => setArtifactsOpen(v => !v)}><Code2 /></Button>}
-              <PluginPicker text={textInput} onChange={(t) => { setTextInput(t); composerRef.current?.focus(); }} onManage={() => setWorkspaceView("plugins")} disabled={busy} />
-
-              <AuraUpgradeModal
-                open={upgradeOpen}
-                initial={upgradeFor}
-                reason={upgradeReason}
-                onOpenChange={(v) => { setUpgradeOpen(v); if (!v) setUpgradeReason(undefined); }}
-              />
-              <div className="ml-auto flex shrink-0 items-center gap-1">
                 {!busy && <DictationMic value={textInput} onChange={setTextInput} />}
                 {busy ? (
                   <Button variant="secondary" size="icon"
@@ -2637,7 +2634,6 @@ function ChatMessages({
                   {meetingUrl ? <Button asChild variant="outline"><Link to="/meetings" search={{ meeting: meetingUrl }}><AudioLines />Open meeting</Link></Button> : null}
                   {message.mcp ? <PluginResult {...message.mcp} /> : null}
                   {message.generating ? <ImageSketching /> : null}
-                  {message.sources?.length ? <SourceCards sources={message.sources} /> : null}
                   {message.watchesList ? <OperatorWatches /> : null}
                   {message.routinesList ? <OperatorRoutines onRun={operatorActions?.runRoutine} onOpen={operatorActions?.openResult} /> : null}
                   {message.operator ? (
@@ -2658,6 +2654,7 @@ function ChatMessages({
                         : p.kind === "ui" ? <IntelligentBlock key={k} block={p.block} />
                         : <IntelligentPending key={k} />)
                     : <RichAnswer text={message.content} sources={message.sources} />}
+                  {message.sources?.length ? <SourceCards sources={message.sources} /> : null}
                   {message.docName && (
                     <div className="mb-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-xs text-foreground">
                       <span aria-hidden>📄</span>
