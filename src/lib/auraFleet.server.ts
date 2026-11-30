@@ -37,7 +37,7 @@ const PROVIDERS: Record<string, Provider> = {
     id: "nvidia",
     url: () => "https://integrate.api.nvidia.com/v1/chat/completions",
     key: (_, tier) => env("NVIDIA_API_KEY", tier),
-    model: (t) => "meta/llama-3.3-70b-instruct",
+    model: (t) => (t === "reasoning" || t === "data" ? "mistralai/mistral-large-4-1t-a52b" : "nvidia/nemotron-3.5-lightning-30b-a3b"),
   },
   mistral: {
     id: "mistral",
@@ -74,16 +74,16 @@ const PROVIDERS: Record<string, Provider> = {
   },
 };
 
-// Task-wise ladders (same for Lite/Ultra, only keys differ): best-fit first, live-verified backups next, budget-limited providers (mistral) and retired-model risks (nvidia) last.
+// Task-wise ladders (same for Lite/Ultra, only keys differ): best-fit first, live-verified backups next, budget-limited providers (mistral) last.
 const ORDER: Record<Task, string[]> = {
   code: ["gemini", "openrouter", "groq", "cloudflare", "mistral"],
-  reasoning: ["gemini", "groq", "openrouter", "cloudflare", "cerebras", "sambanova", "nvidia", "mistral"],
+  reasoning: ["gemini", "nvidia", "groq", "openrouter", "cloudflare", "cerebras", "sambanova", "mistral"],
   telugu: ["gemini", "groq", "cloudflare", "openrouter", "cerebras", "sambanova", "nvidia", "mistral"],
   vision: ["gemini", "openrouter", "mistral"],
   document: ["gemini", "openrouter", "groq", "cloudflare", "cerebras", "mistral"],
   creative: ["gemini", "groq", "openrouter", "cloudflare", "cerebras", "sambanova", "mistral"],
-  data: ["gemini", "groq", "openrouter", "cloudflare", "cerebras", "mistral"],
-  general: ["groq", "gemini", "cloudflare", "openrouter", "cerebras", "sambanova", "nvidia", "mistral"],
+  data: ["gemini", "groq", "nvidia", "openrouter", "cloudflare", "cerebras", "mistral"],
+  general: ["groq", "gemini", "cloudflare", "nvidia", "openrouter", "cerebras", "sambanova", "mistral"],
 };
 
 const text = (c: unknown): string =>
@@ -104,6 +104,10 @@ export function classifyTask(msgs: FleetMsg[]): Task {
   if (/\b(website|web ?app|landing ?page|portfolio|dashboard)\b/i.test(last)) return "code";
   if (isTeluguOrTanglish(last)) return "telugu";
   const l = last.toLowerCase();
+  // Router brain: tiny chit-chat stays on the fastest model; long multi-part or deep asks get a reasoning model.
+  if (l.trim().length < 40 && /^(hi|hello|hey|thanks|thank you|ok|okay|good (morning|night|evening)|bye)\b/.test(l.trim())) return "general";
+  if (/\b(step by step|in detail|deep ?dive|pros and cons|trade-?offs?|strategy|plan for|roadmap|research|latest|today|news|current)\b/.test(l)) return "reasoning";
+  if (l.length > 600 && (l.match(/\?/g)?.length ?? 0) >= 2) return "reasoning";
   if (/\b(compare|versus|vs|features|release|version)\b/.test(l) && !/\b(write|generate|implement|debug|fix)\b/.test(l)) return "reasoning";
   if (/```|\b(code|function|bug|error|debug|react|python|javascript|typescript|html|css|sql|api|compile|app|website|component|script)\b/.test(l)) return "code";
   if (/\b(json|csv|extract|table|schema|parse|structured)\b/.test(l)) return "data";

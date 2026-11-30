@@ -68,3 +68,9 @@ describe("fleet resilience", () => {
     expect(classifyTask([{ role: "user", content: "DOCUMENT INTELLIGENCE MODE old file" }, { role: "user", content: "Compare Python 3.13 vs 3.14 features" }])).toBe("reasoning");
   });
 });
+describe("router brain", () => {
+  const ask = (c: string) => classifyTask([{ role: "user", content: c }]);
+  it("keeps greetings on the fast model", () => expect(ask("hello")).toBe("general"));
+  it("sends deep or current asks to reasoning", () => { expect(ask("Give me a business strategy for a bakery")).toBe("reasoning"); expect(ask("latest news on AI")).toBe("reasoning"); });
+  it("still routes code to the coder", () => expect(ask("fix this python bug")).toBe("code"));
+});
