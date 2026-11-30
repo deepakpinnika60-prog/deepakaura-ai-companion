@@ -46,6 +46,13 @@ describe("chat boundaries", () => {
     const doc = previewDocument('<html><head><script>fetch("https://example.com")</script></head></html>');
     expect(doc.indexOf("connect-src 'none'")).toBeLessThan(doc.indexOf("<script>"));
   });
+  it("allows calculator evaluation only inside the network-blocked preview", () => {
+    const doc = previewDocument('<html><head></head><body><script>document.body.textContent = eval("8+8")</script></body></html>');
+    expect(doc).toContain("script-src 'unsafe-inline' 'unsafe-eval'");
+    expect(doc).toContain("default-src 'none'");
+    expect(doc).toContain("connect-src 'none'");
+    expect(doc).toContain("form-action 'none'");
+  });
 });
 import { smartName } from "./chatArtifacts";
 describe("smartName", () => {

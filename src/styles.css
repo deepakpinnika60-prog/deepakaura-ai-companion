@@ -681,7 +681,12 @@ html.aura-split #aura-main { width: 696px; padding-left: 256px; height: 100vh; o
   .aura-composer { left: 12px; right: 12px; }
   .aura-workspace-sheet { inset: auto 0 0; width: 100%; max-width: none; height: 88dvh; border: 0; border-top: 1px solid var(--border); border-radius: 12px 12px 0 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
   .aura-library-sheet { padding-bottom: env(safe-area-inset-bottom); }
-  .aura-artifact-panel { border-radius: 12px 12px 0 0; height: 78dvh; padding-bottom: env(safe-area-inset-bottom); }
+  .aura-artifact-panel { border-radius: 12px 12px 0 0; height: 86dvh; padding-bottom: env(safe-area-inset-bottom); }
+  .aura-artifact-panel.aura-artifact-wide { height: 94dvh; }
+  .aura-artifact-panel > header button { min-width: 44px; min-height: 44px; }
+  .aura-artifact-backdrop { position: fixed; inset: 0; z-index: 39; width: 100%; height: 100dvh; padding: 0; border-radius: 0; background: color-mix(in oklch, var(--foreground) 38%, transparent); backdrop-filter: blur(2px); }
+  .aura-artifact-backdrop:hover { background: color-mix(in oklch, var(--foreground) 38%, transparent); }
+  .aura-canvas-swipe { height: 24px; flex-shrink: 0; touch-action: none; }
 }
 @media (max-width: 639px) {
   .aura-home h1 { font-size: 36px; }
