@@ -2216,7 +2216,7 @@ function JarvisPage() {
           </div>
         </form>
 
-        {busy && <div role="status" className="mt-3 flex w-full max-w-2xl items-center gap-2 text-sm text-primary"><Brain className="h-4 w-4 shrink-0 motion-safe:animate-pulse" /><span className="break-words">{status}</span></div>}
+        {busy && messages.at(-1)?.role !== "user" && <div role="status" className="mt-3 flex w-full max-w-2xl items-center gap-2 text-sm text-primary"><Brain className="h-4 w-4 shrink-0 motion-safe:animate-pulse" /><span className="break-words">{status}</span></div>}
         {artifactsOpen && messages.length > 0 && <ChatArtifacts artifacts={artifacts} onClose={() => setArtifactsOpen(false)} onSave={async artifact => { try { await workspaceRef.current({ data: { action: "canvas", projectId: projectRef.current, title: artifact.name, content: artifact.content } }); toast.success("Canvas saved"); } catch { toast.error("Sign in to save Canvas."); } }} />}
         {/* Conversation */}
         {messages.length > 0 && (

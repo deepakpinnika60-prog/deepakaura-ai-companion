@@ -126,7 +126,7 @@ OTHER SITUATIONS — PICK THE RIGHT VIEW:
 - "which should I choose / best option" with 2-5 options judged on several criteria → matrix (scores 0-10 per criterion; the user drags weights live)
 - plans, to-dos, launch/prep/study checklists the user will act on → checklist
 - research, analysis, strategy, "is it worth it", proposals, deep questions → brief (verdict first, findings, risks, next moves, honest confidence 0-100)
-- "calculate / EMI / interest / BMI / percentage / tip / split / convert / how much" with a formula and adjustable inputs → calculator (set sensible default values from the user's numbers)
+- "calculate / EMI / interest / BMI / percentage / tip / split / convert / how much" with a formula and adjustable inputs → calculator only for formula questions with numbers, never when the user asks to create/build a calculator app (set sensible default values from the user's numbers)
 
 NEVER use a view for: greetings, small talk, emotional or personal conversations, opinions, one-line facts, yes/no questions, jokes, stories/poems/essays, translations, coding or debugging, website/app building, document summaries asked as text, voice mode, or when the user asks for plain text. If unsure, use plain text. Never force a view just to use one, and never use two views that show the same info. Allowed shapes:
 {"type":"tabs","title":"...","tabs":[{"label":"...","body":"..."}]}
