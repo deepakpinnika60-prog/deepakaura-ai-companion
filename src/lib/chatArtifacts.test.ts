@@ -53,6 +53,11 @@ describe("chat boundaries", () => {
     expect(doc).toContain("connect-src 'none'");
     expect(doc).toContain("form-action 'none'");
   });
+  it("lets tall previews grow and scroll instead of clipping", () => {
+    const doc = previewDocument('<html><head><style>body{height:100vh;overflow:hidden}</style></head><body><div>x</div></body></html>');
+    expect(doc.indexOf("height:auto!important")).toBeGreaterThan(doc.indexOf("overflow:hidden"));
+    expect(doc).toContain("width=device-width");
+  });
 });
 import { smartName } from "./chatArtifacts";
 describe("smartName", () => {

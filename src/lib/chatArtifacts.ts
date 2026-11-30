@@ -37,8 +37,11 @@ export function previewDocument(content: string): string {
   // Opaque origin, no network, no forms/popups/top navigation; scripts may only operate inside the preview.
   const policy = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
   const base = /<style|style=|<svg/i.test(content) ? "" : "<style>body{margin:0;padding:24px;font-family:system-ui,sans-serif;color:#1f2937;background:linear-gradient(135deg,#fff7ed,#fdf2f8 50%,#eef2ff);min-height:100vh}button{background:linear-gradient(135deg,#f97316,#ec4899);color:#fff;border:0;border-radius:10px;padding:8px 16px;cursor:pointer}</style>";
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}">${base}`;
-  return /<head[\s>]/i.test(content) ? content.replace(/(<head[^>]*>)/i, `$1${meta}`) : `${meta}${content}`;
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="viewport" content="width=device-width,initial-scale=1">${base}`;
+  // Fit any generated layout to the preview: tall content grows and scrolls instead of being cut at top/bottom.
+  const fit = "<style>*,*::before,*::after{box-sizing:border-box}html,body{height:auto!important;min-height:100%!important;overflow:auto!important;max-width:100%}body{min-height:100vh!important;overflow-x:hidden!important}img,svg,canvas,video{max-width:100%}</style>";
+  const withMeta = /<head[\s>]/i.test(content) ? content.replace(/(<head[^>]*>)/i, `$1${meta}`) : `${meta}${content}`;
+  return /<\/body>/i.test(withMeta) ? withMeta.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${fit}</body>`) : `${withMeta}${fit}`;
 }
 export type ChatEvent = { type: string; text?: string; error?: string; provider?: string; model?: string; sources?: { title: string; snippet: string; url: string }[]; artifacts?: ChatArtifact[]; stdout?: string; stderr?: string };
 export function ndjsonParser(onEvent: (event: ChatEvent) => void) {
