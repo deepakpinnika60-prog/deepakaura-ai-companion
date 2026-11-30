@@ -73,4 +73,9 @@ describe("router brain", () => {
   it("keeps greetings on the fast model", () => expect(ask("hello")).toBe("general"));
   it("sends deep or current asks to reasoning", () => { expect(ask("Give me a business strategy for a bakery")).toBe("reasoning"); expect(ask("latest news on AI")).toBe("reasoning"); });
   it("still routes code to the coder", () => expect(ask("fix this python bug")).toBe("code"));
+  it("routes Telugu coding asks to the coder", () => expect(ask("python lo prime number script rayi")).toBe("code"));
+  it("keeps plain Telugu chat on the Telugu path", () => expect(ask("ela unnav ra")).toBe("telugu"));
+  it("lets short follow-ups inherit the conversation topic", () => {
+    expect(classifyTask([{ role: "user", content: "build a todo app in react" }, { role: "assistant", content: "..." }, { role: "user", content: "make it faster" }])).toBe("code");
+  });
 });

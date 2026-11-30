@@ -96,23 +96,40 @@ const text = (c: unknown): string =>
 const hasImage = (msgs: FleetMsg[]) =>
   msgs.some((m) => Array.isArray(m.content) && m.content.some((b: { type?: string }) => b?.type === "image_url" || b?.type === "image"));
 
-export function classifyTask(msgs: FleetMsg[]): Task {
-  if (hasImage(msgs)) return "vision";
-  const last = text([...msgs].reverse().find((m) => m.role === "user")?.content ?? "");
-  // Uploaded documents need a long-context reader, not the small fast model.
-  if (last.includes("DOCUMENT INTELLIGENCE MODE")) return "document";
-  if (/\b(website|web ?app|landing ?page|portfolio|dashboard)\b/i.test(last)) return "code";
-  if (isTeluguOrTanglish(last)) return "telugu";
-  const l = last.toLowerCase();
-  // Router brain: tiny chit-chat stays on the fastest model; long multi-part or deep asks get a reasoning model.
-  if (l.trim().length < 40 && /^(hi|hello|hey|thanks|thank you|ok|okay|good (morning|night|evening)|bye)\b/.test(l.trim())) return "general";
-  if (/\b(step by step|in detail|deep ?dive|pros and cons|trade-?offs?|strategy|plan for|roadmap|research|latest|today|news|current)\b/.test(l)) return "reasoning";
+function intentOf(l: string): Task | null {
+  if (/\b(website|web ?app|landing ?page|portfolio|dashboard|calculator|game|widget)\b/.test(l)) return "code";
+  if (/\b(step by step|in detail|deep ?dive|pros and cons|trade-?offs?|strategy|plan for|roadmap|research|latest|today|news|current|architecture|system design)\b/.test(l)) return "reasoning";
   if (l.length > 600 && (l.match(/\?/g)?.length ?? 0) >= 2) return "reasoning";
   if (/\b(compare|versus|vs|features|release|version)\b/.test(l) && !/\b(write|generate|implement|debug|fix)\b/.test(l)) return "reasoning";
-  if (/```|\b(code|function|bug|error|debug|react|python|javascript|typescript|html|css|sql|api|compile|app|website|component|script)\b/.test(l)) return "code";
+  if (/```|\b(code|function|bug|error|debug|react|python|javascript|typescript|html|css|sql|api|compile|app|component|script|program)\b/.test(l)) return "code";
   if (/\b(json|csv|extract|table|schema|parse|structured)\b/.test(l)) return "data";
-  if (/\b(story|poem|essay|article|blog|caption|email draft|write an? (email|letter|post)|lyrics|script for)\b/.test(l)) return "creative";
-  if (/\b(prove|solve|calculate|derive|equation|integral|probability|why|explain step|reason|logic|puzzle|compare|analy[sz]e)\b|\d+\s*[-+*/^]\s*\d+/.test(l)) return "reasoning";
+  if (/\b(story|poem|essay|article|blog|caption|email draft|write an? (email|letter|post)|lyrics|script for|kavitha|katha)\b/.test(l)) return "creative";
+  if (/\b(prove|solve|calculate|derive|equation|integral|probability|why|explain step|reason|logic|puzzle|analy[sz]e)\b|\d+\s*[-+*/^]\s*\d+/.test(l)) return "reasoning";
+  return null;
+}
+
+// Short follow-ups ("make it faster", "inkoka option", "idi fix chey") inherit the topic of the conversation.
+const FOLLOW_UP = /^(and|also|now|then|make it|change|add|remove|fix|improve|again|more|another|same|it|this|that|idi|adi|deenni|daanni|inka|inkoka|malli|ippudu|ala|ila)\b/;
+
+export function classifyTask(msgs: FleetMsg[]): Task {
+  if (hasImage(msgs)) return "vision";
+  const users = msgs.filter((m) => m.role === "user").map((m) => text(m.content));
+  const last = users[users.length - 1] ?? "";
+  // Uploaded documents need a long-context reader, not the small fast model.
+  if (last.includes("DOCUMENT INTELLIGENCE MODE")) return "document";
+  const l = last.toLowerCase().trim();
+  // Router brain: tiny chit-chat stays on the fastest model.
+  if (l.length < 40 && /^(hi|hello|hey|hii+|thanks|thank you|ok|okay|good (morning|night|evening)|bye|namaste|namaskaram)\b/.test(l)) return "general";
+  // The task wins over the language: Telugu coding still goes to the coder, Telugu math to reasoning.
+  const own = intentOf(l);
+  if (own) return own;
+  if (l.length < 80 && FOLLOW_UP.test(l)) {
+    for (let i = users.length - 2; i >= Math.max(0, users.length - 4); i--) {
+      const prev = intentOf(users[i].toLowerCase());
+      if (prev) return prev;
+    }
+  }
+  if (isTeluguOrTanglish(last)) return "telugu";
   return "general";
 }
 

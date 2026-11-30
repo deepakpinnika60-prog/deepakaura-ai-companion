@@ -22,3 +22,4 @@
 - MAX quick goals (maxCore quickGoal) skip the planner and self-check; only plans with 5+ work steps get the critic — small tasks must finish fast.
 - Chat research runs inside the NDJSON lifecycle with at most two searches; Python uses owner-bound raw files and the dedicated tier coding key, then returns only executed output — private reasoning and invented execution must never reach the chat.
 - Fleet credentials are request-local and cooldowns are keyed by tier/provider/model; verification forwards the tier — concurrent Lite/Ultra requests must not cross credentials.
+- Fleet router picks the task before the language (Telugu coding → coder) and short follow-ups inherit the last 3 user turns' topic — language alone hid the real task.
