@@ -29,6 +29,26 @@ export const Route = createFileRoute("/api/tts")({
           return new Response("Missing text", { status: 400 });
         }
 
+        const elKey = process.env["ELEVENLABS_API_KEY"]?.trim();
+        if (elKey) {
+          try {
+            const el = await fetch(
+              "https://api.elevenlabs.io/v1/text-to-speech/EXAVITQu4vr4xnSDxMaL/stream?output_format=mp3_44100_128",
+              {
+                method: "POST",
+                headers: { "xi-api-key": elKey, "Content-Type": "application/json" },
+                body: JSON.stringify({ text: text.slice(0, 4500), model_id: "eleven_multilingual_v2" }),
+              },
+            );
+            if (el.ok && el.body) {
+              return new Response(el.body, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" } });
+            }
+            console.warn(`[aura] elevenlabs tts failed (${el.status})`);
+          } catch (e) {
+            console.warn("[aura] elevenlabs tts error", e);
+          }
+        }
+
         const dgKey = process.env["DEEPGRAM_API_KEY"]?.trim();
         if (dgKey) {
           try {

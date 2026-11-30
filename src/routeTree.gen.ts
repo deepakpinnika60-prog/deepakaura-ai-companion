@@ -23,6 +23,7 @@ import { Route as ApiChatMailRouteImport } from './routes/api/chat-mail'
 import { Route as ApiChatTitleRouteImport } from './routes/api/chat-title'
 import { Route as ApiDesktopAgentRouteImport } from './routes/api/desktop-agent'
 import { Route as ApiGenerateImageRouteImport } from './routes/api/generate-image'
+import { Route as ApiGenerateVideoRouteImport } from './routes/api/generate-video'
 import { Route as ApiJarvisChatRouteImport } from './routes/api/jarvis-chat'
 import { Route as ApiLiveTokenRouteImport } from './routes/api/live-token'
 import { Route as ApiMaxRouteImport } from './routes/api/max'
@@ -119,6 +120,11 @@ const ApiDesktopAgentRoute = ApiDesktopAgentRouteImport.update({
 const ApiGenerateImageRoute = ApiGenerateImageRouteImport.update({
   id: '/api/generate-image',
   path: '/api/generate-image',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiGenerateVideoRoute = ApiGenerateVideoRouteImport.update({
+  id: '/api/generate-video',
+  path: '/api/generate-video',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiJarvisChatRoute = ApiJarvisChatRouteImport.update({
@@ -277,6 +283,7 @@ export interface FileRoutesByFullPath {
   '/api/chat-title': typeof ApiChatTitleRoute
   '/api/desktop-agent': typeof ApiDesktopAgentRoute
   '/api/generate-image': typeof ApiGenerateImageRoute
+  '/api/generate-video': typeof ApiGenerateVideoRoute
   '/api/jarvis-chat': typeof ApiJarvisChatRoute
   '/api/live-token': typeof ApiLiveTokenRoute
   '/api/max': typeof ApiMaxRoute
@@ -320,6 +327,7 @@ export interface FileRoutesByTo {
   '/api/chat-title': typeof ApiChatTitleRoute
   '/api/desktop-agent': typeof ApiDesktopAgentRoute
   '/api/generate-image': typeof ApiGenerateImageRoute
+  '/api/generate-video': typeof ApiGenerateVideoRoute
   '/api/jarvis-chat': typeof ApiJarvisChatRoute
   '/api/live-token': typeof ApiLiveTokenRoute
   '/api/max': typeof ApiMaxRoute
@@ -364,6 +372,7 @@ export interface FileRoutesById {
   '/api/chat-title': typeof ApiChatTitleRoute
   '/api/desktop-agent': typeof ApiDesktopAgentRoute
   '/api/generate-image': typeof ApiGenerateImageRoute
+  '/api/generate-video': typeof ApiGenerateVideoRoute
   '/api/jarvis-chat': typeof ApiJarvisChatRoute
   '/api/live-token': typeof ApiLiveTokenRoute
   '/api/max': typeof ApiMaxRoute
@@ -409,6 +418,7 @@ export interface FileRouteTypes {
     | '/api/chat-title'
     | '/api/desktop-agent'
     | '/api/generate-image'
+    | '/api/generate-video'
     | '/api/jarvis-chat'
     | '/api/live-token'
     | '/api/max'
@@ -452,6 +462,7 @@ export interface FileRouteTypes {
     | '/api/chat-title'
     | '/api/desktop-agent'
     | '/api/generate-image'
+    | '/api/generate-video'
     | '/api/jarvis-chat'
     | '/api/live-token'
     | '/api/max'
@@ -495,6 +506,7 @@ export interface FileRouteTypes {
     | '/api/chat-title'
     | '/api/desktop-agent'
     | '/api/generate-image'
+    | '/api/generate-video'
     | '/api/jarvis-chat'
     | '/api/live-token'
     | '/api/max'
@@ -539,6 +551,7 @@ export interface RootRouteChildren {
   ApiChatTitleRoute: typeof ApiChatTitleRoute
   ApiDesktopAgentRoute: typeof ApiDesktopAgentRoute
   ApiGenerateImageRoute: typeof ApiGenerateImageRoute
+  ApiGenerateVideoRoute: typeof ApiGenerateVideoRoute
   ApiJarvisChatRoute: typeof ApiJarvisChatRoute
   ApiLiveTokenRoute: typeof ApiLiveTokenRoute
   ApiMaxRoute: typeof ApiMaxRoute
@@ -666,6 +679,13 @@ declare module '@tanstack/react-router' {
       path: '/api/generate-image'
       fullPath: '/api/generate-image'
       preLoaderRoute: typeof ApiGenerateImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/generate-video': {
+      id: '/api/generate-video'
+      path: '/api/generate-video'
+      fullPath: '/api/generate-video'
+      preLoaderRoute: typeof ApiGenerateVideoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/jarvis-chat': {
@@ -875,6 +895,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatTitleRoute: ApiChatTitleRoute,
   ApiDesktopAgentRoute: ApiDesktopAgentRoute,
   ApiGenerateImageRoute: ApiGenerateImageRoute,
+  ApiGenerateVideoRoute: ApiGenerateVideoRoute,
   ApiJarvisChatRoute: ApiJarvisChatRoute,
   ApiLiveTokenRoute: ApiLiveTokenRoute,
   ApiMaxRoute: ApiMaxRoute,

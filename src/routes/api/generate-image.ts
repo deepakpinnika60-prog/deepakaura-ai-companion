@@ -213,6 +213,39 @@ async function viaFlux2(prompt: string): Promise<string | null> {
   return null;
 }
 
+/* Fal.ai FLUX dev (sync endpoint) — FAL_KEY */
+async function viaFal(prompt: string): Promise<string | null> {
+  const key = env("FAL_KEY");
+  if (!key) return null;
+  const res = await fetch("https://fal.run/fal-ai/flux/dev", {
+    method: "POST",
+    headers: { Authorization: `Key ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, image_size: "square_hd", num_images: 1, enable_safety_checker: true }),
+  });
+  if (!res.ok) { void alertImg("fal", res.status, await res.text().catch(() => "")); return null; }
+  const data = (await res.json()) as { images?: Array<{ url?: string }> };
+  return data.images?.[0]?.url ?? null;
+}
+
+/* Replicate FLUX 1.1 Pro (Prefer: wait) — REPLICATE_API_TOKEN */
+async function viaReplicate(prompt: string): Promise<string | null> {
+  const key = env("REPLICATE_API_TOKEN");
+  if (!key) return null;
+  const res = await fetch("https://api.replicate.com/v1/models/black-forest-labs/flux-1.1-pro/predictions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "wait=50" },
+    body: JSON.stringify({ input: { prompt, aspect_ratio: "1:1", output_format: "jpg" } }),
+  });
+  if (!res.ok) { void alertImg("replicate", res.status, await res.text().catch(() => "")); return null; }
+  const data = (await res.json()) as { output?: string | string[] };
+  const out = Array.isArray(data.output) ? data.output[0] : data.output;
+  if (!out) return null;
+  // replicate.delivery links expire in ~1h, so inline the bytes
+  const img = await fetch(out);
+  const mime = img.headers.get("Content-Type") ?? "image/jpeg";
+  return img.ok ? bytesToDataUrl(await img.arrayBuffer(), mime) : null;
+}
+
 /* ---------- Tier 3: keyless Pollinations with retry ---------- */
 async function viaPollinations(prompt: string): Promise<string | null> {
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -334,6 +367,8 @@ export const Route = createFileRoute("/api/generate-image")({
         const detailed =
           (await expandPrompt(raw)) ?? `A high quality, highly detailed, realistic image of ${raw}.`;
         const providers: Array<[string, (p: string) => Promise<string | null>]> = [
+          ["fal", viaFal],
+          ["replicate", viaReplicate],
           ["openai", viaOpenAI],
           ["flux2", viaFlux2],
           ["cloudflare", viaCloudflare],
