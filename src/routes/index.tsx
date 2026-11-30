@@ -215,6 +215,7 @@ function JarvisPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [historyQuery, setHistoryQuery] = useState("");
   const [textInput, setTextInput] = useState("");
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [projectId, setProjectId] = useState<string | null>(null);
   const projectRef = useRef<string | null>(null);
   projectRef.current = projectId;
@@ -2138,13 +2139,16 @@ function JarvisPage() {
               aria-label="Message AURA"
             />
             </div>
-            <div className="aura-composer-tools flex items-center gap-1">
+            <div className="aura-composer-tools grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-1 lg:flex">
               <UploadMenu onImage={setPendingImage} onDoc={setPendingDoc} disabled={busy} />
+              <Button variant="ghost" size="icon" type="button" className="lg:hidden" aria-label="More chat tools" title="More chat tools" aria-expanded={mobileToolsOpen} aria-controls="composer-extra-tools" onClick={() => setMobileToolsOpen(v => !v)}><MoreHorizontal /></Button>
+              <div id="composer-extra-tools" className={`${mobileToolsOpen ? "flex" : "hidden"} order-first col-span-3 min-w-0 items-center gap-1 overflow-x-auto lg:order-none lg:flex lg:overflow-visible`}>
               <ChatWorkspace signedIn={!!user} projectId={projectId} onProject={(id) => { if (id !== projectRef.current) startNewChat(); setProjectId(id); }} seed={canvasSeed} lastAnswer={messages.filter(m => m.role === "assistant").at(-1)?.content ?? ""} disabled={busy} onRevise={(prompt) => void sendUserMessage(prompt)} onChat={(id, rows) => { const next: Msg[] = rows.filter(r => r.role === "user" || r.role === "assistant").map(r => ({ role: r.role === "user" ? "user" : "assistant", content: r.content, ts: new Date(r.created_at).getTime(), ...(r.image_url ? { imageUrl: r.image_url } : {}) })); conversationIdRef.current = id; threadIdRef.current = null; messagesRef.current = next; setMessages(next); }} />
               <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" title="Chat tools" aria-label="Chat tools"><Compass /></Button></DropdownMenuTrigger><DropdownMenuContent align="start"><DropdownMenuItem onSelect={() => setTextInput("/max ")}>MAX research</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/operator ")}>Web Operator</DropdownMenuItem><DropdownMenuItem onSelect={() => setTextInput("/meet ")}>Meetings</DropdownMenuItem><DropdownMenuItem onSelect={() => openLive(false)}>Live voice</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
               <Button variant={thinkingMode ? "secondary" : "ghost"} size="icon" type="button" aria-label="AURA Think" aria-pressed={thinkingMode} title="AURA Think" disabled={busy || !user} onClick={() => setThinkingMode(v => !v)}><Brain className={thinkingMode ? "text-primary" : ""} /></Button>
               {artifacts.length > 0 && <Button variant="ghost" size="icon" type="button" aria-label="Open artifacts" title="Open artifacts" onClick={() => setArtifactsOpen(v => !v)}><Code2 /></Button>}
               <PluginPicker text={textInput} onChange={(t) => { setTextInput(t); composerRef.current?.focus(); }} onManage={() => setWorkspaceView("plugins")} disabled={busy} />
+              </div>
 
               <AuraUpgradeModal
                 open={upgradeOpen}
@@ -2152,7 +2156,7 @@ function JarvisPage() {
                 reason={upgradeReason}
                 onOpenChange={(v) => { setUpgradeOpen(v); if (!v) setUpgradeReason(undefined); }}
               />
-              <div className="ml-auto flex shrink-0 items-center gap-1">
+              <div className="ml-auto flex min-w-0 items-center justify-end gap-1 lg:shrink-0">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" type="button" aria-label="Choose AURA model" className="aura-model-picker h-9 shrink-0 gap-1.5 rounded-md px-2 text-xs">
@@ -2187,7 +2191,7 @@ function JarvisPage() {
                   })}
                 </DropdownMenuContent>
               </DropdownMenu>
-                {!busy && <DictationMic value={textInput} onChange={setTextInput} />}
+                {!busy && <div className={textInput.trim() || pendingImage || pendingDoc ? "hidden lg:block" : "shrink-0"}><DictationMic value={textInput} onChange={setTextInput} /></div>}
                 {busy ? (
                   <Button variant="secondary" size="icon"
                     type="button"
@@ -2197,16 +2201,16 @@ function JarvisPage() {
                   >
                     <Square className="h-3.5 w-3.5 fill-current" />
                   </Button>
-                ) : textInput.trim() || pendingImage || pendingDoc ? (
+                ) : (
                   <Button size="icon"
                     type="submit"
-                    disabled={busy}
+                    disabled={!textInput.trim() && !pendingImage && !pendingDoc}
                     aria-label="Send message"
-                    className="aura-send rounded-lg"
+                    className="aura-send h-11 w-11 shrink-0 rounded-lg"
                   >
                     <ArrowUp className="h-5 w-5" />
                   </Button>
-                ) : null}
+                )}
               </div>
             </div>
           </div>
