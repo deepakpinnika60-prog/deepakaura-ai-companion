@@ -50,7 +50,7 @@ describe("fleet resilience", () => {
     vi.stubEnv("GEMINI_API_KEY", "gemini-test"); vi.stubEnv("GROQ_API_KEY", "groq-test");
     const request = vi.fn(async (url: string) => url.includes("googleapis") ? new Response("quota", { status: 429, headers: { "Retry-After": "120" } }) : new Response('data: {"choices":[{"delta":{"content":"backup"}}]}\n\ndata: [DONE]\n'));
     vi.stubGlobal("fetch", request);
-    const collect = async () => { let output = ""; for await (const text of fleetStream({ messages: [], task: "general", maxTokens: 100, signal: new AbortController().signal })) output += text; return output; };
+    const collect = async () => { let output = ""; for await (const text of fleetStream({ messages: [], task: "creative", maxTokens: 100, signal: new AbortController().signal })) output += text; return output; };
     expect(await collect()).toBe("backup"); expect(await collect()).toBe("backup");
     expect(request.mock.calls.filter(([url]) => url.includes("googleapis"))).toHaveLength(1);
     expect(request.mock.calls.filter(([url]) => url.includes("groq"))).toHaveLength(2);

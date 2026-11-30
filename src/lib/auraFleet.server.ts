@@ -74,16 +74,16 @@ const PROVIDERS: Record<string, Provider> = {
   },
 };
 
-// Same order for Lite and Ultra (strongest -> solid -> fast backup); only the keys differ per tier.
+// Task-wise ladders (same for Lite/Ultra, only keys differ): best-fit first, live-verified backups next, budget-limited providers (mistral) and retired-model risks (nvidia) last.
 const ORDER: Record<Task, string[]> = {
-  code: ["gemini", "groq", "openrouter"],
-  reasoning: ["gemini", "groq", "openrouter", "cloudflare", "cerebras", "sambanova", "mistral", "nvidia"],
-  telugu: ["gemini", "groq", "cloudflare", "openrouter", "cerebras", "sambanova", "mistral", "nvidia"],
+  code: ["gemini", "openrouter", "groq", "cloudflare", "mistral"],
+  reasoning: ["gemini", "groq", "openrouter", "cloudflare", "cerebras", "sambanova", "nvidia", "mistral"],
+  telugu: ["gemini", "groq", "cloudflare", "openrouter", "cerebras", "sambanova", "nvidia", "mistral"],
   vision: ["gemini", "openrouter", "mistral"],
-  document: ["gemini", "groq", "openrouter", "cloudflare", "cerebras", "mistral"],
-  creative: ["gemini", "groq", "cloudflare", "openrouter", "cerebras", "sambanova", "mistral"],
+  document: ["gemini", "openrouter", "groq", "cloudflare", "cerebras", "mistral"],
+  creative: ["gemini", "groq", "openrouter", "cloudflare", "cerebras", "sambanova", "mistral"],
   data: ["gemini", "groq", "openrouter", "cloudflare", "cerebras", "mistral"],
-  general: ["gemini", "groq", "cloudflare", "openrouter", "cerebras", "sambanova", "mistral", "nvidia"],
+  general: ["groq", "gemini", "cloudflare", "openrouter", "cerebras", "sambanova", "nvidia", "mistral"],
 };
 
 const text = (c: unknown): string =>
