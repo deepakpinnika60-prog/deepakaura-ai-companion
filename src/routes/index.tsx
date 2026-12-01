@@ -168,7 +168,7 @@ function readGuestCount() {
   return Number.isFinite(n) ? n : 0;
 }
 type McpConfirm = { id: string; tool: string; args: Record<string, unknown>; description?: string };
-type Msg = { role: "user" | "assistant"; content: string; ts: number; qualityKey?: string; maxTaskId?: string; imageUrl?: string; generating?: boolean; sources?: Source[]; docName?: string; docText?: string; mcp?: { app: string; tool?: string; confirm?: McpConfirm }; operator?: OperatorView; watchesList?: boolean; routinesList?: boolean };
+type Msg = { role: "user" | "assistant"; content: string; ts: number; qualityKey?: string; maxTaskId?: string; imageUrl?: string; videoUrl?: string; generating?: boolean; sources?: Source[]; docName?: string; docText?: string; mcp?: { app: string; tool?: string; confirm?: McpConfirm }; operator?: OperatorView; watchesList?: boolean; routinesList?: boolean };
 type State = "idle" | "listening" | "thinking" | "speaking";
 type HistoryItem = { id: string; query: string; reply?: string; title?: string; ts: number; messages?: Msg[] };
 const HISTORY_KEY = "jarvis.history";
@@ -834,11 +834,42 @@ function JarvisPage() {
       void persistTurn("user", userText);
 
       // Intercept image-generation requests.
-      const imgPrompt = imageGenRef.current ? extractImagePrompt(userText) : null;
-      if (imgPrompt) {
-        setStatus("Generating image…");
+      const vidPrompt = extractVideoPrompt(userText);
+      if (vidPrompt) {
+        setStatus("Thinking about your video…");
         setMessages((m) => [...m, { role: "assistant", content: "", generating: true, ts: Date.now() }]);
         try {
+          const headers = { "Content-Type": "application/json", ...(await usageAuthHeaders()) };
+          const res = await fetch("/api/generate-video", { method: "POST", headers, body: JSON.stringify({ prompt: vidPrompt }) });
+          const job = (await res.json().catch(() => ({}))) as { provider?: string; id?: string; error?: string };
+          if (res.status === 429) askUpgrade(job.error);
+          if (!res.ok || !job.provider || !job.id) throw new Error(job.error === "VIDEO_NOT_CONFIGURED" ? "Video making isn't set up yet." : job.error || "Video servers are busy. Try again soon.");
+          setStatus("Making your video… this takes 1–3 minutes");
+          let url = "";
+          for (let i = 0; i < 80 && !url; i++) {
+            await new Promise((r) => setTimeout(r, 5000));
+            const p = (await (await fetch(`/api/generate-video?provider=${encodeURIComponent(job.provider)}&id=${encodeURIComponent(job.id)}`, { headers })).json()) as { status?: string; url?: string };
+            if (p.status === "failed") throw new Error("The video couldn't be made. Try a different description.");
+            if (p.status === "done" && p.url) url = p.url;
+          }
+          if (!url) throw new Error("The video is taking too long. Please try again.");
+          const reply = `Here is your video of ${vidPrompt}.`;
+          setMessages((m) => [...m.filter((x) => !x.generating), { role: "assistant", content: reply, videoUrl: url, ts: Date.now() }]);
+          attachReplyToHistory(historyId, reply);
+          void persistTurn("assistant", `${reply}\n\n[Watch video](${url})`);
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : "Video generation failed.";
+          setMessages((m) => [...m.filter((x) => !x.generating), { role: "assistant", content: `I couldn't make that video. ${msg}`, ts: Date.now() }]);
+        }
+        setState("idle"); setStatus("Tap the core to speak");
+        return;
+      }
+      const imgPrompt = imageGenRef.current ? extractImagePrompt(userText) : null;
+      if (imgPrompt) {
+        setStatus("Thinking about your image…");
+        setMessages((m) => [...m, { role: "assistant", content: "", generating: true, ts: Date.now() }]);
+        try {
+          setTimeout(() => setStatus("Generating image…"), 900);
           const res = await fetch("/api/generate-image", {
             method: "POST",
             headers: { "Content-Type": "application/json", ...(await usageAuthHeaders()) },
@@ -2666,6 +2697,9 @@ function ChatMessages({
                       <span className="text-muted-foreground">{message.docText?.match(/^\((\d+ (?:pages|slides))\)/)?.[1] ?? ""}</span>
                     </div>
                   )}
+                  {message.videoUrl && (
+                    <video src={message.videoUrl} controls playsInline className="mt-3 w-full max-w-[360px] rounded-2xl shadow-lg" />
+                  )}
                   {message.imageUrl && (
                     <div className="group relative mt-3 w-full max-w-[320px] animate-in fade-in zoom-in-95 duration-700">
                       <img src={message.imageUrl} alt="Generated image" className="w-full rounded-2xl object-cover shadow-lg" />
@@ -3084,6 +3118,16 @@ export function handleCommand(text: string): string | null {
 async function usageAuthHeaders(): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
   return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
+}
+
+export function extractVideoPrompt(text: string): string | null {
+  const t = text.trim().replace(/[.?!]+$/, "");
+  if (/```|<\/?[a-z]+>|\b(code|html|player|component|editor|website)\b/i.test(t)) return null;
+  const en = t.match(/\b(?:generate|create|make|render)\s+(?:me\s+)?(?:an?\s+)?(?:ai\s+)?(?:video|clip|animation)\s+(?:of\s+|about\s+|on\s+)?(.+)/i);
+  if (en?.[1] && en[1].length >= 2) return en[1].trim();
+  const te = t.match(/^(?:oka|ek|ఒక)?\s*(.+?)\s+(?:video|vedio|clip|వీడియో|वीडियो)\s*(?:generate|create|make|chey\w*|cheyi|ivvu|kavali|banao|chahiye|చేయి|చెయ్యి|కావాలి|ఇవ్వు)\b/i);
+  if (te?.[1] && te[1].length >= 2) return te[1].replace(/^(?:oka|ek|ఒక)\s+/i, "").trim();
+  return null;
 }
 
 export function extractImagePrompt(text: string): string | null {
