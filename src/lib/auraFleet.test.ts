@@ -1,8 +1,46 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fleetStream, resetFleetCooldowns, classifyTask } from "./auraFleet.server";
+import { fleetStream, resetFleetCooldowns, classifyTask, crowFallbackMessages } from "./auraFleet.server";
 vi.mock("./telegram.server", () => ({ sendTelegram: vi.fn(async () => true) }));
 
 afterEach(() => { resetFleetCooldowns(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+describe("CrowLLM last-resort backup", () => {
+  it("streams CrowLLM only after existing providers fail, using the free model", async () => {
+    vi.stubEnv("GROQ_API_KEY", "groq-test");
+    vi.stubEnv("CROWLLM_API_KEY", "crow-test");
+    const request = vi.fn(async (url: string, _init: RequestInit) => url.includes("crowllm.com")
+      ? new Response('data: {"choices":[{"delta":{"content":"Public answer"}}]}\n\ndata: [DONE]\n')
+      : new Response("quota", { status: 429 }));
+    vi.stubGlobal("fetch", request);
+    let output = "";
+    for await (const chunk of fleetStream({ tier: "ultra", task: "general", messages: [{ role: "system", content: "Private memory" }, { role: "user", content: "Explain quantum computing" }], maxTokens: 100, signal: new AbortController().signal })) output += chunk;
+    expect(output).toBe("Public answer");
+    expect(request.mock.calls.at(0)?.[0]).toContain("groq.com");
+    const last = request.mock.calls.at(-1);
+    expect(last?.[0]).toBe("https://crowllm.com/v1/chat/completions");
+    const body = JSON.parse(String(last?.[1].body));
+    expect(body.model).toBe("grok-4.7:free");
+    expect(body.stream).toBe(true);
+    expect(body.messages).toEqual([{ role: "user", content: "Explain quantum computing" }]);
+  });
+  it("never uses the Ultra CrowLLM credential for Lite", async () => {
+    vi.stubEnv("LITE_GROQ_API_KEY", "lite-test");
+    vi.stubEnv("LITE_CROWLLM_API_KEY", "");
+    vi.stubEnv("CROWLLM_API_KEY", "ultra-test");
+    const request = vi.fn(async (_url: string, _init: RequestInit) => new Response("quota", { status: 429 }));
+    vi.stubGlobal("fetch", request);
+    await expect((async () => {
+      for await (const _ of fleetStream({ tier: "lite", messages: [{ role: "user", content: "Explain gravity" }], maxTokens: 100, signal: new AbortController().signal })) {}
+    })()).rejects.toThrow("temporarily unavailable");
+    expect(request.mock.calls.some(([url]) => url.includes("crowllm"))).toBe(false);
+  });
+  it("excludes private asks and protected task types", () => {
+    expect(crowFallbackMessages([{ role: "user", content: "Explain my medical report" }], "general")).toBeNull();
+    expect(crowFallbackMessages([{ role: "user", content: "Explain gravity" }], "code")).toBeNull();
+    expect(crowFallbackMessages([{ role: "user", content: "Explain gravity" }], "document")).toBeNull();
+    expect(crowFallbackMessages([{ role: "user", content: "make it better" }], "creative")).toBeNull();
+  });
+});
 
 describe("separate coding credential", () => {
   it("does not use the Ultra coding or chat credential for Lite coding", async () => {

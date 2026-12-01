@@ -72,6 +72,12 @@ const PROVIDERS: Record<string, Provider> = {
     key: (_, tier) => env("CLOUDFLARE_API_TOKEN", tier),
     model: () => "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
   },
+  crowllm: {
+    id: "crowllm",
+    url: () => "https://crowllm.com/v1/chat/completions",
+    key: (_, tier) => env("CROWLLM_API_KEY", tier),
+    model: () => "grok-4.7:free",
+  },
 };
 
 // Task-wise ladders (same for Lite/Ultra, only keys differ): best-fit first, live-verified backups next, budget-limited providers (mistral) last.
@@ -95,6 +101,18 @@ const text = (c: unknown): string =>
 
 const hasImage = (msgs: FleetMsg[]) =>
   msgs.some((m) => Array.isArray(m.content) && m.content.some((b: { type?: string }) => b?.type === "image_url" || b?.type === "image"));
+
+/** Untrusted relay: only standalone public-topic asks, never history, memory or files. */
+export function crowFallbackMessages(msgs: FleetMsg[], task: Task): FleetMsg[] | null {
+  if (!["general", "reasoning", "creative"].includes(task) || hasImage(msgs)) return null;
+  const last = msgs.filter((m) => m.role === "user").at(-1);
+  if (!last || typeof last.content !== "string") return null;
+  const prompt = last.content.trim();
+  if (prompt.length > 800 || /@|https?:|\d{6,}|```|\b(my|our|mine|password|otp|token|secret|key|private|personal|client|customer|document|attachment|file|account|payment|medical)\b/i.test(prompt)) return null;
+  // Fail closed for personal chat and contextual follow-ups rather than guessing what is private.
+  if (!/^(what (is|are)|explain|define|tell me about|write (a |an )?(short )?(poem|story) about)\b/i.test(prompt)) return null;
+  return [{ role: "user", content: prompt }];
+}
 
 function intentOf(l: string): Task | null {
   if (/\b(website|web ?app|landing ?page|portfolio|dashboard|calculator|game|widget)\b/.test(l)) return "code";
@@ -165,7 +183,8 @@ export async function* fleetStream(opts: {
   if (task === "code" && !PROVIDERS.gemini?.key("code", tier)) {
     throw new Error("AURA coding agent is unavailable. Please retry; the chatbot key was not used.");
   }
-  const ladder = task === "code" ? ["gemini"] : ORDER[task];
+  const crowMessages = crowFallbackMessages(opts.messages, task);
+  const ladder = task === "code" ? ["gemini"] : [...ORDER[task], ...(crowMessages ? ["crowllm"] : [])];
 
   for (const id of ladder) {
     const p = PROVIDERS[id];
@@ -180,7 +199,7 @@ export async function* fleetStream(opts: {
     opts.signal.throwIfAborted();
     const onAbort = () => ctl.abort();
     opts.signal.addEventListener("abort", onAbort);
-    const firstByte = setTimeout(() => ctl.abort(), task === "code" ? 15000 : 8000);
+    const firstByte = setTimeout(() => ctl.abort(), id === "crowllm" ? 20_000 : task === "code" ? 15000 : 8000);
     const deadline = setTimeout(() => ctl.abort(), opts.thinking ? 90_000 : 60_000);
     let emitted = false;
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
@@ -189,7 +208,7 @@ export async function* fleetStream(opts: {
         method: "POST",
         signal: ctl.signal,
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model, messages: flat, stream: true, max_tokens: opts.maxTokens, ...((id === "gemini" && model.startsWith("gemini-3")) || (id === "groq" && model.includes("gpt-oss")) ? { reasoning_effort: opts.thinking ? "high" : "low" } : {}) }),
+        body: JSON.stringify({ model, messages: id === "crowllm" ? crowMessages : flat, stream: true, max_tokens: opts.maxTokens, ...((id === "gemini" && model.startsWith("gemini-3")) || (id === "groq" && model.includes("gpt-oss")) ? { reasoning_effort: opts.thinking ? "high" : "low" } : {}) }),
       });
       if (!res.ok || !res.body) {
         console.warn(`[fleet] ${id} ${res.status}`);
