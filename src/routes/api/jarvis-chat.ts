@@ -226,6 +226,16 @@ export const Route = createFileRoute("/api/jarvis-chat")({
           if (!data) return Response.json({ error: "Subscription required." }, { status: 403 });
         }
 
+        // AURA Lite: server-counted daily message allowance (Ultra/admin pass inside consume_usage). Fails closed.
+        if (signedIn && !paidPlan) {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { FREE_LIMITS } = await import("@/lib/usageLimits");
+          const { LIMIT_MESSAGES } = await import("@/lib/usage.server");
+          const { data, error } = await supabaseAdmin.rpc("consume_usage" as never, { _user: signedIn.userId, _kind: "chat", _limit: FREE_LIMITS.chat } as never);
+          if (error) return Response.json({ error: "Couldn't check your chat allowance. Try again." }, { status: 503 });
+          if (!(data as { ok?: boolean } | null)?.ok) return Response.json({ error: LIMIT_MESSAGES.chat, limit: "chat" }, { status: 429 });
+        }
+
         if (body.thinking !== undefined && typeof body.thinking !== "boolean") return Response.json({ error: "Invalid thinking mode." }, { status: 400 });
         if (body.dataInput) {
           const { validDataInput } = await import("@/lib/chatData.server");

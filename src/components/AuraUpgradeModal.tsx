@@ -38,6 +38,8 @@ const ICONS = { max: Bot, meet: Video, web: Globe, mail: Mail, brain: Brain, boo
 const COMPARE: [string, string, string][] = [
   ["MAX tasks", `${TRIAL.max} a day`, "Unlimited"],
   ["Meetings", `${TRIAL.meeting} a day`, "Unlimited"],
+  ["Chat messages", `${FREE_LIMITS.chat} a day`, "Unlimited"],
+  ["Videos", `${FREE_LIMITS.video} a day`, "More"],
   ["Images", `${FREE_LIMITS.image} a day`, "Unlimited"],
   ["File analysis", `${FREE_LIMITS.file} a day`, "Unlimited"],
   ["Web Operator", "—", "Included"],

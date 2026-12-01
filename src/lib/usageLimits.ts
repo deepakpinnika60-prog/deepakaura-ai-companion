@@ -1,5 +1,5 @@
 /** Daily free-plan limits (Asia/Kolkata day). Paid users (user_plans) are unlimited. Shared by server checks and the Usage screen. */
-export const FREE_LIMITS = { image: 5, file: 5 } as const;
+export const FREE_LIMITS = { image: 5, file: 5, chat: 50, video: 2 } as const;
 export type UsageKind = keyof typeof FREE_LIMITS;
 
 /** Today's date in India (YYYY-MM-DD) — the day free limits reset on. */

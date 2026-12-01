@@ -81,7 +81,7 @@ export const Route = createFileRoute("/api/generate-video")({
         if (!prompt?.trim()) return json({ error: "Missing prompt" }, 400);
         if (!env("FAL_KEY") && !env("LUMA_API_KEY") && !env("REPLICATE_API_TOKEN")) return json({ error: "VIDEO_NOT_CONFIGURED" }, 503);
         const { consumeUsage } = await import("@/lib/usage.server");
-        const usage = await consumeUsage(request, "image");
+        const usage = await consumeUsage(request, "video");
         if (!usage.ok) return json({ error: usage.error, limitReached: usage.status === 429 }, usage.status ?? 429);
         const job = await start(prompt.trim().slice(0, 1500));
         return job ? json(job) : json({ error: "Video servers are busy. Try again soon." }, 503);

@@ -907,7 +907,7 @@ function JarvisPage() {
       });
 
       if (!chatRes.ok) {
-        if (chatRes.status === 429) throw new Error("Rate limited. Try again in a moment.");
+        if (chatRes.status === 429) { const f = await chatRes.json().catch(() => ({})) as { error?: string; limit?: string }; if (f.limit) askUpgrade(f.error); throw new Error(f.error || "Rate limited. Try again in a moment."); }
         if (chatRes.status === 402) throw new Error("AI credits exhausted. Add credits in Settings.");
         const failure = await chatRes.json().catch(() => ({})) as { error?: string };
         throw new Error(failure.error || `Chat ${chatRes.status}`);
@@ -1302,7 +1302,7 @@ function JarvisPage() {
           setUpgradeOpen(true);
           throw new Error("Subscription required for this model.");
         }
-        if (chatRes.status === 429) throw new Error("Rate limited. Try again in a moment.");
+        if (chatRes.status === 429) { const f = await chatRes.json().catch(() => ({})) as { error?: string; limit?: string }; if (f.limit) askUpgrade(f.error); throw new Error(f.error || "Rate limited. Try again in a moment."); }
         if (chatRes.status === 402) throw new Error("AI credits exhausted.");
         const failure = await chatRes.json().catch(() => ({})) as { error?: string };
         throw new Error(failure.error || `Chat ${chatRes.status}`);

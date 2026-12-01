@@ -5,6 +5,8 @@ export type UsageResult = { ok: boolean; plan: "free" | "pro"; remaining: number
 
 export const LIMIT_MESSAGES: Record<UsageKind, string> = {
   image: `You've used your ${FREE_LIMITS.image} free images for today. Upgrade to AURA Ultra (₹400/month) for unlimited images, or come back tomorrow.`,
+  chat: `You've used your ${FREE_LIMITS.chat} free AURA Lite messages for today. Upgrade to AURA Ultra (₹400/month) for unlimited chat, or come back tomorrow.`,
+  video: `You've used your ${FREE_LIMITS.video} free videos for today. Upgrade to AURA Ultra (₹400/month) for more videos, or come back tomorrow.`,
   file: `You've used your ${FREE_LIMITS.file} free file analyses for today. Upgrade to AURA Ultra (₹400/month) for unlimited files, or come back tomorrow.`,
 };
 
