@@ -1799,12 +1799,17 @@ function JarvisPage() {
 
   function restoreChat(item: HistoryItem) {
     const full = item.messages;
-    const restored: Msg[] = full && full.length ? full : [
+    const restored: Msg[] = full && full.length ? [...full] : [
       { role: "user", content: item.query, ts: item.ts },
       ...(item.reply ? [{ role: "assistant" as const, content: item.reply, ts: item.ts + 1 }] : []),
     ];
     threadIdRef.current = item.id;
     conversationIdRef.current = null;
+    // Saved document turns look like "[file.pdf] question": show them as a file card again.
+    for (const [i, m] of restored.entries()) {
+      const doc = m.role === "user" && !m.docName ? m.content.match(/^\[([^\]\n]{1,120}\.[A-Za-z0-9]{1,5})\] ?/) : null;
+      if (doc) restored[i] = { ...m, docName: doc[1], content: m.content.slice(doc[0].length) };
+    }
     const shown = restored.map((m) => (m.imageUrl?.startsWith("idb:") ? { ...m, imageUrl: undefined } : m));
     messagesRef.current = shown;
     setMessages(shown);
