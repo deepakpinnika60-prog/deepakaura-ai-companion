@@ -1095,7 +1095,7 @@ function JarvisPage() {
         return;
       }
     }
-    const userMsg: Msg = { role: "user", content: userText || "(image attached)", ts: Date.now(), imageUrl, ...(doc ? { docName: doc.name, docText: doc.text } : {}) };
+    const userMsg: Msg = { role: "user", content: userText || (doc ? "" : "(image attached)"), ts: Date.now(), imageUrl, ...(doc ? { docName: doc.name, docText: doc.text } : {}) };
     const nextMsgs: Msg[] = [...messagesRef.current, userMsg];
     setMessages(nextMsgs);
     setState("thinking");
@@ -2654,6 +2654,12 @@ function ChatMessages({
                         className={selectIndex === index ? "select-text" : "select-none [-webkit-touch-callout:none]"}
                       >
                         <MessageContent className="rounded-[1.6rem] border border-border bg-secondary px-5 py-3 text-base leading-relaxed">
+                          {message.docName && (
+                            <div className="mb-2 flex max-w-full items-center gap-2.5 rounded-xl border border-border bg-background/60 px-3 py-2 text-sm" data-testid="user-doc-chip">
+                              <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/15 text-primary"><FileText className="h-4 w-4" /></span>
+                              <span className="min-w-0"><span className="block truncate font-medium">{message.docName}</span><span className="block text-xs text-muted-foreground">{message.docName.split(".").pop()?.toUpperCase() ?? "File"}</span></span>
+                            </div>
+                          )}
                           <MessageResponse>{stripSiteCode(message.content)}</MessageResponse>
                           {message.imageUrl && (
                             <img src={message.imageUrl} alt="Conversation attachment" className="mt-3 max-h-80 w-auto max-w-full rounded-lg border border-border object-contain" />
