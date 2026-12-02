@@ -12,6 +12,7 @@ export function memoryGraph(memories: string[]): MemoryEdge[] {
 
 /** One-hop graph recall uses only explicitly saved relationships, not guesses. */
 export function recallMemoryGraph(memories: string[], query: string, limit = 24): string[] {
+  memories = memories.filter(safeMemory);
   const edges = memoryGraph(memories);
   const normalized = query.toLowerCase();
   const seeds = edges.filter(e => normalized.includes(e.subject.toLowerCase()) || normalized.includes(e.object.toLowerCase()));

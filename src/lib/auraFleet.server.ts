@@ -7,6 +7,7 @@
 import { isTeluguOrTanglish } from "@/lib/teluguDetect";
 import { privateReasoningFilter } from "@/lib/chatArtifacts";
 import { taskSampling } from "@/lib/chatFoundations";
+import { wantsLivePage } from "@/lib/chatIntent";
 
 export type FleetMsg = { role: string; content: unknown };
 export type Task = "telugu" | "vision" | "code" | "reasoning" | "general" | "document" | "creative" | "data";
@@ -116,7 +117,8 @@ export function crowFallbackMessages(msgs: FleetMsg[], task: Task): FleetMsg[] |
 }
 
 function intentOf(l: string): Task | null {
-  if (/\b(website|web ?app|landing ?page|portfolio|dashboard|calculator|game|widget)\b/.test(l)) return "code";
+  if (wantsLivePage(l)) return "code";
+  if (/\b(explain|describe|what is|how does|gurinchi|ante enti)\b|అంటే|గురించి|వివరించు/.test(l) && !/```|\b(debug|implement|fix|write code)\b/.test(l)) return "reasoning";
   if (/\b(step by step|in detail|deep ?dive|pros and cons|trade-?offs?|strategy|plan for|roadmap|research|latest|today|news|current|architecture|system design)\b/.test(l)) return "reasoning";
   if (l.length > 600 && (l.match(/\?/g)?.length ?? 0) >= 2) return "reasoning";
   if (/\b(compare|versus|vs|features|release|version)\b/.test(l) && !/\b(write|generate|implement|debug|fix)\b/.test(l)) return "reasoning";

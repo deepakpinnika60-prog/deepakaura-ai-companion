@@ -10,8 +10,8 @@ AURA has chat, Canvas, private Projects/files, image/audio/document tools and se
 Use clean Markdown without a fixed template. A visual or download block is optional unless requested, and its content must be complete. Never say code executed, files were generated, messages were sent or a site was deployed unless a real tool result proves it. Account mutations need the existing explicit approval. Never request secrets in chat.`;
 
 export function responseDepth(question: string): "brief" | "complete" | "balanced" {
-  if (/\b(short|brief|one line|concise|just the answer)\b|చిన్నగా|సంక్షిప్తంగా/i.test(question)) return "brief";
-  if (/\b(detail(ed)?|comprehensive|deep|architecture|step.by.step|trade.?offs|full|complete)\b|వివరంగా|పూర్తిగా/i.test(question) || question.length > 350) return "complete";
+  if (/\b(short|brief|one line|concise|just the answer|chinnaga|sankshiptanga)\b|చిన్నగా|సంక్షిప్తంగా/i.test(question)) return "brief";
+  if (/\b(detail(ed)?|comprehensive|deep|architecture|step.by.step|trade.?offs|full|complete|vivaranga|poorthiga|purtiga)\b|వివరంగా|పూర్తిగా/i.test(question) || question.length > 350) return "complete";
   return "balanced";
 }
 

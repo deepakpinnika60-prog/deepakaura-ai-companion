@@ -1,11 +1,13 @@
 import { fleetStream, type FleetMsg } from "@/lib/auraFleet.server";
 import { tavilySearch } from "@/lib/tavily.server";
 import { needsGrounding, webSearch, type SearchResult } from "@/lib/websearch.server";
+import { wantsLivePage } from "@/lib/chatIntent";
 
 export const SEARCH_LIMIT = 2;
 export function researchNeeded(query: string, enabled: boolean) {
+  if (wantsLivePage(query)) return false;
   if (!/\b(search|web|latest|current|today)\b/i.test(query) && /\d/.test(query) && /\b(arithmetic|calculate|percent|discount|multiply|sum|equation)\b/i.test(query)) return false;
-  return enabled && (needsGrounding(query) || /\b(compare|versus|vs|verify|fact.?check|research|share price)\b|షేర్.*(?:ధర|ప్రైస్)|ధర ఎంత/i.test(query));
+  return enabled && (needsGrounding(query) || /\b(compare|versus|vs|verify|fact.?check|research|share price|latest|today|current|ippudu|ivala|taaja)\b|షేర్.*(?:ధర|ప్రైస్)|ధర ఎంత|తాజా|నేటి|ఈరోజు|ప్రస్తుతం|పోల్చు|నిజమా/i.test(query));
 }
 export function mergeSources(previous: SearchResult[], next: SearchResult[]) {
   const seen = new Set(previous.map(s => s.url));
@@ -66,5 +68,5 @@ export async function researchChat(opts: { query: string; tier: "lite" | "ultra"
     }
   } catch (e) { opts.signal.throwIfAborted(); /* Keep any real sources when research times out or evaluation fails. */ }
   opts.status("Synthesizing answer…");
-  return sources;
+  return rankSources(sources, opts.query);
 }

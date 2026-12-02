@@ -7,6 +7,7 @@ import { resolvePersona } from "@/lib/auraPersonas";
 import { composeChatPrompt, contextualSearchQuery } from "@/lib/chatFoundations";
 import { CHAT_CORE, answerDirective, agentPlan } from "@/lib/chatQuality";
 import { recallMemoryGraph } from "@/lib/memoryGraph";
+import { wantsLivePage, wantsDataExecution, CANVAS_DIRECTIVE } from "@/lib/chatIntent";
 
 const BASE_PROMPT = CHAT_CORE;
 
@@ -151,7 +152,7 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         // request-local memory and instructions are assembled. Never speculate
         // on guests, files, image analysis, projects, Python or public REST jobs.
         let initialSources: Promise<Array<{ title: string; snippet: string; url: string }>> | undefined;
-        if (body.stream && !body.voice && signedIn && !hasImage && !body.projectId && !body.knowledge?.length && !body.dataInput && !query.includes("DOCUMENT INTELLIGENCE MODE") && !/\b(run python|use python|plot|data visuali[sz]ation|matplotlib|seaborn)\b/i.test(query)) {
+        if (body.stream && !body.voice && signedIn && !hasImage && !body.projectId && !body.knowledge?.length && !body.dataInput && !query.includes("DOCUMENT INTELLIGENCE MODE") && !wantsDataExecution(query)) {
           const [{ researchNeeded, searchChatSources }, { needsPublicApi }, { localAnswer }] = await Promise.all([
             import("@/lib/chatAgent.server"), import("@/lib/publicApiGrounding.server"), import("@/lib/auraBrain"),
           ]);
@@ -166,7 +167,7 @@ export const Route = createFileRoute("/api/jarvis-chat")({
           `REASONING: For hard maths, logic, coding/debugging or multi-step problems, verify privately and give the clean final answer with useful calculation steps. Never expose private <think> blocks.
 WEB RESEARCH: Cite supplied evidence [n]; missing evidence is not verified fact.
 CANVAS: Self-contained HTML/CSS/JS and SVG artifacts may contain complete applications of any line count. Keep them isolated; never claim publishing, payments or account access.`];
-        const sections = [answerDirective(query), `Current UTC date: ${new Date().toISOString().slice(0,10)}. Do not call older releases current without checking the evidence.`];
+        const sections = [answerDirective(query), ...(!body.voice && wantsLivePage(query) ? [CANVAS_DIRECTIVE] : []), `Current UTC date: ${new Date().toISOString().slice(0,10)}. Do not call older releases current without checking the evidence.`];
         if (body.projectId && signedIn && !body.incognito) {
           const { data: project } = await signedIn.sb.from("aura_projects").select("name,instructions,memory").eq("id", body.projectId).maybeSingle();
           if (!project) return Response.json({ error: "Project not found." }, { status: 404 });
@@ -178,7 +179,7 @@ CANVAS: Self-contained HTML/CSS/JS and SVG artifacts may contain complete applic
         }
         if (typeof body.customInstructions === "string" && body.customInstructions.trim()) sections.push(`USER CUSTOM INSTRUCTIONS (follow these preferences):\n${body.customInstructions.slice(0, 2000)}`);
 
-        const allMem = (body.memories ?? []).filter((m) => typeof m === "string" && m.trim());
+        const allMem = (body.incognito ? [] : body.memories ?? []).filter((m) => typeof m === "string" && m.trim());
         if (allMem.length) {
           const last = history[history.length - 1]?.content;
           const query = typeof last === "string" ? last : "";
@@ -288,7 +289,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
         );
         if (body.stream && !body.voice) {
           const { streamChatResponse } = await import("@/lib/chatStream.server");
-          const dataMode = !!signedIn && !hasImage && (!!body.dataInput || (!body.projectId && !query.includes("DOCUMENT INTELLIGENCE MODE") && /\b(run python|use python|plot|data visuali[sz]ation|matplotlib|seaborn)\b/i.test(query)));
+          const dataMode = !!signedIn && !hasImage && (!!body.dataInput || (!body.projectId && !query.includes("DOCUMENT INTELLIGENCE MODE") && wantsDataExecution(query)));
           if (dataMode && signedIn) {
             const { codingAvailable } = await import("@/lib/auraFleet.server");
             const { computerAvailable } = await import("@/lib/maxComputer.server");
