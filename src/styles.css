@@ -554,6 +554,7 @@ html.aura-split #aura-main { width: 696px; padding-left: 256px; height: 100vh; o
   overflow: hidden; box-shadow: 0 10px 30px -18px oklch(0.1 0.02 50 / 0.8), inset 0 1px 0 oklch(1 0 0 / 0.04);
 }
 [data-streamdown="code-block"] * { background-color: transparent !important; }
+[data-streamdown="code-block"] *, [data-streamdown="code-block"] *::before, [data-streamdown="code-block"] *::after { border-color: var(--code-line) !important; outline-color: var(--code-line) !important; }
 [data-streamdown="code-block-header"] {
   background: var(--code-head) !important; border-bottom: 1px solid var(--code-line);
   padding: 8px 14px !important; min-height: 38px; display: flex; align-items: center;
