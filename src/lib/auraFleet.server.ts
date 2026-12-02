@@ -6,6 +6,7 @@
  */
 import { isTeluguOrTanglish } from "@/lib/teluguDetect";
 import { privateReasoningFilter } from "@/lib/chatArtifacts";
+import { taskSampling } from "@/lib/chatFoundations";
 
 export type FleetMsg = { role: string; content: unknown };
 export type Task = "telugu" | "vision" | "code" | "reasoning" | "general" | "document" | "creative" | "data";
@@ -208,7 +209,7 @@ export async function* fleetStream(opts: {
         method: "POST",
         signal: ctl.signal,
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model, messages: id === "crowllm" ? crowMessages : flat, stream: true, max_tokens: opts.maxTokens, ...((id === "gemini" && model.startsWith("gemini-3")) || (id === "groq" && model.includes("gpt-oss")) ? { reasoning_effort: opts.thinking ? "high" : "low" } : {}) }),
+        body: JSON.stringify({ model, messages: id === "crowllm" ? crowMessages : flat, stream: true, max_tokens: opts.maxTokens, ...taskSampling(task), ...((id === "gemini" && model.startsWith("gemini-3")) || (id === "groq" && model.includes("gpt-oss")) ? { reasoning_effort: opts.thinking ? "high" : "low" } : {}) }),
       });
       if (!res.ok || !res.body) {
         console.warn(`[fleet] ${id} ${res.status}`);

@@ -28,17 +28,25 @@ export function streamChatResponse(opts: {
       let emitted = false;
       try {
         send({ type: "status", text: opts.thinking ? "Deep reasoning…" : "Thinking…" });
-        const prepared = await opts.prepare?.(send, signal);
+        // Retrieval starts immediately while the model's local instructions load.
+        // No speculative model call, extra search or cross-request promise cache.
+        const [prepared, shieldModule, fleetModule, cognitionModule, personaModule] = await Promise.all([
+          opts.prepare?.(send, signal),
+          import("@/lib/auraShield.server"),
+          import("@/lib/auraFleet.server"),
+          import("@/lib/auraCognition.server"),
+          import("@/lib/bujjiCore.server"),
+        ]);
         if (prepared?.reply) { send({ type: "delta", text: prepared.reply }); send({ type: "done" }); return; }
         if (prepared?.sources?.length) send({ type: "sources", sources: prepared.sources });
-        const { shield, SHIELD_NOTE } = await import("@/lib/auraShield.server");
-        const { fleetStream, classifyTask } = await import("@/lib/auraFleet.server");
-        const { plan, checkCode, verify } = await import("@/lib/auraCognition.server");
+        const { shield, SHIELD_NOTE } = shieldModule;
+        const { fleetStream, classifyTask } = fleetModule;
+        const { plan, checkCode, verify } = cognitionModule;
         const shielded = opts.messages.map((m) => ({
           role: m.role,
           content: typeof m.content === "string" ? shield(m.content) : m.content,
         }));
-        const { instantAnswer, PERSONA, scrub, createScrubber } = await import("@/lib/bujjiCore.server");
+        const { instantAnswer, PERSONA, scrub, createScrubber } = personaModule;
         const lastUser = [...shielded].reverse().find((m) => m.role === "user");
         const question = typeof lastUser?.content === "string" ? lastUser.content : "";
         const instant = !opts.thinking && !prepared?.context && !opts.sources.length ? instantAnswer(question) : null;
@@ -49,7 +57,7 @@ export function streamChatResponse(opts: {
           return;
         }
         const task = classifyTask(shielded);
-        const safe = [{ role: "system", content: SHIELD_NOTE }, { role: "system", content: PERSONA }, plan(task), ...shielded, ...(prepared?.context ? [{ role: "system", content: prepared.context }] : [])];
+        const safe = [{ role: "system", content: SHIELD_NOTE }, { role: "system", content: PERSONA }, ...shielded.filter(m => m.role === "system"), plan(task), ...(prepared?.context ? [{ role: "system", content: prepared.context }] : []), ...shielded.filter(m => m.role !== "system")];
         const stream = fleetStream({ messages: safe, maxTokens: opts.maxTokens, signal, task: opts.thinking && task === "general" ? "reasoning" : task, tier: opts.tier, thinking: opts.thinking, onModel: info => send({ type: "meta", ...info }) });
 
         if (opts.thinking && task !== "code") {

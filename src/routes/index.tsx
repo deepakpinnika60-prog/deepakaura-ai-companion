@@ -2685,10 +2685,10 @@ function ChatMessages({
                   {meetingUrl ? null : hasIntelligent(message.content)
 
                     ? splitIntelligent(message.content).map((p, k) =>
-                        p.kind === "md" ? <RichAnswer key={k} text={p.text} sources={message.sources} />
+                        p.kind === "md" ? <RichAnswer key={k} text={p.text} sources={message.sources} inlinePreviews={false} />
                         : p.kind === "ui" ? <IntelligentBlock key={k} block={p.block} />
                         : <IntelligentPending key={k} />)
-                    : <RichAnswer text={message.content} sources={message.sources} />}
+                    : <RichAnswer text={message.content} sources={message.sources} inlinePreviews={false} />}
                   {message.sources?.length ? <SourceCards sources={message.sources} /> : null}
                   {message.docName && (
                     <div className="mb-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-xs text-foreground">

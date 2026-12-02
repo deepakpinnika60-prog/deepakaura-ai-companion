@@ -5,19 +5,20 @@ import { needsGrounding, webSearch, type SearchResult } from "@/lib/websearch.se
 export const SEARCH_LIMIT = 2;
 export function researchNeeded(query: string, enabled: boolean) {
   if (!/\b(search|web|latest|current|today)\b/i.test(query) && /\d/.test(query) && /\b(arithmetic|calculate|percent|discount|multiply|sum|equation)\b/i.test(query)) return false;
-  return enabled && (needsGrounding(query) || /\b(compare|versus|vs|verify|fact.?check|research)\b/i.test(query));
+  return enabled && (needsGrounding(query) || /\b(compare|versus|vs|verify|fact.?check|research|share price)\b|షేర్.*(?:ధర|ప్రైస్)|ధర ఎంత/i.test(query));
 }
 export function mergeSources(previous: SearchResult[], next: SearchResult[]) {
   const seen = new Set(previous.map(s => s.url));
   return [...previous, ...next.filter(s => { if (seen.has(s.url)) return false; seen.add(s.url); return true; })].slice(0, 8);
 }
-export async function researchChat(opts: { query: string; tier: "lite" | "ultra"; signal: AbortSignal; status: (text: string) => void }, dependencies?: { search: (q: string, signal: AbortSignal) => Promise<SearchResult[]>; evaluate: (messages: FleetMsg[], signal: AbortSignal) => Promise<string> }) {
+export async function searchChatSources(query: string, signal: AbortSignal): Promise<SearchResult[]> {
+  const hits = await tavilySearch(query, 4, signal);
+  signal.throwIfAborted();
+  return hits.length ? hits.map(h => ({ title: h.title, url: h.url, snippet: (h.raw ?? h.snippet).slice(0, 2400) })) : webSearch(query, 4);
+}
+export async function researchChat(opts: { query: string; tier: "lite" | "ultra"; signal: AbortSignal; status: (text: string) => void; onSources?: (sources: SearchResult[]) => void; initialSources?: Promise<SearchResult[]> }, dependencies?: { search: (q: string, signal: AbortSignal) => Promise<SearchResult[]>; evaluate: (messages: FleetMsg[], signal: AbortSignal) => Promise<string> }) {
   const signal = AbortSignal.any([opts.signal, AbortSignal.timeout(22_000)]);
-  const search = dependencies?.search ?? (async (q, sig) => {
-    const hits = await tavilySearch(q, 4, sig);
-    sig.throwIfAborted();
-    return hits.length ? hits.map(h => ({ title: h.title, url: h.url, snippet: (h.raw ?? h.snippet).slice(0, 2400) })) : webSearch(q, 4);
-  });
+  const search = dependencies?.search ?? searchChatSources;
   const evaluate = dependencies?.evaluate ?? (async (messages, sig) => {
     let text = "";
     for await (const delta of fleetStream({ messages, signal: sig, tier: opts.tier, task: "general", maxTokens: 180 })) text += delta;
@@ -28,7 +29,8 @@ export async function researchChat(opts: { query: string; tier: "lite" | "ultra"
     for (let step = 0; step < SEARCH_LIMIT; step++) {
       signal.throwIfAborted();
       opts.status(`Searching the web for ${query}`);
-      sources = mergeSources(sources, await search(query, signal));
+      sources = mergeSources(sources, await (step === 0 && opts.initialSources ? opts.initialSources : search(query, signal)));
+      if (sources.length) opts.onSources?.(sources);
       opts.status(`Analyzing ${sources.length} sources…`);
       if (step + 1 === SEARCH_LIMIT) break;
       const observation = await evaluate([

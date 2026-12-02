@@ -3,6 +3,7 @@ import { ChevronDown, Brain, Code2, Eye, Copy, Download } from "lucide-react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { stripSiteCode } from "@/lib/stripSiteCode";
 import type { Source } from "@/components/SourceCards";
+import { previewDocument } from "@/lib/chatArtifacts";
 
 type Part = { kind: "md"; text: string } | { kind: "think"; text: string; done: boolean } | { kind: "code"; lang: string; text: string };
 
@@ -19,10 +20,11 @@ export function splitRich(text: string): Part[] {
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(rest))) {
-    // Full pages stay blocked (desktop Studio only).
-    if (/<!doctype|<html[\s>]/i.test(m[2]) || m[2].split("\n").length > 150) continue;
+    const code = m[2];
+    const lang = m[1];
+    if (!code || !lang) continue;
     if (m.index > last) parts.push({ kind: "md", text: rest.slice(last, m.index) });
-    parts.push({ kind: "code", lang: m[1].toLowerCase(), text: m[2] });
+    parts.push({ kind: "code", lang: lang.toLowerCase(), text: code });
     last = re.lastIndex;
   }
   if (last < rest.length) parts.push({ kind: "md", text: rest.slice(last) });
@@ -54,7 +56,7 @@ function Thinking({ text, done }: { text: string; done: boolean }) {
 
 function Artifact({ lang, code }: { lang: string; code: string }) {
   const [tab, setTab] = useState<"preview" | "code">("preview");
-  const doc = lang === "svg" ? `<body style="margin:0;display:grid;place-items:center">${code}</body>` : code;
+  const doc = previewDocument(code);
   const download = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([code], { type: "text/plain" }));
@@ -76,12 +78,12 @@ function Artifact({ lang, code }: { lang: string; code: string }) {
   );
 }
 
-export function RichAnswer({ text, sources }: { text: string; sources?: Source[] }) {
+export function RichAnswer({ text, sources, inlinePreviews = true }: { text: string; sources?: Source[]; inlinePreviews?: boolean }) {
   return (
     <>
       {splitRich(text).map((p, k) =>
         p.kind === "think" ? <Thinking key={k} text={p.text} done={p.done} />
-        : p.kind === "code" ? <Artifact key={k} lang={p.lang} code={p.text} />
+        : p.kind === "code" ? (inlinePreviews ? <Artifact key={k} lang={p.lang} code={p.text} /> : null)
         : <MessageResponse key={k}>{linkCitations(stripSiteCode(p.text), sources)}</MessageResponse>)}
     </>
   );
