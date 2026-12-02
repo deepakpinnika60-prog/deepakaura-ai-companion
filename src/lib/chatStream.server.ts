@@ -64,7 +64,7 @@ export function streamChatResponse(opts: {
           const notes = await fleetMashup(question, signal, opts.tier);
           if (notes.length) panel = `INDEPENDENT REVIEW (not established facts): resolve disagreements against evidence; never cite reviewers as external sources.\n${notes.map(n => `${n.lens}: ${n.text}`).join("\n\n")}`;
         }
-        const safe = [{ role: "system", content: SHIELD_NOTE }, { role: "system", content: PERSONA }, ...shielded.filter(m => m.role === "system"), plan(task), { role: "system", content: answerDirective(question) }, ...(prepared?.context ? [{ role: "system", content: prepared.context }] : []), ...(panel ? [{ role: "system", content: panel }] : []), ...shielded.filter(m => m.role !== "system")];
+        const safe = [{ role: "system", content: SHIELD_NOTE }, { role: "system", content: PERSONA }, ...shielded.filter(m => m.role === "system"), plan(task), { role: "system", content: answerDirective(question) }, ...(prepared?.context ? [{ role: "system", content: prepared.context }] : []), ...(panel ? [{ role: "system", content: panel }] : []), ...shielded.filter(m => m.role !== "system"), ...(wantsLivePage(question) ? [{ role: "system", content: "This request is a visual/interactive app: reply with ONE complete self-contained ```html fence (with a kebab-case filename) that runs in the preview, plus one short line. Do not answer in Python or another language unless the user named one in this message." }] : [])];
         const stream = fleetStream({ messages: safe, maxTokens: opts.maxTokens, signal, task: opts.thinking && task === "general" ? "reasoning" : task, tier: opts.tier, thinking: opts.thinking, onModel: info => send({ type: "meta", ...info }) });
 
         if ((opts.thinking && task !== "code") || task === "code" || task === "reasoning") {
@@ -115,4 +115,11 @@ export function streamChatResponse(opts: {
   return new Response(body, {
     headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-cache" },
   });
+}
+
+/** Visual/interactive app requests should open as a live page, not CLI code, unless a language is named. */
+export function wantsLivePage(q: string): boolean {
+  const l = q.toLowerCase();
+  return /\b(calculator|game|timer|widget|dashboard|landing ?page|website|web ?app|todo app|clock|stopwatch)\b/.test(l)
+    && !/\b(python|java|c\+\+|c#|golang|rust|kotlin|swift|tkinter|cli|terminal|console)\b/.test(l);
 }

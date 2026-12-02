@@ -1283,7 +1283,7 @@ function JarvisPage() {
             role: "user" as const,
             content:
               `DOCUMENT INTELLIGENCE MODE. The user uploaded "${m.docName}". Answer ONLY what they asked, directly in the first sentence, in the same language/style they wrote (Telugu, Tanglish or English). ` +
-              `Ground every claim in the document and cite [Page N] / [Slide N] / [Sheet N] references. For summaries/analysis use this structure: "Executive Summary" (3 crisp points), "Detailed Breakdown" (cited), "Key Data" (markdown table of numbers/dates found, with page refs) and "Key Takeaways". For tables in the document, reproduce them as markdown tables. If the answer is not in the document, say so, then add general knowledge clearly labelled. Never invent document content.\n\n` +
+              `Ground every claim in the document and cite [Page N] / [Slide N] / [Sheet N] references. ${/\b(summar|overview|analy|explain (the|this|whole)|breakdown|key points|review|vivaram|motham)/i.test(m.content) || !m.content.trim() ? 'For this summary use the structure: "Executive Summary" (3 crisp points), "Detailed Breakdown" (cited), "Key Data" (markdown table of numbers/dates found, with page refs) and "Key Takeaways". ' : "This is a direct question: answer it in 1-3 sentences with the citation, no headings or summary sections. "}For tables in the document, reproduce them as markdown tables. If the answer is not in the document, say so, then add general knowledge clearly labelled. Never invent document content.\n\n` +
               `<document name="${m.docName}">\n${m.docText}\n</document>\n\nUSER QUESTION: ${m.content}`,
           };
         }
