@@ -24,13 +24,13 @@ export function detectArtifacts(answer: string): ChatArtifact[] {
     const language = match[1] ?? "text", content = match[3] ?? "";
     if (language === "aura-ui" || language === "think") continue;
     const lines = content.trim().split("\n").length;
-    if (!match[2] && lines < 12 && !/^(html|svg)$/.test(language)) continue;
+    if (!match[2] && !/^(html|svg)$/.test(language)) continue; // only runnable pages or named files open Canvas
+    if (lines < 3 && !/^(html|svg)$/.test(language)) continue;
     const extension = ({ javascript: "js", typescript: "ts", python: "py", markdown: "md" } as Record<string,string>)[language] ?? language;
     const candidate = match[2]?.trim().replace(/^filename[=:]\s*/i, "");
     const name = candidate && /^[\w .-]{1,100}$/.test(candidate) ? candidate : `${smartName(content, result.length + 1)}.${extension}`;
     result.push({ id: `code-${result.length}`, name, language, content });
   }
-  if (!result.length && answer.length > 1800 && /^#{1,3}\s/m.test(answer)) result.push({ id: "document", name: "AURA document.md", language: "markdown", content: answer });
   return result.slice(0, 6);
 }
 export function previewDocument(content: string): string {

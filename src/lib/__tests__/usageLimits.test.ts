@@ -3,7 +3,7 @@ import { FREE_LIMITS, istDay } from "../usageLimits";
 
 describe("free daily limits", () => {
   it("allows 5 images and 5 files per day", () => {
-    expect(FREE_LIMITS).toEqual({ image: 5, file: 5 });
+    expect(FREE_LIMITS).toEqual({ image: 5, file: 5, chat: 50, video: 2 });
   });
   it("starts a new day at midnight India time, not UTC", () => {
     // 18:29 UTC = 23:59 IST same day; 18:31 UTC = 00:01 IST next day

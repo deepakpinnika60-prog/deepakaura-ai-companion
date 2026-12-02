@@ -1360,7 +1360,7 @@ function JarvisPage() {
         const parser = ndjsonParser(ev => {
           if (ev.type === "meta") { provider = ev.provider ?? null; model = ev.model ?? null; }
           else if (ev.type === "sources") { sources = ev.sources; upsert(); }
-          else if (ev.type === "followups") { followups = ev.questions?.filter(q => typeof q === "string").slice(0,2) ?? []; upsert(); }
+          else if (ev.type === "followups") { /* suggestions hidden by user request */ }
           else if (ev.type === "status" && ev.text) setStatus(ev.text);
           else if (ev.type === "execution") {
             responseArtifacts = ev.artifacts ?? [];
@@ -2696,7 +2696,6 @@ function ChatMessages({
                         : <IntelligentPending key={k} />)
                     : <RichAnswer text={message.content} sources={message.sources} inlinePreviews={false} />}
                   {message.sources?.length ? <SourceCards sources={message.sources} /> : null}
-                  {message.followups?.length ? <div className="mt-3 flex flex-wrap gap-2">{message.followups.map(question => <Button key={question} variant="outline" size="sm" className="h-auto max-w-full whitespace-normal text-left" onClick={() => window.dispatchEvent(new CustomEvent("aura-prefill", { detail: question }))}><ArrowUp className="h-3.5 w-3.5 shrink-0" />{question}</Button>)}</div> : null}
                   {message.docName && (
                     <div className="mb-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-xs text-foreground">
                       <span aria-hidden>📄</span>
