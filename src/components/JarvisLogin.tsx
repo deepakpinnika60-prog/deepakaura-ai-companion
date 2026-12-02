@@ -47,8 +47,16 @@ export function JarvisLogin({ initialMode = "signin" }: { initialMode?: "signin"
     resetTransientState();
     setLoading(true);
     try {
-      const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
-      if (result.error) throw result.error;
+      const host = window.location.hostname;
+      const onLovableHost = host.endsWith(".lovable.app") || host.endsWith(".lovableproject.com") || host === "localhost";
+      if (onLovableHost) {
+        const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
+        if (result.error) throw result.error;
+      } else {
+        // Custom domain (auramax.space via Cloudflare) is not on the managed broker's list — go straight to the backend.
+        const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
+        if (error) throw error;
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Google sign-in failed. Try again.");
     } finally {
