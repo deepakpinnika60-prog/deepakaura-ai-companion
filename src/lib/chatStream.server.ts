@@ -7,6 +7,7 @@
  */
 import type { ChatMessage } from "@/lib/omniroute/router.server";
 import type { SearchResult } from "@/lib/websearch.server";
+import { answerDirective, checkMath, needsPanel, suggestedFollowups } from "@/lib/chatQuality";
 
 export function streamChatResponse(opts: {
   messages: ChatMessage[];
@@ -40,7 +41,7 @@ export function streamChatResponse(opts: {
         if (prepared?.reply) { send({ type: "delta", text: prepared.reply }); send({ type: "done" }); return; }
         if (prepared?.sources?.length) send({ type: "sources", sources: prepared.sources });
         const { shield, SHIELD_NOTE } = shieldModule;
-        const { fleetStream, classifyTask } = fleetModule;
+        const { fleetStream, classifyTask, fleetMashup } = fleetModule;
         const { plan, checkCode, verify } = cognitionModule;
         const shielded = opts.messages.map((m) => ({
           role: m.role,
@@ -57,15 +58,29 @@ export function streamChatResponse(opts: {
           return;
         }
         const task = classifyTask(shielded);
-        const safe = [{ role: "system", content: SHIELD_NOTE }, { role: "system", content: PERSONA }, ...shielded.filter(m => m.role === "system"), plan(task), ...(prepared?.context ? [{ role: "system", content: prepared.context }] : []), ...shielded.filter(m => m.role !== "system")];
+        let panel = "";
+        if (needsPanel(question, task, opts.thinking === true)) {
+          send({ type: "status", text: "Comparing independent approaches…" });
+          const notes = await fleetMashup(question, signal, opts.tier);
+          if (notes.length) panel = `INDEPENDENT REVIEW (not established facts): resolve disagreements against evidence; never cite reviewers as external sources.\n${notes.map(n => `${n.lens}: ${n.text}`).join("\n\n")}`;
+        }
+        const safe = [{ role: "system", content: SHIELD_NOTE }, { role: "system", content: PERSONA }, ...shielded.filter(m => m.role === "system"), plan(task), { role: "system", content: answerDirective(question) }, ...(prepared?.context ? [{ role: "system", content: prepared.context }] : []), ...(panel ? [{ role: "system", content: panel }] : []), ...shielded.filter(m => m.role !== "system")];
         const stream = fleetStream({ messages: safe, maxTokens: opts.maxTokens, signal, task: opts.thinking && task === "general" ? "reasoning" : task, tier: opts.tier, thinking: opts.thinking, onModel: info => send({ type: "meta", ...info }) });
 
-        if (opts.thinking && task !== "code") {
+        if ((opts.thinking && task !== "code") || task === "code" || task === "reasoning") {
           // Stage 3: draft silently, verify with an independent pass, then show.
           let draft = "";
           for await (const t of stream) draft += t;
           if (draft.trim()) {
-            const { answer } = await verify({ question, draft, issues: [], signal, tier: opts.tier });
+            const issues = task === "code" ? checkCode(draft) : checkMath(draft);
+            let answer = draft;
+            if (opts.thinking || issues.length) {
+              send({ type: "status", text: task === "code" ? "Checking generated code…" : "Checking the answer…" });
+              const checked = await verify({ question, draft, issues, signal, tier: opts.tier, task, evidence: prepared?.context ?? "" });
+              answer = checked.answer;
+            }
+            const remaining = task === "code" ? checkCode(answer) : checkMath(answer);
+            if (remaining.length) throw new Error(task === "code" ? "The generated code did not pass syntax checks. Please retry; no broken preview was opened." : "The answer did not pass arithmetic checks. Please retry.");
             emitted = true;
             send({ type: "delta", text: scrub(answer) });
           }
@@ -80,19 +95,12 @@ export function streamChatResponse(opts: {
           }
           const tail = scrubber.flush();
           if (tail) send({ type: "delta", text: tail });
-          // Full websites skip the slow second verifier pass (it stalled the next build).
-          if (task === "code" && full && !/<html/i.test(full)) {
-            const issues = checkCode(full);
-            if (issues.length) {
-              const { answer, corrected } = await verify({ question, draft: full, issues, signal, tier: opts.tier, task: "code" });
-              if (corrected) send({ type: "delta", text: `\n\n---\n**✅ AURA self-check fixed an issue — corrected version:**\n\n${answer}` });
-            }
-          }
         }
         if (!emitted) {
           const full = await opts.fallback();
           send({ type: "delta", text: full });
         }
+        send({ type: "followups", questions: suggestedFollowups(question, task) });
         send({ type: "done" });
       } catch (err) {
         if (!cancel.signal.aborted && !(err instanceof DOMException && err.name === "AbortError")) {

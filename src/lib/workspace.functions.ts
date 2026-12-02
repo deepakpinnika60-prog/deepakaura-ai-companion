@@ -13,6 +13,7 @@ const Input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("chat"), id: z.string().uuid() }),
   z.object({ action: z.literal("canvas"), id: z.string().uuid().optional(), projectId: z.string().uuid().nullable(), title: z.string().trim().min(1).max(200), content: z.string().max(180000) }),
   z.object({ action: z.literal("deleteCanvas"), id: z.string().uuid() }),
+  z.object({ action: z.literal("versions"), id: z.string().uuid() }),
   z.object({ action: z.literal("quality"), key: z.string().max(160), tier: z.string().max(40), provider: z.string().max(100).nullable(), model: z.string().max(150).nullable(), firstMs: z.number().int().nonnegative().nullable(), durationMs: z.number().int().nonnegative(), outcome: z.enum(["success","failed","cancelled"]) }),
   z.object({ action: z.literal("rate"), key: z.string().max(160), rating: z.enum(["up","down"]) }),
 ]);
@@ -28,6 +29,10 @@ export const workspaceAction = createServerFn({ method: "POST" }).middleware([re
     if (d.action === "items") {
       const {data,error} = await sb.from("aura_project_items").select("*").eq("project_id",d.id).order("created_at");
       if(error) throw error; return {items:data ?? []};
+    }
+    if (d.action === "versions") {
+      const {data,error}=await sb.from("aura_canvas_versions").select("id,title,content,created_at").eq("canvas_id",d.id).order("created_at",{ascending:false});
+      if(error) throw error; return {versions:data ?? []};
     }
     if(d.action === "chat") {
       const {data,error} = await sb.from("messages").select("role,content,created_at,image_url").eq("conversation_id",d.id).order("created_at");

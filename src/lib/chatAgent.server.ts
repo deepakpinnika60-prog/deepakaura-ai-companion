@@ -11,12 +11,25 @@ export function mergeSources(previous: SearchResult[], next: SearchResult[]) {
   const seen = new Set(previous.map(s => s.url));
   return [...previous, ...next.filter(s => { if (seen.has(s.url)) return false; seen.add(s.url); return true; })].slice(0, 8);
 }
+export function rankSources(sources: SearchResult[], query: string): SearchResult[] {
+  const words = query.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+  const seen = new Set<string>();
+  return [...sources].map((source, index) => {
+    let host = "";
+    try { const url = new URL(source.url); if (!/^https?:$/.test(url.protocol)) return { source, score: -Infinity }; host = url.hostname; } catch { return { source, score: -Infinity }; }
+    const overlap = words.filter(w => `${source.title} ${source.snippet}`.toLowerCase().includes(w)).length;
+    return { source, score: overlap + (/\.gov(?:\.|$)|\.edu(?:\.|$)/.test(host) ? 3 : 0) - index * 0.01 };
+  }).sort((a,b) => b.score-a.score).filter(({source,score}) => {
+    if (!Number.isFinite(score) || seen.has(source.url)) return false;
+    seen.add(source.url); return true;
+  }).map(x => x.source).slice(0,8);
+}
 export async function searchChatSources(query: string, signal: AbortSignal): Promise<SearchResult[]> {
   const hits = await tavilySearch(query, 4, signal);
   signal.throwIfAborted();
   return hits.length ? hits.map(h => ({ title: h.title, url: h.url, snippet: (h.raw ?? h.snippet).slice(0, 2400) })) : webSearch(query, 4);
 }
-export async function researchChat(opts: { query: string; tier: "lite" | "ultra"; signal: AbortSignal; status: (text: string) => void; onSources?: (sources: SearchResult[]) => void; initialSources?: Promise<SearchResult[]> }, dependencies?: { search: (q: string, signal: AbortSignal) => Promise<SearchResult[]>; evaluate: (messages: FleetMsg[], signal: AbortSignal) => Promise<string> }) {
+export async function researchChat(opts: { query: string; tier: "lite" | "ultra"; signal: AbortSignal; status: (text: string) => void; onSources?: (sources: SearchResult[]) => void; initialSources?: Promise<SearchResult[]>; deep?: boolean }, dependencies?: { search: (q: string, signal: AbortSignal) => Promise<SearchResult[]>; evaluate: (messages: FleetMsg[], signal: AbortSignal) => Promise<string> }) {
   const signal = AbortSignal.any([opts.signal, AbortSignal.timeout(22_000)]);
   const search = dependencies?.search ?? searchChatSources;
   const evaluate = dependencies?.evaluate ?? (async (messages, sig) => {
@@ -26,6 +39,15 @@ export async function researchChat(opts: { query: string; tier: "lite" | "ultra"
   });
   let sources: SearchResult[] = [], query = opts.query.slice(0, 380);
   try {
+    if (opts.deep) {
+      opts.status("Researching independent sources…");
+      const queries = [query, `${query.slice(0,280)} primary sources evidence limitations ${new Date().toISOString().slice(0,10)}`];
+      const jobs = queries.map((q, index) => (index === 0 && opts.initialSources ? opts.initialSources : search(q, signal)).then(hits => { sources = mergeSources(sources, hits); if (sources.length) opts.onSources?.(sources); }).catch(() => { opts.signal.throwIfAborted(); }));
+      await Promise.all(jobs);
+      const ranked = rankSources(sources, opts.query);
+      opts.onSources?.(ranked); opts.status("Synthesizing answer…");
+      return ranked;
+    }
     for (let step = 0; step < SEARCH_LIMIT; step++) {
       signal.throwIfAborted();
       opts.status(`Searching the web for ${query}`);

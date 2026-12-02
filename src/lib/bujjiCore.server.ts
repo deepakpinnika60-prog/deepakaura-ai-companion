@@ -34,9 +34,9 @@ const A: Record<string, Record<Lang, string>> = {
     en: "AURA is built by **Deepak**, its solo founder, with a lot of hard work. 💙",
   },
   platforms: {
-    te: "AURA మూడు చోట్ల: 🌐 చాట్ వెబ్‌సైట్, 📱 త్వరలో Play Store Android యాప్, 💻 ల్యాప్‌టాప్/డెస్క్‌టాప్ కోసం AURA Studio (.exe) — వెబ్‌సైట్ బిల్డింగ్ అక్కడే.",
-    tanglish: "AURA 3 places lo: 🌐 chat website, 📱 tvaralo Play Store Android app, 💻 laptop/desktop kosam AURA Studio (.exe) — website building akkade.",
-    en: "AURA lives in three places: 🌐 the chat website, 📱 an Android app coming to the Play Store, and 💻 AURA Studio (.exe) for laptop/desktop, where website building happens.",
+    te: "AURAలో చాట్, Canvas, Projects, MAX, Meetings, Live ఉన్నాయి. Studio, ఫోన్ GUI కంట్రోల్ తొలగించబడ్డాయి.",
+    tanglish: "AURA lo chat, Canvas, Projects, MAX, Meetings, Live unnayi. Studio, phone GUI control retire chesam.",
+    en: "AURA includes chat, Canvas, Projects, MAX, Meetings and Live. Studio and phone GUI control have been retired.",
   },
 };
 

@@ -1,4 +1,4 @@
-export type ChatArtifact = { id: string; name: string; language: string; content: string; url?: string; mime?: string };
+export type ChatArtifact = { id: string; name: string; language: string; content: string; url?: string; mime?: string; revisions?: { content: string; createdAt: number }[]; canvasId?: string };
 export function privateReasoningFilter() {
   let buffer = "", hidden = false;
   return (chunk: string, finish = false) => {
@@ -43,7 +43,7 @@ export function previewDocument(content: string): string {
   const withMeta = /<head[\s>]/i.test(content) ? content.replace(/(<head[^>]*>)/i, `$1${meta}`) : `${meta}${content}`;
   return /<\/body>/i.test(withMeta) ? withMeta.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${fit}</body>`) : `${withMeta}${fit}`;
 }
-export type ChatEvent = { type: string; text?: string; error?: string; provider?: string; model?: string; sources?: { title: string; snippet: string; url: string }[]; artifacts?: ChatArtifact[]; stdout?: string; stderr?: string };
+export type ChatEvent = { type: string; text?: string; error?: string; provider?: string; model?: string; sources?: { title: string; snippet: string; url: string }[]; artifacts?: ChatArtifact[]; stdout?: string; stderr?: string; questions?: string[] };
 export function ndjsonParser(onEvent: (event: ChatEvent) => void) {
   let buffer = "";
   const read = (line: string) => {

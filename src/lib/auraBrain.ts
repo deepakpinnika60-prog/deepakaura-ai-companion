@@ -1,3 +1,4 @@
+import { evaluate } from "mathjs";
 // AURA Local Brain: answers common questions instantly without any AI provider.
 // Returns null when the question needs a real model.
 
@@ -10,32 +11,10 @@ function istNow() {
 export function safeMath(expr: string): number | null {
   const e = expr.replace(/\s+/g, "").replace(/x|×/gi, "*").replace(/÷/g, "/");
   if (!/^[\d+\-*/().%^]+$/.test(e) || !/\d/.test(e) || !/\d[+\-*/%^]/.test(e)) return null;
-  let i = 0;
-  const num = (): number => {
-    if (e[i] === "(") { i++; const v = add(); if (e[i++] !== ")") throw 0; return v; }
-    if (e[i] === "-") { i++; return -pow(); }
-    const m = e.slice(i).match(/^\d+(\.\d+)?/);
-    if (!m) throw 0;
-    i += m[0].length;
-    return +m[0];
-  };
-  const pow = (): number => { const b = num(); if (e[i] === "^") { i++; return b ** pow(); } return b; };
-  const mul = (): number => {
-    let v = pow();
-    while ("*/%".includes(e[i] ?? "x")) { const o = e[i++]; const r = pow(); v = o === "*" ? v * r : o === "/" ? v / r : v % r; }
-    return v;
-  };
-  const add = (): number => {
-    let v = mul();
-    while (e[i] === "+" || e[i] === "-") { const o = e[i++]; const r = mul(); v = o === "+" ? v + r : v - r; }
-    return v;
-  };
   try {
-    const v = add();
-    return i === e.length && Number.isFinite(v) ? Math.round(v * 1e10) / 1e10 : null;
-  } catch {
-    return null;
-  }
+    const result: unknown = evaluate(e);
+    return typeof result === "number" && Number.isFinite(result) ? Math.round(result * 1e10) / 1e10 : null;
+  } catch { return null; }
 }
 
 export function localAnswer(raw: string): string | null {
@@ -58,14 +37,14 @@ export function localAnswer(raw: string): string | null {
   // Identity
   if (/(who (are|r) you|what is your name|your name|nuvvu evaru|nee peru|నువ్వు ఎవరు|నీ పేరు)/.test(s))
     return te
-      ? "నేను AURA — దీపక్ తయారుచేసిన AI సహాయకుడిని. చాట్, వాయిస్, కోడింగ్, చదువు, వెబ్‌సైట్ బిల్డింగ్, ల్యాప్‌టాప్ పనుల్లో సహాయం చేస్తాను."
-      : "I'm AURA, an AI assistant created by Deepak. I help with chat, voice, coding, study, building websites and laptop tasks.";
+      ? "నేను AURA — దీపక్ తయారుచేసిన AI సహాయకుడిని. చాట్, వాయిస్, కోడింగ్, చదువు, పరిశోధన, Canvasలో సహాయం చేస్తాను."
+      : "I'm AURA, an AI assistant created by Deepak. I help with chat, voice, coding, study, research and interactive Canvas artifacts.";
   if (/(who (made|created|built) you|your (creator|owner)|ninnu evaru|నిన్ను ఎవరు|who is deepak|deepak evaru)/.test(s))
     return te ? "నన్ను దీపక్ తయారుచేశారు. ఆయనే AURA సృష్టికర్త." : "I was created by Deepak, the founder of AURA.";
   if (/(what can you do|your features|em cheyagalav|eam cheyagalav|ఏం చేయగలవు)/.test(s))
     return te
-      ? "నేను చేయగలవి:\n- తెలుగు/ఇంగ్లీష్ చాట్ & వాయిస్\n- PDF, ఫోటోలు, కోడ్ విశ్లేషణ\n- చదువు: నోట్స్, సమ్మరీలు\n- పూర్తి వెబ్‌సైట్లు/యాప్‌లు తయారీ\n- AURA Desktop తో ల్యాప్‌టాప్ కంట్రోల్: https://aura-si.lovable.app/download"
-      : "I can:\n- Chat and talk in English/Telugu\n- Read PDFs, images and code\n- Help you study with notes and summaries\n- Build complete websites and apps\n- Control your laptop with AURA Desktop: https://aura-si.lovable.app/download";
+      ? "నేను చేయగలవి:\n- తెలుగు/ఇంగ్లీష్ చాట్ & వాయిస్\n- PDF, ఫోటోలు, కోడ్ విశ్లేషణ\n- చదువు: నోట్స్, సమ్మరీలు\n- Canvasలో ఇంటరాక్టివ్ యాప్‌లు, ప్రైవేట్ Projects\n- MAX, Meetings, Live ప్రత్యేక స్క్రీన్లు"
+      : "I can:\n- Chat and talk in English/Telugu\n- Read PDFs, images and code\n- Help you study with notes and summaries\n- Create interactive Canvas artifacts and private Projects\n- Use separate MAX, Meetings and Live screens";
 
   // Time / date
   if (/^(what('s| is) the )?time( now)?$|time enta|టైమ్ ఎంత|samayam/.test(s)) {

@@ -292,10 +292,11 @@ const LENSES = [
  * synthesis instead of one model's opinion. Never uses the Lovable gateway.
  */
 export async function fleetMashup(query: string, signal: AbortSignal, tier: "lite" | "ultra" = "ultra"): Promise<{ lens: string; provider: string; text: string }[]> {
-  const ids = ORDER.reasoning.filter((id) => PROVIDERS[id]?.key("reasoning", tier) && PROVIDERS[id]?.url(tier));
+  signal.throwIfAborted();
+  const ids = ORDER.reasoning.filter((id) => PROVIDERS[id]?.key("reasoning", tier) && PROVIDERS[id]?.url(tier) && (cooldowns.get(`${tier}:${id}:${PROVIDERS[id]?.model("reasoning")}`) ?? 0) <= Date.now());
   if (ids.length === 0) return [];
-  const jobs = LENSES.map(async (l, i) => {
-    const id = ids[i % ids.length];
+  const jobs = LENSES.slice(0, Math.min(3, ids.length)).map(async (l, i) => {
+    const id = ids[i];
     const p = id ? PROVIDERS[id] : undefined;
     if (!p) return null;
     const url = p.url(tier);
@@ -312,13 +313,14 @@ export async function fleetMashup(query: string, signal: AbortSignal, tier: "lit
         body: JSON.stringify({
           model: p.model("reasoning"),
           max_tokens: 450,
+          ...taskSampling("reasoning"),
           messages: [
             { role: "system", content: `You are the ${l.lens} on a research panel. ${l.ask} No preamble, English only.` },
             { role: "user", content: query },
           ],
         }),
       });
-      if (!res.ok) return null;
+      if (!res.ok) { const delay = cooldownMs(res.status, res.headers.get("Retry-After")); if (delay) cooldowns.set(`${tier}:${id}:${p.model("reasoning")}`, Date.now()+delay); return null; }
       const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
       const out = (j.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
       return out ? { lens: l.lens, provider: id, text: out.slice(0, 1800) } : null;

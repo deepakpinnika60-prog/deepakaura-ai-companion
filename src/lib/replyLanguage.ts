@@ -3,6 +3,10 @@ import { isTeluguOrTanglish } from "./teluguDetect";
 /** Language of the latest user message only — earlier turns/memory must not decide it. */
 export function replyLanguage(text: string): string {
   const t = text || "";
+  const explicit = t.match(/(?:reply|answer|respond|explain|write|translate[^.!?]{0,40})\s+(?:only\s+)?(?:in|into|to)\s+(English|Telugu|Tanglish|Hindi|Tamil|Kannada|Malayalam)\b/i)?.[1]?.toLowerCase();
+  if (explicit === "telugu") return "Telugu (Telugu script)";
+  if (explicit === "tanglish") return "Telugu/Tanglish (match the user's Tanglish mix)";
+  if (explicit) return explicit.charAt(0).toUpperCase() + explicit.slice(1);
   if (/[\u0C00-\u0C7F]/.test(t)) return "Telugu (Telugu script)";
   if (isTeluguOrTanglish(t)) return "Telugu/Tanglish (match the user's Tanglish mix)";
   if (/[\u0900-\u097F]/.test(t)) return "Hindi";

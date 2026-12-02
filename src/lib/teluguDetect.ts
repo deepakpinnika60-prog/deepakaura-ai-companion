@@ -5,7 +5,7 @@ const TANGLISH = new Set([
   "chesi", "choodu", "chudu", "anni", "evaru", "ekkada", "eppudu", "enduku", "ela", "baga",
   "bagundi", "sare", "avunu", "kaadu", "kadu", "vachindi", "ra", "andi", "mari", "inka",
   "konchem", "chala", "emi", "telusu", "teliyadu", "ivvu", "pettu", "chestha", "chesa",
-  "ostha", "velli", "vellu", "rendu", "okati", "sangathulu",
+  "ostha", "velli", "vellu", "rendu", "okati", "sangathulu", "idi", "adi", "deenni", "dani", "gurinchi", "chestundi", "panichestundi",
 ]);
 
 export function isTeluguOrTanglish(text: string): boolean {

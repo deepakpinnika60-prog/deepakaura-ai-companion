@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ChatWorkspace, type CanvasSeed } from "@/components/ChatWorkspace";
 import { ChatMaxTask } from "@/components/ChatMaxTask";
 import { chatTool } from "@/lib/chatWorkspace";
+import { mergeArtifactRevisions } from "@/lib/artifactVersions";
 import { workspaceAction } from "@/lib/workspace.functions";
 import { PluginPicker } from "@/components/PluginPicker";
 import { PluginResult } from "@/components/PluginResult";
@@ -168,7 +169,7 @@ function readGuestCount() {
   return Number.isFinite(n) ? n : 0;
 }
 type McpConfirm = { id: string; tool: string; args: Record<string, unknown>; description?: string };
-type Msg = { role: "user" | "assistant"; content: string; ts: number; qualityKey?: string; maxTaskId?: string; imageUrl?: string; videoUrl?: string; generating?: boolean; sources?: Source[]; docName?: string; docText?: string; mcp?: { app: string; tool?: string; confirm?: McpConfirm }; operator?: OperatorView; watchesList?: boolean; routinesList?: boolean };
+type Msg = { role: "user" | "assistant"; content: string; ts: number; followups?: string[]; qualityKey?: string; maxTaskId?: string; imageUrl?: string; videoUrl?: string; generating?: boolean; sources?: Source[]; docName?: string; docText?: string; mcp?: { app: string; tool?: string; confirm?: McpConfirm }; operator?: OperatorView; watchesList?: boolean; routinesList?: boolean };
 type State = "idle" | "listening" | "thinking" | "speaking";
 type HistoryItem = { id: string; query: string; reply?: string; title?: string; ts: number; messages?: Msg[] };
 const HISTORY_KEY = "jarvis.history";
@@ -342,9 +343,10 @@ function JarvisPage() {
         const before = [...memoriesRef.current];
         const r = await fetch("/api/memory-extract", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: text, memories: before, previous: [...messagesRef.current].reverse().find((m) => m.role === "assistant")?.content?.slice(0, 600) ?? "" }),
+          headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+          body: JSON.stringify({ message: text, memories: before, auraModel: auraModelRef.current, previous: [...messagesRef.current].reverse().find((m) => m.role === "assistant")?.content?.slice(0, 600) ?? "" }),
         });
+        if (!r.ok) return;
         const j = (await r.json()) as { add: string[]; delete: number[] };
         const removed = new Set(j.delete.map((i) => before[i]).filter(Boolean));
         const added = j.add.filter((a) => !before.includes(a));
@@ -528,6 +530,8 @@ function JarvisPage() {
   }, []);
   const startNewChat = useCallback(() => {
     setMessages([]);
+    setArtifacts([]);
+    setArtifactsOpen(false);
     setPendingImage(null);
     setTextInput("");
     setError(null);
@@ -1342,12 +1346,13 @@ function JarvisPage() {
       if ((chatRes.headers.get("Content-Type") ?? "").includes("ndjson") && chatRes.body) {
         const ts = responseTs;
         let sources: Msg["sources"];
+        let followups: string[] = [];
         const upsert = () => {
           const content = reply;
           setMessages((m) => {
             // Check the list itself (not a flag) so a repeated state update can never drop the answer.
-            if (!m.some((x) => x.ts === ts && x.role === "assistant")) return [...m, { role: "assistant", content, ts, sources, qualityKey: requestKey }];
-            return m.map((x) => (x.ts === ts && x.role === "assistant" ? { ...x, content, sources } : x));
+            if (!m.some((x) => x.ts === ts && x.role === "assistant")) return [...m, { role: "assistant", content, ts, sources, followups, qualityKey: requestKey }];
+            return m.map((x) => (x.ts === ts && x.role === "assistant" ? { ...x, content, sources, followups } : x));
           });
         };
         let terminal = false;
@@ -1355,10 +1360,11 @@ function JarvisPage() {
         const parser = ndjsonParser(ev => {
           if (ev.type === "meta") { provider = ev.provider ?? null; model = ev.model ?? null; }
           else if (ev.type === "sources") { sources = ev.sources; upsert(); }
+          else if (ev.type === "followups") { followups = ev.questions?.filter(q => typeof q === "string").slice(0,2) ?? []; upsert(); }
           else if (ev.type === "status" && ev.text) setStatus(ev.text);
           else if (ev.type === "execution") {
             responseArtifacts = ev.artifacts ?? [];
-            setArtifacts(responseArtifacts); setArtifactsOpen(responseArtifacts.length > 0);
+            setArtifacts(previous => mergeArtifactRevisions(previous, responseArtifacts)); setArtifactsOpen(responseArtifacts.length > 0);
             reply += `**Python output**\n\n\`\`\`text\n${ev.stdout || "(No stdout)"}\n${ev.stderr || ""}\n\`\`\`\n\n`;
             for (const artifact of responseArtifacts) if (artifact.url && artifact.mime?.startsWith("image/")) reply += `![${artifact.name}](${artifact.url})\n\n`;
             upsert();
@@ -1375,7 +1381,7 @@ function JarvisPage() {
           if (!terminal) throw new Error("Response interrupted. Please retry.");
         } finally { await reader.cancel().catch(() => {}); }
         const found = detectArtifacts(reply);
-        if (!responseArtifacts.length && found.length) { setArtifacts(found); setArtifactsOpen(true); }
+        if (!responseArtifacts.length && found.length) { setArtifacts(previous => mergeArtifactRevisions(previous, found)); setArtifactsOpen(true); }
         reply = reply.trim();
         if (!reply) {
           setState("idle");
@@ -2248,7 +2254,7 @@ function JarvisPage() {
         </form>
 
         {busy && messages.at(-1)?.role !== "user" && <div role="status" className="mt-3 flex w-full max-w-2xl items-center gap-2 text-sm text-primary"><Brain className="h-4 w-4 shrink-0 motion-safe:animate-pulse" /><span className="break-words">{status}</span></div>}
-        {artifactsOpen && messages.length > 0 && <ChatArtifacts artifacts={artifacts} onClose={() => setArtifactsOpen(false)} onSave={async artifact => { try { await workspaceRef.current({ data: { action: "canvas", projectId: projectRef.current, title: artifact.name, content: artifact.content } }); toast.success("Canvas saved"); } catch { toast.error("Sign in to save Canvas."); } }} />}
+        {artifactsOpen && messages.length > 0 && <ChatArtifacts artifacts={artifacts} onClose={() => setArtifactsOpen(false)} onSave={async artifact => { try { const result = await workspaceRef.current({ data: { action: "canvas", ...(artifact.canvasId ? { id: artifact.canvasId } : {}), projectId: projectRef.current, title: artifact.name, content: artifact.content } }); if(result.canvas) setArtifacts(current => current.map(a => a.id === artifact.id ? {...a,canvasId:result.canvas.id} : a)); toast.success("Canvas saved"); } catch { toast.error("Sign in to save Canvas."); } }} />}
         {/* Conversation */}
         {messages.length > 0 && (
           <ChatMessages
@@ -2295,7 +2301,7 @@ function JarvisPage() {
               },
             }}
             messages={messages}
-            onCanvas={(text) => { const found = detectArtifacts(text); if (found.length) { setArtifacts(found); setArtifactsOpen(true); } else setCanvasSeed({ text, key: Date.now() }); }}
+            onCanvas={(text) => { const found = detectArtifacts(text); if (found.length) { setArtifacts(previous=>mergeArtifactRevisions(previous,found)); setArtifactsOpen(true); } else setCanvasSeed({ text, key: Date.now() }); }}
             thinking={state === "thinking"}
             onSpeak={(text) => void speak(text, true)}
             onEdit={(text) => {
@@ -2690,6 +2696,7 @@ function ChatMessages({
                         : <IntelligentPending key={k} />)
                     : <RichAnswer text={message.content} sources={message.sources} inlinePreviews={false} />}
                   {message.sources?.length ? <SourceCards sources={message.sources} /> : null}
+                  {message.followups?.length ? <div className="mt-3 flex flex-wrap gap-2">{message.followups.map(question => <Button key={question} variant="outline" size="sm" className="h-auto max-w-full whitespace-normal text-left" onClick={() => window.dispatchEvent(new CustomEvent("aura-prefill", { detail: question }))}><ArrowUp className="h-3.5 w-3.5 shrink-0" />{question}</Button>)}</div> : null}
                   {message.docName && (
                     <div className="mb-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-xs text-foreground">
                       <span aria-hidden>📄</span>
