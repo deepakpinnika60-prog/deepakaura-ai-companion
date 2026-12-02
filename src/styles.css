@@ -730,3 +730,6 @@ html.aura-split #aura-main { width: 696px; padding-left: 256px; height: 100vh; o
 
 /* Code boxes: no light outline from Streamdown's inner body or the action pill. */
 [data-streamdown="code-block-body"], [data-streamdown="code-block-actions"], [data-streamdown="code-block"] pre { border-color: transparent !important; box-shadow: none !important; }
+
+/* Chat HTML preview card: same copper outline as code boxes. */
+.aura-code-card, .aura-code-card * { border-color: oklch(0.36 0.04 50 / 0.55) !important; }

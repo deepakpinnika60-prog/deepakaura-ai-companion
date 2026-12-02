@@ -64,8 +64,8 @@ function Artifact({ lang, code }: { lang: string; code: string }) {
     a.click();
   };
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex items-center gap-1 border-b border-border px-2 py-1.5 text-xs">
+    <div className="my-3 overflow-hidden rounded-xl aura-code-card border bg-card">
+      <div className="flex items-center gap-1 border-b px-2 py-1.5 text-xs">
         <button type="button" onClick={() => setTab("preview")} className={`flex items-center gap-1 rounded-md px-2 py-1 ${tab === "preview" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}><Eye className="h-3.5 w-3.5" />Preview</button>
         <button type="button" onClick={() => setTab("code")} className={`flex items-center gap-1 rounded-md px-2 py-1 ${tab === "code" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}><Code2 className="h-3.5 w-3.5" />Code</button>
         <button type="button" aria-label="Copy code" onClick={() => void navigator.clipboard.writeText(code)} className="ml-auto rounded-md p-1.5 text-muted-foreground hover:text-foreground"><Copy className="h-3.5 w-3.5" /></button>
