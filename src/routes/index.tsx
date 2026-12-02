@@ -1274,6 +1274,10 @@ function JarvisPage() {
             ],
           };
         }
+        if (m.docText && i === lastDocIdx && i < nextMsgs.length - 1) {
+          // Older document turn: keep the text as reference only, so its answer format doesn't leak into new questions.
+          return { role: "user" as const, content: `(Earlier I shared "${m.docName}" for reference.)\n<document name="${m.docName}">\n${m.docText}\n</document>\n\n${m.content}` };
+        }
         if (m.docText && i === lastDocIdx) {
           return {
             role: "user" as const,
