@@ -169,7 +169,7 @@ function Particles() {
   );
 }
 
-export function JarvisOrb({ state, level }: OrbProps) {
+export function AuraOrb({ state, level }: OrbProps) {
   return (
     <Canvas camera={{ position: [0, 0, 5.5], fov: 45 }} dpr={[1, 2]}>
       <color attach="background" args={["#00000000"]} />

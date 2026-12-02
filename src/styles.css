@@ -291,8 +291,6 @@ a[href*="lovable.app/?utm"] {
   visibility: hidden !important;
 }
 
-/* AURA Studio split screen (laptop): chat pane left, Studio docked right */
-html.aura-split #aura-main { width: 696px; padding-left: 256px; height: 100vh; overflow-y: auto; transform: translateZ(0); border-right: 1px solid var(--border); }
 
 
 @utility aura-sky {

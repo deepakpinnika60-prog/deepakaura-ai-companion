@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
 import { readJson } from "@/lib/requestGuard.server";
-import { resolvePersona } from "@/lib/jarvisPersonas";
+import { resolvePersona } from "@/lib/auraPersonas";
 import { LIVE_MODEL, LIVE_TOOLS, LIVE_TRANSCRIPTION_LANGS, liveVoiceFor, buildLiveInstruction } from "@/lib/auraLivePrompt";
 
 /**

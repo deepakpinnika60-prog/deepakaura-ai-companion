@@ -14,7 +14,7 @@ import {
   deleteAllChats,
   deleteAllFiles,
   exportAllData,
-} from "@/lib/jarvisCloud";
+} from "@/lib/auraCloud";
 
 const IMPROVE_KEY = "jarvis.improveModel";
 
@@ -209,7 +209,7 @@ function ToggleRow({ Icon, label, desc, checked, onChange }: {
   );
 }
 
-export function JarvisDataControls({
+export function AuraDataControls({
   open,
   onOpenChange,
   incognito,

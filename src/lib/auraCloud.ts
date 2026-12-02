@@ -4,7 +4,7 @@
  */
 
 import { supabase } from "@/integrations/supabase/client";
-import type { PersonaId } from "@/lib/jarvisPersonas";
+import type { PersonaId } from "@/lib/auraPersonas";
 
 export const FILES_BUCKET = "user-files";
 

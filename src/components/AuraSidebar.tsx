@@ -20,7 +20,7 @@ import {
   Library,
   Puzzle,
 } from "lucide-react";
-import type { WorkspaceView } from "@/components/JarvisWorkspace";
+import type { WorkspaceView } from "@/components/AuraWorkspace";
 
 export type SidebarHistoryItem = {
   id: string;
@@ -30,7 +30,7 @@ export type SidebarHistoryItem = {
   ts: number;
 };
 
-export function JarvisSidebar({
+export function AuraSidebar({
   open,
   onOpenChange,
   history,

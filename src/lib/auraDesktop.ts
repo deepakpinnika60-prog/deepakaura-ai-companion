@@ -37,7 +37,7 @@ export async function unpairDesktop() { await call("/unpair", {}).catch(() => {}
 
 const DESKTOP_RE = /(open|search|click|type|file|folder|download|excel|word|pdf|vs ?code|notepad|desktop|laptop|browser|chrome|edge|tab|website|site|form|fill|book|order|compare|rename|move|organi[sz]e|chey|cheyi|chesi|pettu|teruvu|vetuku)/i;
 
-/** "Build me a website/app" → AURA Studio (live preview), never laptop automation. */
+/** "Build me a website/app" belongs in chat Canvas, never laptop automation. */
 export function isBuildRequest(text: string): boolean {
   const t = text.toLowerCase();
   if (/\b(notepad|vs ?code|folder|laptop lo|on my laptop|in documents)\b/.test(t)) return false;

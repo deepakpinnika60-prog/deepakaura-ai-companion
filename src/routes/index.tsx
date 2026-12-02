@@ -25,8 +25,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AuraLogo, AuraWordmark } from "@/components/AuraMark";
 import { AdminPage } from "./admin";
-import { JarvisSplash } from "@/components/JarvisSplash";
-import { JarvisLogin } from "@/components/JarvisLogin";
+import { AuraSplash } from "@/components/AuraSplash";
+import { AuraLogin } from "@/components/AuraLogin";
 import { IntelligentBlock, IntelligentPending, hasIntelligent, splitIntelligent } from "@/components/IntelligentUI";
 import { encodeWav } from "@/lib/wav";
 import { supabase } from "@/integrations/supabase/client";
@@ -58,17 +58,17 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Trash2, Search, User, LogOut, Settings as SettingsIcon, Send, X, Moon, Sun, EyeOff, Paperclip, Camera, Image as ImageIcon, FileText, AlertTriangle, Save, ChevronDown, Sparkles, Code2, Palette, AudioLines, Plus, ShieldCheck, Menu, Zap, Brain, Copy, ThumbsUp, ThumbsDown, Share2, MoreHorizontal, Volume2, Square, Pencil, TextSelect, Lightbulb, Compass, ArrowUp, Mic, Download } from "lucide-react";
 import { DictationMic } from "@/components/DictationMic";
-import { JarvisSidebar } from "@/components/JarvisSidebar";
+import { AuraSidebar } from "@/components/AuraSidebar";
 import { DesktopRail } from "@/components/DesktopRail";
 import { HomeScreen } from "@/components/HomeScreen";
 import { SourceCards, type Source } from "@/components/SourceCards";
-import { JarvisProfileSheet } from "@/components/JarvisProfileSheet";
+import { AuraProfileSheet } from "@/components/AuraProfileSheet";
 import {
-  JarvisWorkspace,
+  AuraWorkspace,
   saveGeneratedImage,
   type WorkspaceView,
   type Plugins,
-} from "@/components/JarvisWorkspace";
+} from "@/components/AuraWorkspace";
 import { Switch } from "@/components/ui/switch";
 // Website-builder workspace only inside the downloaded AURA Desktop (.exe) app — Electron puts "Electron/" in its user agent.
 import { deleteMyAccount } from "@/lib/account.functions";
@@ -79,11 +79,11 @@ import {
   WaveformRing,
   PIN_KEY,
   PIN_ENABLED_KEY,
-} from "@/components/JarvisExtras";
-import { JarvisDataControls } from "@/components/JarvisDataControls";
+} from "@/components/AuraExtras";
+import { AuraDataControls } from "@/components/AuraDataControls";
 import { AccountPanel, type AccountPlan } from "@/components/AccountPanel";
-import { JarvisStorageSheet } from "@/components/JarvisStorageSheet";
-import { JarvisScreenShare } from "@/components/JarvisScreenShare";
+import { AuraStorageSheet } from "@/components/AuraStorageSheet";
+import { AuraScreenShare } from "@/components/AuraScreenShare";
 import { AuraUpgradeModal, AURA_PLANS, type PaidModel } from "@/components/AuraUpgradeModal";
 
 type SpeechRec = {
@@ -98,7 +98,7 @@ import {
   PERSONA_LIST,
   resolvePersona,
   type PersonaId,
-} from "@/lib/jarvisPersonas";
+} from "@/lib/auraPersonas";
 import {
   addMemory,
   createConversation,
@@ -110,7 +110,7 @@ import {
   saveMessage,
   savePersona,
   setConversationTitle,
-} from "@/lib/jarvisCloud";
+} from "@/lib/auraCloud";
 import { imageRef, getImage } from "@/lib/imageStore";
 import { loadRefPhotos, wantsSelf } from "@/lib/refPhotos";
 import { OperatorCard, OperatorWatches } from "@/components/OperatorCard";
@@ -1788,13 +1788,13 @@ function JarvisPage() {
     else if (state === "listening") stopListeningAndSend();
   };
 
-  if (!splashDone) return <JarvisSplash onDone={() => setSplashDone(true)} />;
+  if (!splashDone) return <AuraSplash onDone={() => setSplashDone(true)} />;
   if (!pinChecked) return null;
   if (pinEnabled && !pinUnlocked) return <PinLockGate onUnlock={() => setPinUnlocked(true)} />;
   if (!authReady) return null;
   // Real chat UI is only revealed after login; guests get a separate minimal chat.
   // No guest mode: signed-out visitors only see sign in / sign up.
-  if (!user) return <JarvisLogin key={authMode} initialMode={authMode} />;
+  if (!user) return <AuraLogin key={authMode} initialMode={authMode} />;
   const viewUser = user;
 
   function restoreChat(item: HistoryItem) {
@@ -1848,7 +1848,7 @@ function JarvisPage() {
               <p className="mt-2 text-sm text-muted-foreground">Sign up or log in to continue chatting, save your conversation history, and unlock unlimited access.</p>
             </div>
           )}
-          <JarvisLogin key={authMode} initialMode={authMode} />
+          <AuraLogin key={authMode} initialMode={authMode} />
         </div>
       )}
       {/* Cosmic navy backdrop + dune horizon */}
@@ -1903,7 +1903,7 @@ function JarvisPage() {
         name={viewUser.name}
         avatarUrl={viewUser.avatarUrl}
       />
-      <JarvisSidebar
+      <AuraSidebar
         open={sidebarOpen}
         onOpenChange={setSidebarOpen}
         history={history}
@@ -1920,7 +1920,7 @@ function JarvisPage() {
         onOpenWorkspace={(v) => setWorkspaceView(v)}
       />
 
-      <JarvisProfileSheet
+      <AuraProfileSheet
         open={profileSheetOpen}
         onOpenChange={setProfileSheetOpen}
         user={viewUser}
@@ -1961,23 +1961,23 @@ function JarvisPage() {
         onAccountUpdated={(next: { name?: string; email?: string; avatarUrl?: string | null }) => setUser((u) => (u ? { ...u, ...next } : u))}
       />
 
-      <JarvisStorageSheet open={storageOpen} onOpenChange={setStorageOpen} />
+      <AuraStorageSheet open={storageOpen} onOpenChange={setStorageOpen} />
 
-      <JarvisDataControls
+      <AuraDataControls
         open={dataControlsOpen}
         onOpenChange={setDataControlsOpen}
         incognito={incognito}
         setIncognito={setIncognito}
       />
 
-      <JarvisScreenShare
+      <AuraScreenShare
         open={screenShareOpen}
         onClose={() => setScreenShareOpen(false)}
         onFrame={analyzeScreen}
       />
 
 
-      <JarvisWorkspace
+      <AuraWorkspace
         view={workspaceView}
         onClose={() => setWorkspaceView(null)}
         currentTranscript={{

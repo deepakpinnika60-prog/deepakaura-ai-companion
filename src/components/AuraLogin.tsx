@@ -13,7 +13,7 @@ async function otpApi(body: Record<string, string>) {
   return data;
 }
 
-export function JarvisLogin({ initialMode = "signin" }: { initialMode?: "signin" | "signup" } = {}) {
+export function AuraLogin({ initialMode = "signin" }: { initialMode?: "signin" | "signup" } = {}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");

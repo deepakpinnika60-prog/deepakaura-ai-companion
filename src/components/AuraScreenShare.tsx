@@ -6,7 +6,7 @@ import { MonitorUp, X, ScanEye, Loader2, ImageUp } from "lucide-react";
  * Screen sharing — captures the user's screen/tab and lets AURA look at what
  * is on it, the way Gemini's "share screen" works.
  */
-export function JarvisScreenShare({
+export function AuraScreenShare({
   open,
   onClose,
   onFrame,

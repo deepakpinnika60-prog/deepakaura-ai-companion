@@ -40,3 +40,4 @@
 - AURA Vault bridge (src/lib/vault.server.ts) loads keys from AURA_VAULT_URL into process.env via request middleware in src/start.ts; project secrets win, vault only fills missing names — a vault outage must never break working keys.
 - Telegram payment callbacks acknowledge alongside lookup, then show Processing alongside payment update and subscription read; show Approved only after subscription save and await all work within the request to avoid false success or lost Worker work.
 - Workspace actions use owner RLS to keep user data private.
+- Aura* file names only; /api/jarvis-chat path kept (live app/APK call it).

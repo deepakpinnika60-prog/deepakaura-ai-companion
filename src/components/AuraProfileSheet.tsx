@@ -46,9 +46,9 @@ import {
 import { McpApps, AppIcon, appLogo, useConnectedApps } from "@/components/McpApps";
 import { MemoryPanel, MemorySummary, TasksPanel, UsagePanel } from "@/components/ProfilePanels";
 import { AccountPanel } from "@/components/AccountPanel";
-import { StoragePanel } from "@/components/JarvisStorageSheet";
-import { DataControlsPanel } from "@/components/JarvisDataControls";
-import { PERSONA_LIST, type PersonaId } from "@/lib/jarvisPersonas";
+import { StoragePanel } from "@/components/AuraStorageSheet";
+import { DataControlsPanel } from "@/components/AuraDataControls";
+import { PERSONA_LIST, type PersonaId } from "@/lib/auraPersonas";
 import { CHAT_THEMES, applyChatTheme, loadChatTheme, type ChatThemeId } from "@/lib/chatTheme";
 import { MAX_REF_PHOTOS, loadRefPhotos, saveRefPhotos } from "@/lib/refPhotos";
 import {
@@ -113,7 +113,7 @@ type MainRow = { label: string; icon: React.ReactNode; value?: string; run?: () 
 const ADMIN_EMAIL = "justdeepak000@gmail.com";
 const BREAK_MS = 45 * 60 * 1000;
 
-export function JarvisProfileSheet({
+export function AuraProfileSheet({
   open,
   onOpenChange,
   user,

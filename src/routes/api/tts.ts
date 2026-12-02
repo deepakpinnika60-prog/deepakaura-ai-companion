@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { readJson } from "@/lib/requestGuard.server";
 import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
-import { resolvePersona } from "@/lib/jarvisPersonas";
+import { resolvePersona } from "@/lib/auraPersonas";
 
 /**
  * Text-to-speech through a direct provider only.

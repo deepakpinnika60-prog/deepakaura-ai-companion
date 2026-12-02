@@ -478,7 +478,7 @@ export function LiveVisionOverlay({
     const md = navigator.mediaDevices as MediaDevices & {
       getDisplayMedia?: (c: DisplayMediaStreamOptions) => Promise<MediaStream>;
     };
-    const native = await import("@/lib/jarvisNative");
+    const native = await import("@/lib/auraNative");
     if (native.hasNativeJarvis()) {
       try {
         await native.Jarvis.startScreenCapture();

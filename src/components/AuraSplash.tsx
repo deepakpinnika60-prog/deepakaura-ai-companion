@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import splashVideo from "@/assets/aura-splash-3.mp4.asset.json";
 
-interface JarvisSplashProps {
+interface AuraSplashProps {
   onDone: () => void;
 }
 
@@ -70,7 +70,7 @@ function ensureSplashContainer() {
   }
 }
 
-export function JarvisSplash({ onDone }: JarvisSplashProps) {
+export function AuraSplash({ onDone }: AuraSplashProps) {
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
 

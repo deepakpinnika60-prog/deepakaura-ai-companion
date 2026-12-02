@@ -17,7 +17,7 @@ import {
   deleteFile,
   fileUrl,
   type CloudFile,
-} from "@/lib/jarvisCloud";
+} from "@/lib/auraCloud";
 
 type Tab = "all" | "image" | "file";
 
@@ -235,7 +235,7 @@ export function StoragePanel({ active = true }: { active?: boolean }) {
   );
 }
 
-export function JarvisStorageSheet({
+export function AuraStorageSheet({
   open,
   onOpenChange,
 }: {

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { isBuildRequest } from "./auraDesktop";
 describe("isBuildRequest", () => {
-  it("routes website builds to Studio", () => {
+  it("keeps website builds out of laptop automation", () => {
     expect(isBuildRequest("build a website for my bakery")).toBe(true);
     expect(isBuildRequest("oka portfolio website create chey")).toBe(true);
   });

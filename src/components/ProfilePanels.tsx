@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Brain, CalendarClock, Gauge, Image as ImageIcon, FileText, Loader2, Mail, Plus, Search, Trash2, Infinity as InfinityIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { addMemory, deleteMemory, listMemories, type Memory } from "@/lib/jarvisCloud";
+import { addMemory, deleteMemory, listMemories, type Memory } from "@/lib/auraCloud";
 import { MEMORY_CATEGORIES, parseMemory, type MemoryCategory } from "@/lib/memoryEngine";
 import { FREE_LIMITS, istDay } from "@/lib/usageLimits";
 

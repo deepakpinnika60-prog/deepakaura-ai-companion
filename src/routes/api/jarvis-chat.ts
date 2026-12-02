@@ -3,7 +3,7 @@ import { languageLock } from "@/lib/replyLanguage";
 import { readJson, BODY_LIMITS, capHistory } from "@/lib/requestGuard.server";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ChatMessage, ContentBlock } from "@/lib/omniroute/router.server";
-import { resolvePersona } from "@/lib/jarvisPersonas";
+import { resolvePersona } from "@/lib/auraPersonas";
 import { composeChatPrompt, contextualSearchQuery } from "@/lib/chatFoundations";
 import { CHAT_CORE, answerDirective, agentPlan } from "@/lib/chatQuality";
 import { recallMemoryGraph } from "@/lib/memoryGraph";

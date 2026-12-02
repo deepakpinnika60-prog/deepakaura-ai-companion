@@ -68,7 +68,7 @@ const TITLES: Record<WorkspaceView, { title: string; desc: string }> = {
   plugins: { title: "Plugins", desc: "Connect your apps and use them in chat." },
 };
 
-export function JarvisWorkspace({
+export function AuraWorkspace({
   view,
   onClose,
   currentTranscript,
