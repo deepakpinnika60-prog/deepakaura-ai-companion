@@ -43,7 +43,14 @@ export function streamChatResponse(opts: {
         ]);
         if (prepared?.reply) { send({ type: "delta", text: prepared.reply }); send({ type: "done" }); return; }
         if (prepared?.sources?.length) send({ type: "sources", sources: prepared.sources });
-        const pictures = (prepared?.sources ?? opts.sources).flatMap(source => source.pictures ?? []).slice(0, 4);
+        const { wikiPictures, usablePicture } = await import("@/lib/wikiPictures.server");
+        const { wantsWebPictures } = await import("@/lib/chatPictures");
+        const lastUser = [...opts.messages].reverse().find(m => m.role === "user");
+        const askText = typeof lastUser?.content === "string" ? lastUser.content : "";
+        const scraped = (prepared?.sources ?? opts.sources).flatMap(source => source.pictures ?? []).filter(usablePicture);
+        // Wikipedia lead photos first (relevant, keyless, works for guests); scraped ones only fill gaps.
+        const wiki = askText && wantsWebPictures(askText) ? await wikiPictures(askText, 3, signal) : [];
+        const pictures = [...wiki, ...scraped.filter(p => !wiki.some(w => w.url === p.url))].slice(0, 4);
         const { shield, SHIELD_NOTE } = shieldModule;
         const { fleetStream, classifyTask, fleetMashup } = fleetModule;
         const { plan, checkCode, verify } = cognitionModule;
