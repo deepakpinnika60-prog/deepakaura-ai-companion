@@ -45,8 +45,8 @@ export function streamChatResponse(opts: {
         if (prepared?.sources?.length) send({ type: "sources", sources: prepared.sources });
         const { wikiPictures, usablePicture } = await import("@/lib/wikiPictures.server");
         const { wantsWebPictures } = await import("@/lib/chatPictures");
-        const lastUser = [...opts.messages].reverse().find(m => m.role === "user");
-        const askText = typeof lastUser?.content === "string" ? lastUser.content : "";
+        const askUser = [...opts.messages].reverse().find(m => m.role === "user");
+        const askText = typeof askUser?.content === "string" ? askUser.content : "";
         const scraped = (prepared?.sources ?? opts.sources).flatMap(source => source.pictures ?? []).filter(usablePicture);
         // Wikipedia lead photos first (relevant, keyless, works for guests); scraped ones only fill gaps.
         const wiki = askText && wantsWebPictures(askText) ? await wikiPictures(askText, 3, signal) : [];
