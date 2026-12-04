@@ -10,9 +10,14 @@ export function heroPicturesFirst(text: string, max = 3): string {
   const lines = text.split("\n");
   const picks: number[] = [];
   let fence = false;
+  // ChatGPT layout: pictures under a later section heading are concept diagrams and stay
+  // there; only pictures before any section (or a trailing run at the very end) become the hero.
+  let headings = 0;
+  const lastText = lines.reduce((at, l, i) => (l.trim() && !IMG_LINE.test(l) ? i : at), -1);
   lines.forEach((line, i) => {
     if (/^\s*```/.test(line)) fence = !fence;
-    else if (!fence && picks.length < max && IMG_LINE.test(line)) picks.push(i);
+    else if (!fence && HEADING.test(line)) headings++;
+    else if (!fence && picks.length < max && IMG_LINE.test(line) && (headings <= 1 || i > lastText)) picks.push(i);
   });
   if (!picks.length) return text;
   const hero = picks.map((i) => lines[i]!.trim());

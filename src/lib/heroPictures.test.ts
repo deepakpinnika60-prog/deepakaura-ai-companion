@@ -36,3 +36,11 @@ describe("missingPictureMarkdown", () => {
     expect(missingPictureMarkdown("text", [])).toBe("");
   });
 });
+
+describe("concept diagrams stay in their section", () => {
+  it("keeps a picture under a later section heading in place", () => {
+    const out = heroPicturesFirst(`## Electrons\nIntro\n${a}\n## Atom\n${b}\nAtom text`);
+    expect(out.indexOf(b)).toBeGreaterThan(out.indexOf("## Atom"));
+    expect(out.indexOf(a)).toBeLessThan(out.indexOf("Intro") + 20);
+  });
+});

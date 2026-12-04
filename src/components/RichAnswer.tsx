@@ -6,7 +6,7 @@ import type { Source } from "@/components/SourceCards";
 import { previewDocument } from "@/lib/chatArtifacts";
 import { heroPicturesFirst } from "@/lib/heroPictures";
 
-type Part = { kind: "gallery"; images: { src: string; alt: string }[] } | { kind: "md"; text: string } | { kind: "think"; text: string; done: boolean } | { kind: "code"; lang: string; text: string };
+type Part = { kind: "cards"; items: { src: string; alt: string; text: string }[] } | { kind: "gallery"; images: { src: string; alt: string }[] } | { kind: "md"; text: string } | { kind: "think"; text: string; done: boolean } | { kind: "code"; lang: string; text: string };
 
 /** Split an answer into reasoning, runnable snippets and markdown. */
 export function splitRich(text: string): Part[] {
@@ -34,6 +34,8 @@ export function splitRich(text: string): Part[] {
 }
 
 const IMG_LINE = /^\s*!\[([^\]]*)\]\((https:\/\/[^\s)]+)\)\s*$/;
+/** "- ![alt](url) **Title:** text" list items become ChatGPT-style thumbnail cards. */
+const CARD_LINE = /^\s*(?:[-*]|\d+\.)\s+!\[([^\]]*)\]\((https:\/\/[^\s)]+)\)\s*(\S.*)$/;
 /** Runs of 2+ consecutive picture lines become one ChatGPT-style mosaic. */
 function splitGalleries(text: string): Part[] {
   const out: Part[] = [];
@@ -48,13 +50,26 @@ function splitGalleries(text: string): Part[] {
     } else buf.push(...run.map((r) => `![${r.alt}](${r.src})`));
     run = [];
   };
+  let cards: { src: string; alt: string; text: string }[] = [];
+  const flushCards = () => {
+    if (!cards.length) return;
+    if (buf.length) out.push({ kind: "md", text: buf.join("\n") });
+    buf = [];
+    out.push({ kind: "cards", items: cards });
+    cards = [];
+  };
   for (const line of lines) {
+    const c = line.match(CARD_LINE);
+    if (c && c[2] && c[3]) { flushRun(); cards.push({ alt: c[1] ?? "", src: c[2], text: c[3] }); continue; }
+    if (cards.length && !line.trim()) continue;
+    flushCards();
     const m = line.match(IMG_LINE);
     if (m && m[2]) run.push({ alt: m[1] ?? "", src: m[2] });
     else if (run.length && !line.trim()) continue;
     else { flushRun(); buf.push(line); }
   }
   flushRun();
+  flushCards();
   if (buf.length) out.push({ kind: "md", text: buf.join("\n") });
   return out;
 }
@@ -69,6 +84,19 @@ function MosaicImg({ src, alt, className }: { src: string; alt: string; classNam
       <img src={attempt === 0 ? src : `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=900&output=webp`} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setAttempt((a) => a + 1)} className="h-full w-full object-cover" />
       <span className="absolute bottom-1.5 left-1.5 rounded-full bg-background/85 px-2 py-0.5 text-[10px] font-medium text-foreground backdrop-blur-sm">{domain}</span>
     </a>
+  );
+}
+
+function ThumbCards({ items }: { items: { src: string; alt: string; text: string }[] }) {
+  return (
+    <div className="my-3 divide-y divide-border/60">
+      {items.map((it, i) => (
+        <div key={i} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 py-3">
+          <MosaicImg src={it.src} alt={it.alt} className="h-20 w-20 shrink-0 rounded-xl sm:h-24 sm:w-24" />
+          <div className="min-w-0 text-sm leading-relaxed"><MessageResponse>{it.text.replace(/^\*\*([^*]+?):?\*\*:?\s*/, "**$1**\n\n")}</MessageResponse></div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -154,6 +182,7 @@ export function RichAnswer({ text, sources, inlinePreviews = true }: { text: str
       {splitRich(text).map((p, k) =>
         p.kind === "think" ? <Thinking key={k} text={p.text} done={p.done} />
         : p.kind === "gallery" ? <Mosaic key={k} images={p.images} />
+        : p.kind === "cards" ? <ThumbCards key={k} items={p.items} />
         : p.kind === "code" ? (inlinePreviews ? <Artifact key={k} lang={p.lang} code={p.text} /> : null)
         : <MessageResponse key={k} components={{ img: ({ src, alt }) => <WebImage src={src} alt={alt} /> }}>{linkCitations(stripSiteCode(p.text), sources)}</MessageResponse>)}
     </>
