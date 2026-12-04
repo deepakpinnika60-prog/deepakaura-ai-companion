@@ -41,14 +41,14 @@ function linkCitations(md: string, sources?: Source[]) {
 }
 
 function WebImage({ src, alt }: { src?: string | Blob; alt?: string }) {
-  const [failed, setFailed] = useState(false);
-  if (typeof src !== "string" || failed) return null;
+  const [attempt, setAttempt] = useState(0);
+  if (typeof src !== "string" || attempt > 1) return null;
   let domain = "";
   try { domain = new URL(src).hostname.replace(/^www\./, ""); } catch { return null; }
   return (
     <span className="my-3 block overflow-hidden rounded-2xl border border-border bg-secondary/30">
       <a href={src} target="_blank" rel="noopener noreferrer" className="relative block">
-        <img src={src} alt={alt ?? ""} loading="lazy" onError={() => setFailed(true)} className="mx-auto max-h-96 w-full object-contain" />
+        <img src={attempt === 0 ? src : `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=1200&output=webp`} alt={alt ?? ""} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setAttempt((a) => a + 1)} className="mx-auto max-h-96 w-full object-contain" />
         <span className="absolute bottom-2 left-2 rounded-full bg-background/85 px-2 py-0.5 text-[11px] font-medium text-foreground backdrop-blur-sm">{domain}</span>
       </a>
       {alt && <span className="block px-3 py-2 text-xs text-muted-foreground">{alt}</span>}
