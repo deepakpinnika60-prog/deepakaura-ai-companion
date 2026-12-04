@@ -106,7 +106,7 @@ export function streamChatResponse(opts: {
         }
         if (!emitted) {
           const full = await opts.fallback();
-          send({ type: "delta", text: full });
+          send({ type: "delta", text: full + (task === "code" || !full.trim() ? "" : missingPictureMarkdown(full, pictures)) });
         }
         send({ type: "followups", questions: suggestedFollowups(question, task) });
         send({ type: "done" });
