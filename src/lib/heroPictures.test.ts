@@ -20,3 +20,19 @@ describe("hero pictures first", () => {
     expect(heroPicturesFirst(src)).toBe(src);
   });
 });
+
+import { missingPictureMarkdown } from "./heroPictures";
+describe("missingPictureMarkdown", () => {
+  const pics = [1, 2, 3, 4].map(i => ({ url: `https://img.example/${i}.jpg`, description: `House ${i}` }));
+  it("adds up to three retrieved pictures when the answer has none", () => {
+    const md = missingPictureMarkdown("# House\nA house is a building.", pics);
+    expect(md.match(/!\[/g)?.length).toBe(3);
+    expect(md).toContain("https://img.example/1.jpg");
+  });
+  it("adds nothing when the answer already shows a picture", () => {
+    expect(missingPictureMarkdown("![a](https://img.example/1.jpg)\ntext", pics)).toBe("");
+  });
+  it("adds nothing when no pictures were retrieved", () => {
+    expect(missingPictureMarkdown("text", [])).toBe("");
+  });
+});

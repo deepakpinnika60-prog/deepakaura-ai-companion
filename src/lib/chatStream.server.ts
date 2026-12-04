@@ -9,6 +9,7 @@ import type { ChatMessage } from "@/lib/omniroute/router.server";
 import type { SearchResult } from "@/lib/websearch.server";
 import { answerDirective, checkMath, needsPanel, suggestedFollowups } from "@/lib/chatQuality";
 import { wantsLivePage, livePageIssues, needsAnswerReview, CANVAS_DIRECTIVE } from "@/lib/chatIntent";
+import { missingPictureMarkdown } from "@/lib/heroPictures";
 export { wantsLivePage } from "@/lib/chatIntent";
 
 export function streamChatResponse(opts: {
@@ -86,7 +87,8 @@ export function streamChatResponse(opts: {
             const remaining = task === "code" ? [...checkCode(answer), ...livePageIssues(question, answer)] : checkMath(answer);
             if (remaining.length) throw new Error(task === "code" ? "The generated code did not pass syntax checks. Please retry; no broken preview was opened." : "The answer did not pass arithmetic checks. Please retry.");
             emitted = true;
-            send({ type: "delta", text: scrub(answer) });
+            const clean = scrub(answer);
+            send({ type: "delta", text: clean + (task === "code" ? "" : missingPictureMarkdown(clean, pictures)) });
           }
         } else {
           let full = "";
@@ -99,6 +101,8 @@ export function streamChatResponse(opts: {
           }
           const tail = scrubber.flush();
           if (tail) send({ type: "delta", text: tail });
+          const extra = emitted ? missingPictureMarkdown(full, pictures) : "";
+          if (extra) send({ type: "delta", text: extra });
         }
         if (!emitted) {
           const full = await opts.fallback();
