@@ -2,12 +2,13 @@ import { fleetStream, type FleetMsg } from "@/lib/auraFleet.server";
 import { tavilySearch } from "@/lib/tavily.server";
 import { needsGrounding, webSearch, type SearchResult } from "@/lib/websearch.server";
 import { wantsLivePage } from "@/lib/chatIntent";
+import { visualSearchQuery, wantsWebPictures } from "@/lib/chatPictures";
 
 export const SEARCH_LIMIT = 2;
 export function researchNeeded(query: string, enabled: boolean) {
   if (wantsLivePage(query)) return false;
   if (!/\b(search|web|latest|current|today)\b/i.test(query) && /\d/.test(query) && /\b(arithmetic|calculate|percent|discount|multiply|sum|equation)\b/i.test(query)) return false;
-  return enabled && (needsGrounding(query) || /\b(compare|versus|vs|verify|fact.?check|research|share price|latest|today|current|ippudu|ivala|taaja)\b|షేర్.*(?:ధర|ప్రైస్)|ధర ఎంత|తాజా|నేటి|ఈరోజు|ప్రస్తుతం|పోల్చు|నిజమా/i.test(query));
+  return enabled && (wantsWebPictures(query) || needsGrounding(query) || /\b(compare|versus|vs|verify|fact.?check|research|share price|latest|today|current|ippudu|ivala|taaja)\b|షేర్.*(?:ధర|ప్రైస్)|ధర ఎంత|తాజా|నేటి|ఈరోజు|ప్రస్తుతం|పోల్చు|నిజమా/i.test(query));
 }
 export function mergeSources(previous: SearchResult[], next: SearchResult[]) {
   const seen = new Set(previous.map(s => s.url));
@@ -27,9 +28,9 @@ export function rankSources(sources: SearchResult[], query: string): SearchResul
   }).map(x => x.source).slice(0,8);
 }
 export async function searchChatSources(query: string, signal: AbortSignal): Promise<SearchResult[]> {
-  const hits = await tavilySearch(query, 4, signal);
+  const hits = await tavilySearch(visualSearchQuery(query), 4, signal, wantsWebPictures(query));
   signal.throwIfAborted();
-  return hits.length ? hits.map(h => ({ title: h.title, url: h.url, snippet: (h.raw ?? h.snippet).slice(0, 2400) })) : webSearch(query, 4);
+  return hits.length ? hits.map(h => ({ title: h.title, url: h.url, snippet: (h.raw ?? h.snippet).slice(0, 2400), ...(h.pictures ? { pictures: h.pictures } : {}) })) : webSearch(query, 4);
 }
 export async function researchChat(opts: { query: string; tier: "lite" | "ultra"; signal: AbortSignal; status: (text: string) => void; onSources?: (sources: SearchResult[]) => void; initialSources?: Promise<SearchResult[]>; deep?: boolean }, dependencies?: { search: (q: string, signal: AbortSignal) => Promise<SearchResult[]>; evaluate: (messages: FleetMsg[], signal: AbortSignal) => Promise<string> }) {
   const signal = AbortSignal.any([opts.signal, AbortSignal.timeout(22_000)]);

@@ -23,6 +23,11 @@ describe("unified quality foundations", () => {
     expect(replyLanguage("Explain this in English")).toContain("English");
     expect(replyLanguage("Explain in Telugu how this works")).toBe("Telugu (Telugu script)");
   });
+  it("honors language requests expressed in Telugu and Tanglish", () => {
+    expect(replyLanguage("దీన్ని ఇంగ్లీష్ లో చెప్పు")).toBe("English");
+    expect(replyLanguage("english lo cheppu idi ela panichestundi")).toBe("English");
+    expect(replyLanguage("telugu lo cheppu budget ela divide cheyali")).toBe("Telugu (Telugu script)");
+  });
   it("uses multi-agent review only for explicit Think complex reasoning", () => {
     expect(needsPanel("Compare architectural tradeoffs","reasoning",true)).toBe(true);
     expect(needsPanel("Compare architectural tradeoffs","reasoning",false)).toBe(false);

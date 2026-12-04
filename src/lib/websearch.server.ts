@@ -6,7 +6,7 @@
  * injected into the chat system prompt as fresh context.
  */
 
-export type SearchResult = { title: string; snippet: string; url: string };
+export type SearchResult = { title: string; snippet: string; url: string; pictures?: import("./chatPictures").WebPicture[] };
 
 const NEEDS_SEARCH =
   /\b(who won|winner|won the|last|yesterday|this (week|month|year)|live|trending|ipl|world cup|results?|exam date|notification|admit card|cutoff|launch(ed)?|ceo of|president of|prime minister|cm of|today|tonight|current(ly)?|latest|recent(ly)?|now|news|headline|weather|forecast|price|stock|score|match|election|release date|who is|who's|what is happening|update|202[4-9]|20[3-9]\d)\b/i;

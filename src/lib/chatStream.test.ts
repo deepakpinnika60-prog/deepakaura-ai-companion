@@ -15,6 +15,11 @@ vi.mock("./auraCognition.server",async importOriginal=>{
 afterEach(()=>{mocks.calls=[];mocks.draft="";mocks.correction="";mocks.review.mockClear();mocks.panel.mockClear();});
 const response=(question:string,thinking=false)=>streamChatResponse({messages:[{role:"user",content:question}],sources:[],maxTokens:4096,tier:"lite",thinking,signal:new AbortController().signal,fallback:async()=>"fallback",prepare:async()=>({context:"[1] Real evidence"})});
 describe("chat pipeline preflight",()=>{
+  it("repairs a text-only build request before showing it",async()=>{
+    mocks.draft="A calculator adds numbers.";mocks.correction="```html calculator.html\n<html><button>8</button></html>\n```";
+    const text=await response("build a calculator with code").text();
+    expect(mocks.review).toHaveBeenCalledOnce();expect(text).not.toContain("A calculator adds numbers.");expect(text).toContain("calculator.html");expect(text).toContain('"type":"done"');
+  });
   it("repairs code before any broken draft reaches the user",async()=>{
     mocks.draft="```js\nconst x = ;\n```";mocks.correction="```js\nconst x = 16;\n```";
     const text=await response("write code").text();

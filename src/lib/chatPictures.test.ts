@@ -1,0 +1,42 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { parseWebPictures, requestsImageGeneration, visualSearchQuery, wantsWebPictures } from "./chatPictures";
+import { parseTavily, tavilySearch } from "./tavily.server";
+import { researchNeeded } from "./chatAgent.server";
+
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+describe("retrieved answer pictures", () => {
+  it("keeps planet research scientific unless astrology is explicitly requested", () => {
+    expect(visualSearchQuery("శని గ్రహం గురించి చెప్పు")).toContain("NASA -astrology -horoscope");
+    expect(visualSearchQuery("శని గ్రహం జ్యోతిషం గురించి చెప్పు")).toBe("శని గ్రహం జ్యోతిషం గురించి చెప్పు");
+  });
+  it("treats show/find photographs as retrieval, not generation", () => {
+    for (const query of ["Show me a photo of Saturn", "Find a picture of Charminar", "శని గ్రహం గురించి ఫోటోలతో చెప్పు", "చార్మినార్ ఫోటో కావాలి"]) {
+      expect(requestsImageGeneration(query)).toBe(false);
+      expect(wantsWebPictures(query)).toBe(true);
+      expect(researchNeeded(query, true)).toBe(true);
+    }
+    expect(requestsImageGeneration("Generate an image of Saturn")).toBe(true);
+    expect(wantsWebPictures("Generate an image of Saturn")).toBe(false);
+    expect(wantsWebPictures("శని గ్రహం గురించి ఫోటో చూపించు; కొత్త చిత్రం జనరేట్ చేయవద్దు.")).toBe(true);
+  });
+  it("does not retrieve pictures for arithmetic, app building or text-only requests", () => {
+    expect(wantsWebPictures("8+8")).toBe(false);
+    expect(wantsWebPictures("Build a photo gallery app")).toBe(false);
+    expect(wantsWebPictures("Explain Saturn without images")).toBe(false);
+  });
+  it("accepts only described, deduplicated HTTPS pictures", () => {
+    const picture = { url: "https://images.example.org/saturn.jpg", description: "Saturn's rings" };
+    expect(parseWebPictures([picture, picture, { ...picture, url: "javascript:alert(1)" }, { url: "https://example.org/no-caption.jpg" }])).toEqual([picture]);
+    expect(parseTavily({ results: [{ url: "https://science.nasa.gov/saturn", title: "Saturn" }], images: [picture] })[0]?.pictures).toEqual([picture]);
+  });
+  it("reuses the existing Tavily request for images without another search", async () => {
+    vi.stubEnv("TAVILY_API_KEY", "test-key");
+    const request = vi.fn(async (_url: string, options?: RequestInit) => {
+      expect(JSON.parse(String(options?.body))).toMatchObject({ include_images: true, include_image_descriptions: true });
+      return Response.json({ results: [] });
+    });
+    vi.stubGlobal("fetch", request);
+    await tavilySearch("Saturn photos", 4, new AbortController().signal, true);
+    expect(request).toHaveBeenCalledOnce();
+  });
+});

@@ -1,6 +1,7 @@
 import { ChatArtifacts } from "@/components/ChatArtifacts";
 import { detectArtifacts, ndjsonParser, type ChatArtifact } from "@/lib/chatArtifacts";
 import { authHeaders } from "@/lib/authHeaders";
+import { requestsImageGeneration } from "@/lib/chatPictures";
 import { Button } from "@/components/ui/button";
 import { ChatWorkspace, type CanvasSeed } from "@/components/ChatWorkspace";
 import { ChatMaxTask } from "@/components/ChatMaxTask";
@@ -3153,6 +3154,8 @@ export function extractVideoPrompt(text: string): string | null {
 
 export function extractImagePrompt(text: string): string | null {
   const t = text.trim();
+  // Find/show an existing photograph is web retrieval, not generation consent.
+  if (!requestsImageGeneration(t)) return null;
   const patterns: RegExp[] = [
     /\b(?:generate|create|make|draw|render|design|paint|sketch)\s+(?:me\s+)?(?:an?\s+)?(?:image|picture|photo|pic|photograph|art|artwork|wallpaper|poster|logo|illustration|drawing)\s+(?:of\s+|for\s+)?(.+)/i,
     /\b(?:show|give|get|find|fetch|send)\s+(?:me\s+)?(?:an?\s+|the\s+)?(?:image|picture|photo|pic|photograph|wallpaper)\s+(?:of\s+)?(.+)/i,

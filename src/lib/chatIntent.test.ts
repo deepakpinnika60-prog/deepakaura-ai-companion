@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { wantsLivePage, wantsDataExecution, needsAnswerReview } from "./chatIntent";
+import { wantsLivePage, livePageIssues, wantsDataExecution, needsAnswerReview } from "./chatIntent";
 import { classifyTask } from "./auraFleet.server";
 import { researchNeeded, rankSources } from "./chatAgent.server";
 import { responseDepth } from "./chatQuality";
@@ -9,6 +9,7 @@ describe("shared output decisions", () => {
   it.each([
     "Build me a working calculator", "budget splitter chey", "space quiz tayaru chey",
     "బడ్జెట్ స్ప్లిటర్ తయారు చేయి", "అంతరిక్షం మీద క్విజ్ యాప్ చేయి", "నోట్స్ బోర్డ్ యాప్ కావాలి",
+    "బడ్జెట్ స్ప్లిటర్ తయారు చేయండి", "space quiz tayaaru cheyandi", "Build a quiz about space",
   ])("builds an explicitly requested tool: %s", question => {
     expect(wantsLivePage(question)).toBe(true);
     expect(classifyTask([{ role: "user", content: question }])).toBe("code");
@@ -17,11 +18,17 @@ describe("shared output decisions", () => {
     "What is a calculator?", "budget splitter gurinchi cheppu", "కాలిక్యులేటర్ అంటే ఏంటి?",
     "Quiz me about space one question at a time", "నన్ను అంతరిక్షం గురించి ప్రశ్నలు అడుగు",
     "Explain how a game works", "python lo calculator rayi", "Calculate 8+8", "space quiz",
+    "యాప్ గురించి వివరణ ఇవ్వు", "budget splitter gurinchi explanation ivvu", "Quiz app: just explain, no code",
   ])("keeps normal chat or a named language out of Canvas: %s", question => {
     expect(wantsLivePage(question)).toBe(false);
   });
   it("routes discussion about an app as reasoning rather than code", () => {
     expect(classifyTask([{ role: "user", content: "Explain how a calculator works" }])).toBe("reasoning");
+  });
+  it("rejects descriptions instead of requested interactive apps", () => {
+    expect(livePageIssues("బడ్జెట్ స్ప్లిటర్ తయారు చేయి", "బడ్జెట్ స్ప్లిటర్ ఖర్చులను పంచుతుంది.")).toHaveLength(1);
+    expect(livePageIssues("Build a calculator", "```html calculator.html\n<html><input><button>8</button></html>\n```")).toEqual([]);
+    expect(livePageIssues("Explain a calculator", "It adds numbers.")).toEqual([]);
   });
   it("keeps app charts distinct from executed analysis", () => {
     expect(wantsDataExecution("Build an interactive dashboard with a plot")).toBe(false);

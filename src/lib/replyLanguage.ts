@@ -7,6 +7,11 @@ export function replyLanguage(text: string): string {
   if (explicit === "telugu") return "Telugu (Telugu script)";
   if (explicit === "tanglish") return "Telugu/Tanglish (match the user's Tanglish mix)";
   if (explicit) return explicit.charAt(0).toUpperCase() + explicit.slice(1);
+  const nativeRequest = t.match(/(ఇంగ్లీష్|ఆంగ్లం|తెలుగు|హిందీ|english|telugu|tanglish)\s*(?:లో|lo)\s*(?:చెప్పు|చెప్పండి|రాయి|ఇవ్వు|cheppu|rayi|ivvu)/i)?.[1]?.toLowerCase();
+  if (nativeRequest === "ఇంగ్లీష్" || nativeRequest === "ఆంగ్లం" || nativeRequest === "english") return "English";
+  if (nativeRequest === "తెలుగు" || nativeRequest === "telugu") return "Telugu (Telugu script)";
+  if (nativeRequest === "హిందీ") return "Hindi";
+  if (nativeRequest === "tanglish") return "Telugu/Tanglish (match the user's Tanglish mix)";
   if (/[\u0C00-\u0C7F]/.test(t)) return "Telugu (Telugu script)";
   if (isTeluguOrTanglish(t)) return "Telugu/Tanglish (match the user's Tanglish mix)";
   if (/[\u0900-\u097F]/.test(t)) return "Hindi";

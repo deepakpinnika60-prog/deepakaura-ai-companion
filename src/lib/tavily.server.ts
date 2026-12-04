@@ -3,7 +3,8 @@
  * cleaned text, so MAX reads real pages without scraping (free engines throttle).
  * The key is only ever sent to the fixed Tavily endpoint.
  */
-export type TavilyHit = { title: string; url: string; snippet: string; raw?: string };
+import { parseWebPictures, type WebPicture } from "./chatPictures";
+export type TavilyHit = { title: string; url: string; snippet: string; raw?: string; pictures?: WebPicture[] };
 
 const ENDPOINT = "https://api.tavily.com/search";
 const RAW_CAP = 20_000;
@@ -26,11 +27,15 @@ export function parseTavily(json: unknown, limit = 6): TavilyHit[] {
     out.push({ title: title.slice(0, 200), url, snippet, raw });
     if (out.length >= limit) break;
   }
+  const pictures = parseWebPictures((json as { images?: unknown })?.images);
+  const first = out[0];
+  // Images are search-level results, not photographs attributed to this page.
+  if (first && pictures.length) first.pictures = pictures;
   return out;
 }
 
 /** Searches with Tavily; returns [] (never throws) when the key is missing or the call fails. */
-export async function tavilySearch(query: string, limit = 6, signal?: AbortSignal): Promise<TavilyHit[]> {
+export async function tavilySearch(query: string, limit = 6, signal?: AbortSignal, includePictures = false): Promise<TavilyHit[]> {
   const key = process.env.TAVILY_API_KEY;
   const q = query.trim().slice(0, 380);
   if (!key || !q) return [];
@@ -40,7 +45,7 @@ export async function tavilySearch(query: string, limit = 6, signal?: AbortSigna
     const res = await fetch(ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ query: q, max_results: Math.min(limit + 2, 10), search_depth: "basic", include_raw_content: "markdown" }),
+      body: JSON.stringify({ query: q, max_results: Math.min(limit + 2, 10), search_depth: "basic", include_raw_content: "markdown", ...(includePictures ? { include_images: true, include_image_descriptions: true } : {}) }),
       signal: signal ? AbortSignal.any([ctrl.signal, signal]) : ctrl.signal,
     });
     if (!res.ok) return [];
