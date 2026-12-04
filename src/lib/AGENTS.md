@@ -24,3 +24,4 @@
 - Fleet credentials are request-local and cooldowns are keyed by tier/provider/model; verification forwards the tier — concurrent Lite/Ultra requests must not cross credentials.
 - Fleet router picks the task before the language (Telugu coding → coder) and short follow-ups inherit the last 3 user turns' topic — language alone hid the real task.
 - Typed chat keeps tool/persona instructions before dynamic context; authenticated public retrieval starts once per request and is reused inside the two-search budget, while contextual queries only reuse explicit public topics — stable prefixes support provider caching without leaking private history.
+- Answer pictures are moved under the title client-side (heroPictures.ts) — models ignore the layout instruction and put images at the end.

@@ -4,6 +4,7 @@ import { MessageResponse } from "@/components/ai-elements/message";
 import { stripSiteCode } from "@/lib/stripSiteCode";
 import type { Source } from "@/components/SourceCards";
 import { previewDocument } from "@/lib/chatArtifacts";
+import { heroPicturesFirst } from "@/lib/heroPictures";
 
 type Part = { kind: "gallery"; images: { src: string; alt: string }[] } | { kind: "md"; text: string } | { kind: "think"; text: string; done: boolean } | { kind: "code"; lang: string; text: string };
 
@@ -16,6 +17,7 @@ export function splitRich(text: string): Part[] {
     parts.push({ kind: "think", text: t[1].trim(), done: !!t[2] });
     rest = rest.slice(t[0].length);
   }
+  rest = heroPicturesFirst(rest);
   const re = /```(html|svg)\s*\n([\s\S]*?)```/gi;
   let last = 0;
   let m: RegExpExecArray | null;
