@@ -19,6 +19,10 @@ describe("retrieved answer pictures", () => {
     expect(wantsWebPictures("Generate an image of Saturn")).toBe(false);
     expect(wantsWebPictures("శని గ్రహం గురించి ఫోటో చూపించు; కొత్త చిత్రం జనరేట్ చేయవద్దు.")).toBe(true);
   });
+  it("decides on its own to show pictures for concrete subjects, like ChatGPT", () => {
+    for (const q of ["Explain how the human heart works", "Who was APJ Abdul Kalam?", "తాజ్ మహల్ చరిత్ర చెప్పు", "కిరణజన్య సంయోగక్రియ వివరించు", "What is a tsunami?"]) expect(wantsWebPictures(q)).toBe(true);
+    for (const q of ["Write an email to my boss", "What is 17% of 2450?", "Should I learn Python or Java?", "ఈ వాక్యాన్ని ఇంగ్లీష్ లోకి అనువదించు"]) expect(wantsWebPictures(q)).toBe(false);
+  });
   it("does not retrieve pictures for arithmetic, app building or text-only requests", () => {
     expect(wantsWebPictures("8+8")).toBe(false);
     expect(wantsWebPictures("Build a photo gallery app")).toBe(false);
