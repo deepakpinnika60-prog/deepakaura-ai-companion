@@ -1252,6 +1252,8 @@ function JarvisPage() {
     const requestKey = crypto.randomUUID();
     setArtifactsOpen(false);
     const responseTs = Date.now();
+    // A reply that failed or came back empty must not leave a blank bubble (sources arrive before text).
+    const dropBlankReply = () => setMessages((m) => m.filter((x) => !(x.ts === responseTs && x.role === "assistant" && !x.content.trim())));
     const started = performance.now();
     let firstMs: number | null = null;
     let provider: string | null = null;
@@ -1389,6 +1391,7 @@ function JarvisPage() {
         if (!responseArtifacts.length && found.length) { setArtifacts(previous => mergeArtifactRevisions(previous, found)); setArtifactsOpen(true); }
         reply = reply.trim();
         if (!reply) {
+          dropBlankReply();
           setState("idle");
           setStatus("No response. Tap to try again.");
           saveQuality("failed");
@@ -1416,6 +1419,7 @@ function JarvisPage() {
       setStatus("Tap the core to speak");
     } catch (e) {
       saveQuality(e instanceof DOMException && e.name === "AbortError" ? "cancelled" : "failed");
+      dropBlankReply();
       if (e instanceof DOMException && e.name === "AbortError") {
         setState("idle");
         setStatus("Tap the core to speak");
@@ -2751,7 +2755,7 @@ function ChatMessages({
                   )}
                 </MessageContent>
             )}
-                {!isUser && !message.generating && (
+                {!isUser && !message.generating && message.content.trim() !== "" && (
                   <MessageActions className="mt-3 gap-1 text-muted-foreground">
                     <MessageAction tooltip="Copy" onClick={() => void copyMessage(message.content)}><Copy /></MessageAction>
                     <MessageAction
