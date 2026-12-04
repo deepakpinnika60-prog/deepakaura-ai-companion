@@ -17,7 +17,7 @@ export function responseDepth(question: string): "brief" | "complete" | "balance
 
 export function answerDirective(question: string): string {
   const depth = responseDepth(question);
-  return `DEPTH: ${depth === "brief" ? "Give only the essential answer; honor the requested short length." : depth === "complete" ? "Complete all requested parts with practical detail, assumptions and edge cases. Do not compress a complex answer to an arbitrary word count." : "Use as much detail as needed, no more. A simple fact does not need bullets."} LANGUAGE: ${replyLanguage(question)}. Explicit language/translation requests override detection. Do not expose private reasoning.`;
+  return `DEPTH: ${depth === "brief" ? "Give only the essential answer; honor the requested short length." : depth === "complete" ? "Complete all requested parts with practical detail, assumptions and edge cases. Do not compress a complex answer to an arbitrary word count." : "Decide length like ChatGPT: a simple fact or casual message gets a direct one-to-three sentence reply; a concept explanation (science, how something works, history) gets a well-structured answer with short ## headings, compact paragraphs, key points in bold and a real-world example; comparisons get a table. Never pad, never truncate a concept explanation."} LANGUAGE: ${replyLanguage(question)}. Explicit language/translation requests override detection. Do not expose private reasoning.`;
 }
 
 export function agentPlan(question: string, opts: { data: boolean; privateContext: boolean; research: boolean }) {

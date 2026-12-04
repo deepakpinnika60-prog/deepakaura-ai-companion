@@ -16,6 +16,8 @@ export function requestsImageGeneration(query: string): boolean {
 /** Only public visual topics, never generated artwork or interactive app requests. */
 export function wantsWebPictures(query: string): boolean {
   if (wantsLivePage(query) || requestsImageGeneration(query) || /\b(no images|without images|text only)\b|బొమ్మలు\s*వద్దు|చిత్రాలు\s*వద్దు/i.test(query)) return false;
+  if (/\b(build|code|app|calculator|program|script|function|api)\b|యాప్|కోడ్/i.test(query)) return false;
+  if (/\b(explain|how does|how do|what is|structure|diagram|anatomy|mechanism|works?|cycle|experiment)\b[\s\S]{0,80}\b(atom|quantum|cell|heart|brain|dna|photosynthesis|solar system|black hole|galaxy|volcano|engine|circuit|wave|light|magnet|eye|lung|kidney|planet|star|earthquake|rainbow|eclipse|electron|molecule|plant|animal|monument|temple|fort)s?\b|(?:అణు|అణువు|క్వాంటం|కణం|గుండె|మెదడు|కిరణజన్య|సౌర\s*కుటుంబం|బ్లాక్\s*హోల్|అగ్నిపర్వత|ఇంజిన్|తరంగ|కాంతి|కన్ను|ఊపిరితిత్తు|గ్రహణం|ఎలక్ట్రాన్).*(?:వివరించు|ఎలా|ఏమిటి|అంటే|గురించి|నిర్మాణం)/i.test(query)) return true;
   return /\b(photo(?:s)?|picture(?:s)?|images?|what.*look like|show.*(?:planet|animal|landmark)|(?:tell|explain).*\b(?:planet|animal|monument|landmark))\b|చిత్రం|చిత్రాలు|ఫోటో|బొమ్మ|ఎలా\s*ఉంటుంది|(?:గ్రహం|జంతువు|కట్టడం).*గురించి/i.test(query);
 }
 
@@ -33,7 +35,7 @@ export function parseWebPictures(value: unknown): WebPicture[] {
       seen.add(url.href);
       pictures.push({ url: url.href, description: record["description"].slice(0, 300) });
     } catch { continue; }
-    if (pictures.length === 3) break;
+    if (pictures.length === 4) break;
   }
   return pictures;
 }

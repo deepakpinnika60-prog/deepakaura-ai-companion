@@ -40,3 +40,11 @@ describe("retrieved answer pictures", () => {
     expect(request).toHaveBeenCalledOnce();
   });
 });
+import { describe as d2, it as i2, expect as e2 } from "vitest";
+d2("concept diagrams", () => {
+  i2("fetches diagrams for science explanations, not code", () => {
+    e2(wantsWebPictures("explain the structure of an atom")).toBe(true);
+    e2(wantsWebPictures("క్వాంటం ఫిజిక్స్ గురించి వివరించు")).toBe(true);
+    e2(wantsWebPictures("build a calculator app")).toBe(false);
+  });
+});
