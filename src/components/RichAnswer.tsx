@@ -5,7 +5,7 @@ import { stripSiteCode } from "@/lib/stripSiteCode";
 import type { Source } from "@/components/SourceCards";
 import { previewDocument } from "@/lib/chatArtifacts";
 
-type Part = { kind: "md"; text: string } | { kind: "think"; text: string; done: boolean } | { kind: "code"; lang: string; text: string };
+type Part = { kind: "gallery"; images: { src: string; alt: string }[] } | { kind: "md"; text: string } | { kind: "think"; text: string; done: boolean } | { kind: "code"; lang: string; text: string };
 
 /** Split an answer into reasoning, runnable snippets and markdown. */
 export function splitRich(text: string): Part[] {
@@ -28,7 +28,59 @@ export function splitRich(text: string): Part[] {
     last = re.lastIndex;
   }
   if (last < rest.length) parts.push({ kind: "md", text: rest.slice(last) });
-  return parts;
+  return parts.flatMap((p) => (p.kind === "md" ? splitGalleries(p.text) : [p]));
+}
+
+const IMG_LINE = /^\s*!\[([^\]]*)\]\((https:\/\/[^\s)]+)\)\s*$/;
+/** Runs of 2+ consecutive picture lines become one ChatGPT-style mosaic. */
+function splitGalleries(text: string): Part[] {
+  const out: Part[] = [];
+  const lines = text.split("\n");
+  let buf: string[] = [];
+  let run: { src: string; alt: string }[] = [];
+  const flushRun = () => {
+    if (run.length >= 2) {
+      if (buf.length) out.push({ kind: "md", text: buf.join("\n") });
+      buf = [];
+      out.push({ kind: "gallery", images: run });
+    } else buf.push(...run.map((r) => `![${r.alt}](${r.src})`));
+    run = [];
+  };
+  for (const line of lines) {
+    const m = line.match(IMG_LINE);
+    if (m && m[2]) run.push({ alt: m[1] ?? "", src: m[2] });
+    else if (run.length && !line.trim()) continue;
+    else { flushRun(); buf.push(line); }
+  }
+  flushRun();
+  if (buf.length) out.push({ kind: "md", text: buf.join("\n") });
+  return out;
+}
+
+function MosaicImg({ src, alt, className }: { src: string; alt: string; className: string }) {
+  const [attempt, setAttempt] = useState(0);
+  if (attempt > 1) return null;
+  let domain = "";
+  try { domain = new URL(src).hostname.replace(/^www\./, ""); } catch { return null; }
+  return (
+    <a href={src} target="_blank" rel="noopener noreferrer" title={alt} className={`relative block overflow-hidden bg-secondary/40 ${className}`}>
+      <img src={attempt === 0 ? src : `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=900&output=webp`} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setAttempt((a) => a + 1)} className="h-full w-full object-cover" />
+      <span className="absolute bottom-1.5 left-1.5 rounded-full bg-background/85 px-2 py-0.5 text-[10px] font-medium text-foreground backdrop-blur-sm">{domain}</span>
+    </a>
+  );
+}
+
+function Mosaic({ images }: { images: { src: string; alt: string }[] }) {
+  const [a, b, c] = images;
+  if (!a || !b) return null;
+  return (
+    <div className="relative my-3 grid h-56 grid-cols-3 grid-rows-2 gap-1 overflow-hidden rounded-2xl sm:h-72">
+      <MosaicImg src={a.src} alt={a.alt} className={c ? "col-span-2 row-span-2" : "col-span-2 row-span-2"} />
+      <MosaicImg src={b.src} alt={b.alt} className={c ? "row-span-1" : "row-span-2"} />
+      {c && <MosaicImg src={c.src} alt={c.alt} className="row-span-1" />}
+      {images.length > 3 && <span className="absolute bottom-2 right-2 rounded-full bg-background/85 px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm">+{images.length - 3}</span>}
+    </div>
+  );
 }
 
 /** Turn [1] [2] into clickable citation links. */
@@ -99,6 +151,7 @@ export function RichAnswer({ text, sources, inlinePreviews = true }: { text: str
     <>
       {splitRich(text).map((p, k) =>
         p.kind === "think" ? <Thinking key={k} text={p.text} done={p.done} />
+        : p.kind === "gallery" ? <Mosaic key={k} images={p.images} />
         : p.kind === "code" ? (inlinePreviews ? <Artifact key={k} lang={p.lang} code={p.text} /> : null)
         : <MessageResponse key={k} components={{ img: ({ src, alt }) => <WebImage src={src} alt={alt} /> }}>{linkCitations(stripSiteCode(p.text), sources)}</MessageResponse>)}
     </>
