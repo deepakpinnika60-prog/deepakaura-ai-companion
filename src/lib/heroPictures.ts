@@ -5,17 +5,29 @@ const IMG_LINE = /^\s*!\[[^\]]*\]\(https:\/\/[^\s)]+\)\s*$/;
  * pushed onto the next line showed as raw "![alt](" + an orange link. Idempotent.
  */
 export function repairImageMarkdown(text: string): string {
-  return text.replace(/!\[([^\]\n]*)\]\(\s*(https:\/\/[^\s]+)/g, (_all, alt: string, raw: string) => {
-    let depth = 0;
+  let out = "";
+  let idx = 0;
+  while (idx < text.length) {
+    const start = text.indexOf("![", idx);
+    if (start < 0) { out += text.slice(idx); break; }
+    out += text.slice(idx, start);
+    const close = text.indexOf("](", start);
+    if (close < 0 || text.slice(start, close).includes("\n")) { out += "!["; idx = start + 2; continue; }
+    const from = close + 2;
+    let depth = 1;
     let end = -1;
-    for (let i = 0; i < raw.length; i++) {
-      if (raw[i] === "(") depth++;
-      else if (raw[i] === ")") { if (depth === 0) { end = i; break; } depth--; }
+    for (let i = from; i < text.length && i < from + 2000; i++) {
+      const ch = text[i];
+      if (ch === "(") depth++;
+      else if (ch === ")") { depth--; if (depth === 0) { end = i; break; } }
     }
-    const url = end >= 0 ? raw.slice(0, end) : raw;
-    const rest = end >= 0 ? raw.slice(end + 1) : "";
-    return `![${alt}](${url.replace(/\(/g, "%28").replace(/\)/g, "%29")})${rest}`;
-  });
+    const inner = end >= 0 ? text.slice(from, end).trim() : "";
+    // Only a single URL (possibly split by line breaks) is rewritten; anything else is left as written.
+    if (end < 0 || !/^https:\/\/\S+$/.test(inner.replace(/\s+/g, ""))) { out += text.slice(start, from); idx = from; continue; }
+    out += `![${text.slice(start + 2, close)}](${inner.replace(/\s+/g, "").replace(/\(/g, "%28").replace(/\)/g, "%29")})`;
+    idx = end + 1;
+  }
+  return out;
 }
 const HEADING = /^\s{0,3}#{1,6}\s+\S/;
 
@@ -58,7 +70,8 @@ export function missingPictureMarkdown(answer: string, pictures: { url: string; 
 }
 
 const STOP = new Set(["the", "of", "and", "in", "a", "an", "to", "for", "on", "with", "its", "how", "what", "why", "role", "diagram", "structure", "experiment", "photo", "types", "uses", "key"]);
-const stems = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !STOP.has(w)).map(w => w.slice(0, Math.max(4, w.length - 3)));
+// \p{M} keeps Telugu vowel signs inside words; only Latin words are suffix-trimmed.
+const stems = (s: string) => s.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(w => w.length > 2 && !STOP.has(w)).map(w => (/^[a-z0-9]+$/.test(w) ? w.slice(0, Math.max(4, w.length - 3)) : w));
 
 /** True when a heading/title shares a real word stem with the concept ("Atomic orbital" ↔ "Role in Atoms"). */
 export function titleMatches(concept: string, title: string): boolean {
@@ -100,6 +113,8 @@ export function placeConceptPictures(text: string): string {
   const after = new Map<number, string[]>();
   const used = new Set<number>();
   const endOfParagraph = (i: number) => { let j = i + 1; while (j < lines.length && !lines[j]!.trim()) j++; while (j + 1 < lines.length && lines[j + 1]!.trim() && !HEADING.test(lines[j + 1]!)) j++; return j < lines.length ? j : i; };
+  // Last line of the paragraph that starts at i (hero/diagram go right after it).
+  const paragraphEnd = (i: number) => { let j = i; while (j + 1 < lines.length && lines[j + 1]!.trim() && !HEADING.test(lines[j + 1]!)) j++; return j; };
   const add = (i: number, s: string) => after.set(i, [...(after.get(i) ?? []), s]);
   const firstSection = lines.findIndex((l, i) => i > 0 && HEADING.test(l));
   const hasImage = lines.slice(0, firstSection < 0 ? lines.length : firstSection).some(l => IMG_LINE.test(l));
@@ -107,7 +122,7 @@ export function placeConceptPictures(text: string): string {
     if (p.role === "hero") {
       if (hasImage) continue;
       const first = lines.findIndex((l, i) => l.trim() && !inFence[i] && !HEADING.test(l));
-      if (first >= 0) add(endOfParagraph(first - 1 < 0 ? 0 : first - 1) , img(p));
+      if (first >= 0) add(paragraphEnd(first), img(p));
     } else if (p.role === "card") {
       const i = lines.findIndex((l, n) => !inFence[n] && !used.has(n) && /^\s*(?:[-*]|\d+\.)\s+(?!!\[)\S/.test(l) && titleMatches(p.concept, (l.match(/\*\*([^*]+)\*\*/)?.[1] ?? l.split(/[:—-]/).slice(0, 2).join(" ")).slice(0, 80)));
       if (i >= 0) { used.add(i); lines[i] = lines[i]!.replace(/^(\s*(?:[-*]|\d+\.)\s+)/, `$1${img(p)} `); }
@@ -115,7 +130,7 @@ export function placeConceptPictures(text: string): string {
       let i = lines.findIndex((l, n) => !inFence[n] && !used.has(n) && HEADING.test(l) && titleMatches(p.concept, l));
       if (i >= 0) { used.add(i); add(endOfParagraph(i), img(p)); continue; }
       i = lines.findIndex((l, n) => !inFence[n] && !used.has(n) && l.trim() && !HEADING.test(l) && !/^\s*(?:[-*]|\d+\.)\s/.test(l) && titleMatches(p.concept, l) && stems(p.concept).every(w => stems(l).some(x => x.startsWith(w))));
-      if (i >= 0) { used.add(i); add(endOfParagraph(i - 1 < 0 ? 0 : i - 1), img(p)); }
+      if (i >= 0) { used.add(i); add(paragraphEnd(i), img(p)); }
     }
   }
   return lines.flatMap((l, i) => (after.has(i) ? [l, "", ...after.get(i)!, ""] : [l])).join("\n").replace(/\n{3,}/g, "\n\n");

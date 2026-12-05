@@ -65,3 +65,22 @@ describe("repairImageMarkdown", () => {
     expect(repairImageMarkdown(once)).toBe(once);
   });
 });
+
+import { titleMatches as tm } from "./heroPictures";
+describe("picture sync edge cases", () => {
+  it("repairs a picture whose URL is split across lines with brackets", () => {
+    expect(repairImageMarkdown("![Seine](\nhttps://x.org/Pont_(Paris).jpg\n) next")).toBe("![Seine](https://x.org/Pont_%28Paris%29.jpg) next");
+  });
+  it("leaves ordinary text in brackets alone", () => {
+    expect(repairImageMarkdown("see ![x](not a url) and (this)")).toBe("see ![x](not a url) and (this)");
+  });
+  it("matches Telugu headings to Telugu concepts", () => {
+    expect(tm("గుహలు", "## బొర్రా గుహలు")).toBe(true);
+    expect(tm("గుహలు", "## కాఫీ తోటలు")).toBe(false);
+  });
+  it("puts the hero after the first paragraph when the answer has no title", () => {
+    const pic: ConceptPicture = { role: "hero", concept: "Cloud computing", url: "https://x.org/c.png", caption: "Cloud computing" };
+    const out = placeConceptPictures(`Cloud computing is on-demand computing.\n\n## Models\nPublic and private.\n\n<!--aura-pics ${JSON.stringify([pic])}-->`);
+    expect(out.indexOf("![Cloud computing]")).toBeLessThan(out.indexOf("## Models"));
+  });
+});
