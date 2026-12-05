@@ -70,3 +70,36 @@ export function ChatArtifacts({ artifacts, onClose, onSave }: { artifacts: ChatA
     </div>
   </aside></>;
 }
+
+const kindOf = (a: ChatArtifact) => {
+  const l = a.language.toLowerCase();
+  if (/^(html|svg|jsx|tsx)$/.test(l)) return { label: "Interactive app", tone: "bg-[#c8794a]", glyph: "</>" };
+  if (/^(csv|tsv|xlsx|json)$/.test(l)) return { label: "Data sheet", tone: "bg-emerald-600", glyph: "▦" };
+  if (/^(md|markdown|txt|text|pdf)$/.test(l)) return { label: "Document", tone: "bg-red-600", glyph: "≡" };
+  return { label: `${l.toUpperCase()} file`, tone: "bg-zinc-600", glyph: "{ }" };
+};
+
+/** ChatGPT/Claude-style artifact cards shown inside the reply; the Canvas opens only when tapped. */
+export function ArtifactInlineCards({ artifacts, onOpen }: { artifacts: ChatArtifact[]; onOpen: (artifact: ChatArtifact) => void }) {
+  if (!artifacts.length) return null;
+  return (
+    <div className="my-3 grid gap-2">
+      {artifacts.map(a => {
+        const k = kindOf(a);
+        const lines = a.content.trim().split("\n").length;
+        return (
+          <button key={a.id + a.name} type="button" onClick={() => onOpen(a)}
+            className="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-border bg-card/60 p-3 text-left transition-colors hover:border-[#c8794a]/60 hover:bg-card">
+            <span aria-hidden className={`flex h-11 w-9 shrink-0 items-center justify-center rounded-md ${k.tone} text-[11px] font-bold text-white shadow-sm`}>{k.glyph}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-[15px] font-semibold text-foreground">{a.name}</span>
+              <span className="block truncate text-xs text-muted-foreground">{k.label} · {lines} lines</span>
+              <span className="mt-1 inline-block rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-400">Ready</span>
+            </span>
+            <span className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-foreground group-hover:border-[#c8794a] group-hover:text-[#e0a37a]">Open ↗</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

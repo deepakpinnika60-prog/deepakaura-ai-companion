@@ -1,4 +1,4 @@
-import { ChatArtifacts } from "@/components/ChatArtifacts";
+import { ArtifactInlineCards, ChatArtifacts } from "@/components/ChatArtifacts";
 import { detectArtifacts, ndjsonParser, type ChatArtifact } from "@/lib/chatArtifacts";
 import { authHeaders } from "@/lib/authHeaders";
 import { requestsImageGeneration } from "@/lib/chatPictures";
@@ -1372,7 +1372,7 @@ function JarvisPage() {
           else if (ev.type === "status" && ev.text) setStatus(ev.text);
           else if (ev.type === "execution") {
             responseArtifacts = ev.artifacts ?? [];
-            setArtifacts(previous => mergeArtifactRevisions(previous, responseArtifacts)); setArtifactsOpen(responseArtifacts.length > 0);
+            setArtifacts(previous => mergeArtifactRevisions(previous, responseArtifacts));
             reply += `**Python output**\n\n\`\`\`text\n${ev.stdout || "(No stdout)"}\n${ev.stderr || ""}\n\`\`\`\n\n`;
             for (const artifact of responseArtifacts) if (artifact.url && artifact.mime?.startsWith("image/")) reply += `![${artifact.name}](${artifact.url})\n\n`;
             upsert();
@@ -1389,7 +1389,7 @@ function JarvisPage() {
           if (!terminal) throw new Error("Response interrupted. Please retry.");
         } finally { await reader.cancel().catch(() => {}); }
         const found = detectArtifacts(reply);
-        if (!responseArtifacts.length && found.length) { setArtifacts(previous => mergeArtifactRevisions(previous, found)); setArtifactsOpen(true); }
+        if (!responseArtifacts.length && found.length) { setArtifacts(previous => mergeArtifactRevisions(previous, found)); }
         reply = reply.trim();
         if (!reply) {
           dropBlankReply();
@@ -2717,6 +2717,7 @@ function ChatMessages({
                         : p.kind === "ui" ? <IntelligentBlock key={k} block={p.block} />
                         : <IntelligentPending key={k} />)
                     : <RichAnswer text={message.content} sources={message.sources} inlinePreviews={false} />}
+                  {meetingUrl ? null : <ArtifactInlineCards artifacts={detectArtifacts(message.content)} onOpen={a => { setArtifacts(previous => mergeArtifactRevisions(previous, [a])); setArtifactsOpen(true); }} />}
                   {message.sources?.length ? <SourceCards sources={message.sources} /> : null}
                   {message.docName && (
                     <div className="mb-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-xs text-foreground">
