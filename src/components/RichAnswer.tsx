@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, Brain, Code2, Eye, Copy, Download } from "lucide-react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { stripSiteCode } from "@/lib/stripSiteCode";
@@ -77,8 +77,9 @@ function splitGalleries(text: string): Part[] {
   return out;
 }
 
-function MosaicImg({ src, alt, className }: { src: string; alt: string; className: string }) {
+function MosaicImg({ src, alt, className, onFail }: { src: string; alt: string; className: string; onFail?: () => void }) {
   const [attempt, setAttempt] = useState(0);
+  useEffect(() => { if (attempt > 1) onFail?.(); }, [attempt, onFail]);
   if (attempt > 1) return null;
   try { new URL(src); } catch { return null; }
   return (
@@ -102,14 +103,19 @@ function ThumbCards({ items }: { items: { src: string; alt: string; text: string
 }
 
 function Mosaic({ images }: { images: { src: string; alt: string }[] }) {
-  const [a, b, c] = images;
-  if (!a || !b) return null;
+  // Failed pictures drop out and the grid re-lays out, so no empty cells are left behind.
+  const [failed, setFailed] = useState<string[]>([]);
+  const ok = images.filter((im) => !failed.includes(im.src));
+  const drop = (src: string) => () => setFailed((f) => (f.includes(src) ? f : [...f, src]));
+  const [a, b, c] = ok;
+  if (!a) return null;
+  if (!b) return <WebImage src={a.src} alt={a.alt} />;
   return (
     <div className="relative my-3 grid h-56 grid-cols-3 grid-rows-2 gap-1 overflow-hidden rounded-2xl sm:h-72">
-      <MosaicImg src={a.src} alt={a.alt} className={c ? "col-span-2 row-span-2" : "col-span-2 row-span-2"} />
-      <MosaicImg src={b.src} alt={b.alt} className={c ? "row-span-1" : "row-span-2"} />
-      {c && <MosaicImg src={c.src} alt={c.alt} className="row-span-1" />}
-      {images.length > 3 && <span className="absolute bottom-2 right-2 rounded-full bg-background/85 px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm">+{images.length - 3}</span>}
+      <MosaicImg key={a.src} src={a.src} alt={a.alt} onFail={drop(a.src)} className="col-span-2 row-span-2" />
+      <MosaicImg key={b.src} src={b.src} alt={b.alt} onFail={drop(b.src)} className={c ? "row-span-1" : "row-span-2"} />
+      {c && <MosaicImg key={c.src} src={c.src} alt={c.alt} onFail={drop(c.src)} className="row-span-1" />}
+      {ok.length > 3 && <span className="absolute bottom-2 right-2 rounded-full bg-background/85 px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm">+{ok.length - 3}</span>}
     </div>
   );
 }
