@@ -2610,7 +2610,7 @@ function ChatMessages({
 
   const copyMessage = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(text.replace(/\n*<!--aura-pics [\s\S]*?-->\s*$/, ""));
       toast.success("Copied");
     } catch {
       toast.error("Unable to copy");

@@ -38,3 +38,65 @@ export function missingPictureMarkdown(answer: string, pictures: { url: string; 
   const caption = (d: string) => d.replace(/[[\]()\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Picture";
   return `\n\n${pictures.slice(0, max).map(p => `![${caption(p.description)}](${p.url})`).join("\n")}\n`;
 }
+
+const STOP = new Set(["the", "of", "and", "in", "a", "an", "to", "for", "on", "with", "its", "how", "what", "why", "role", "diagram", "structure", "experiment", "photo", "types", "uses", "key"]);
+const stems = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !STOP.has(w)).map(w => w.slice(0, Math.max(4, w.length - 3)));
+
+/** True when a heading/title shares a real word stem with the concept ("Atomic orbital" ↔ "Role in Atoms"). */
+export function titleMatches(concept: string, title: string): boolean {
+  const t = stems(title);
+  const c = stems(concept);
+  if (!c.length) return true;
+  return c.some(w => t.some(x => x.startsWith(w) || w.startsWith(x)));
+}
+
+export type ConceptPicture = { role: "hero" | "diagram" | "card"; concept: string; url: string; caption: string };
+const ANCHOR = /\n*<!--aura-pics (\[[\s\S]*?\])-->\s*$/;
+
+/** Trailing hidden marker carrying concept pictures the answer did not embed; the page places them. */
+export function conceptAnchor(_answer: string, pics: ConceptPicture[]): string {
+  // All of them: the page re-places even pictures the model embedded, since models dump them at the end.
+  return pics.length ? `\n\n<!--aura-pics ${JSON.stringify(pics).replace(/-->/g, "")}-->` : "";
+}
+
+/**
+ * Block anchoring (models ignore picture instructions): put each concept picture under
+ * the heading/paragraph/list item about that concept — hero after the intro, diagrams
+ * under their section, cards as list thumbnails. Pictures with no matching text are dropped.
+ */
+export function placeConceptPictures(text: string): string {
+  const m = text.match(ANCHOR);
+  if (!m) return text;
+  let pics: ConceptPicture[] = [];
+  try { pics = (JSON.parse(m[1]!) as ConceptPicture[]).filter(p => typeof p?.url === "string" && /^https:\/\//.test(p.url)); } catch { /* unreadable marker */ }
+  const bare = (u: string) => u.split("?")[0]!;
+  const urls = new Set(pics.map(p => bare(p.url)));
+  // Drop the model's own standalone copies of these pictures; they get re-placed below by concept.
+  const lines = text.replace(ANCHOR, "").split("\n").filter(l => { const u = l.match(IMG_LINE) && l.match(/\]\((https:\/\/[^\s)]+)\)/)?.[1]; return !(u && urls.has(bare(u))); });
+  const img = (p: ConceptPicture) => `![${(p.caption || p.concept).replace(/[[\]()\n]/g, " ").slice(0, 80)}](${p.url})`;
+  const inFence: boolean[] = [];
+  let f = false;
+  lines.forEach((l, i) => { if (/^\s*```/.test(l)) f = !f; inFence[i] = f; });
+  const after = new Map<number, string[]>();
+  const used = new Set<number>();
+  const endOfParagraph = (i: number) => { let j = i + 1; while (j < lines.length && !lines[j]!.trim()) j++; while (j + 1 < lines.length && lines[j + 1]!.trim() && !HEADING.test(lines[j + 1]!)) j++; return j < lines.length ? j : i; };
+  const add = (i: number, s: string) => after.set(i, [...(after.get(i) ?? []), s]);
+  const firstSection = lines.findIndex((l, i) => i > 0 && HEADING.test(l));
+  const hasImage = lines.slice(0, firstSection < 0 ? lines.length : firstSection).some(l => IMG_LINE.test(l));
+  for (const p of pics) {
+    if (p.role === "hero") {
+      if (hasImage) continue;
+      const first = lines.findIndex((l, i) => l.trim() && !inFence[i] && !HEADING.test(l));
+      if (first >= 0) add(endOfParagraph(first - 1 < 0 ? 0 : first - 1) , img(p));
+    } else if (p.role === "card") {
+      const i = lines.findIndex((l, n) => !inFence[n] && !used.has(n) && /^\s*(?:[-*]|\d+\.)\s+(?!!\[)\S/.test(l) && titleMatches(p.concept, (l.match(/\*\*([^*]+)\*\*/)?.[1] ?? l.split(/[:—-]/).slice(0, 2).join(" ")).slice(0, 80)));
+      if (i >= 0) { used.add(i); lines[i] = lines[i]!.replace(/^(\s*(?:[-*]|\d+\.)\s+)/, `$1${img(p)} `); }
+    } else {
+      let i = lines.findIndex((l, n) => !inFence[n] && !used.has(n) && HEADING.test(l) && titleMatches(p.concept, l));
+      if (i >= 0) { used.add(i); add(endOfParagraph(i), img(p)); continue; }
+      i = lines.findIndex((l, n) => !inFence[n] && !used.has(n) && l.trim() && !HEADING.test(l) && !/^\s*(?:[-*]|\d+\.)\s/.test(l) && titleMatches(p.concept, l) && stems(p.concept).every(w => stems(l).some(x => x.startsWith(w))));
+      if (i >= 0) { used.add(i); add(endOfParagraph(i - 1 < 0 ? 0 : i - 1), img(p)); }
+    }
+  }
+  return lines.flatMap((l, i) => (after.has(i) ? [l, "", ...after.get(i)!, ""] : [l])).join("\n").replace(/\n{3,}/g, "\n\n");
+}

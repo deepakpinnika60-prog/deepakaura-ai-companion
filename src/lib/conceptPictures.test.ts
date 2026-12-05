@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { parseVisualPlan, titleMatches } from "./conceptPictures.server";
+
+describe("parseVisualPlan", () => {
+  it("turns the planner JSON into hero, diagram and card slots", () => {
+    const slots = parseVisualPlan('```json\n{"hero":"Electron","diagrams":["Double-slit experiment","Atom"],"items":["Electricity","Computer","Chemistry","Quantum computing","Extra"]}\n```');
+    expect(slots.map(s => s.role)).toEqual(["hero", "diagram", "diagram", "card", "card", "card", "card"]);
+    expect(slots[1]!.query).toBe("Double-slit experiment");
+  });
+  it("returns nothing for unreadable replies", () => {
+    expect(parseVisualPlan("sorry")).toEqual([]);
+    expect(parseVisualPlan("{bad json")).toEqual([]);
+  });
+});
+
+describe("titleMatches", () => {
+  it("rejects articles that drift off the concept", () => {
+    expect(titleMatches("Double-slit experiment", "Double-slit experiment")).toBe(true);
+    expect(titleMatches("Borra Caves", "Borra Caves")).toBe(true);
+    expect(titleMatches("Borra Caves", "Visakhapatnam Port")).toBe(false);
+  });
+});
+
+import { conceptAnchor, placeConceptPictures, type ConceptPicture } from "./heroPictures";
+
+describe("placeConceptPictures", () => {
+  const pics: ConceptPicture[] = [
+    { role: "hero", concept: "Electron", url: "https://x.org/cloud.png", caption: "Electron" },
+    { role: "diagram", concept: "Double-slit experiment", url: "https://x.org/slit.png", caption: "Double-slit experiment" },
+    { role: "diagram", concept: "Atomic orbital", url: "https://x.org/atom.png", caption: "Atomic orbital" },
+    { role: "card", concept: "Electricity", url: "https://x.org/elec.png", caption: "Electricity" },
+    { role: "diagram", concept: "Quantum tunnelling", url: "https://x.org/tunnel.png", caption: "Quantum tunnelling" },
+  ];
+  const answer = "# Electron\nAn electron is a negative particle.\n\n## Role in Atoms\nElectrons fill shells.\n\n## The Double-Slit Experiment\nElectrons interfere.\n\n## Applications\n- **Electricity:** current is moving electrons.\n- **Computers:** chips switch electrons.";
+  const out = placeConceptPictures(answer + conceptAnchor(answer, pics));
+  const at = (s: string) => out.indexOf(s);
+
+  it("puts the hero after the intro and each diagram under its own section", () => {
+    expect(at("cloud.png")).toBeGreaterThan(at("negative particle"));
+    expect(at("cloud.png")).toBeLessThan(at("## Role in Atoms"));
+    expect(at("atom.png")).toBeGreaterThan(at("fill shells"));
+    expect(at("atom.png")).toBeLessThan(at("## The Double-Slit"));
+    expect(at("slit.png")).toBeGreaterThan(at("Electrons interfere"));
+    expect(at("slit.png")).toBeLessThan(at("## Applications"));
+  });
+  it("turns the matching list item into a thumbnail card", () => {
+    expect(out).toContain("- ![Electricity](https://x.org/elec.png) **Electricity:**");
+  });
+  it("drops pictures whose concept the answer never covers and hides the marker", () => {
+    expect(out).not.toContain("tunnel.png");
+    expect(out).not.toContain("aura-pics");
+  });
+});
