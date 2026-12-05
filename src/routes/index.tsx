@@ -2717,7 +2717,7 @@ function ChatMessages({
                         : p.kind === "ui" ? <IntelligentBlock key={k} block={p.block} />
                         : <IntelligentPending key={k} />)
                     : <RichAnswer text={message.content} sources={message.sources} inlinePreviews={false} />}
-                  {meetingUrl ? null : <ArtifactInlineCards artifacts={detectArtifacts(message.content)} onOpen={a => { setArtifacts(previous => mergeArtifactRevisions(previous, [a])); setArtifactsOpen(true); }} />}
+                  {meetingUrl ? null : <ArtifactInlineCards artifacts={detectArtifacts(message.content)} onOpen={() => onCanvas(message.content)} />}
                   {message.sources?.length ? <SourceCards sources={message.sources} /> : null}
                   {message.docName && (
                     <div className="mb-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-xs text-foreground">
