@@ -1,4 +1,22 @@
 const IMG_LINE = /^\s*!\[[^\]]*\]\(https:\/\/[^\s)]+\)\s*$/;
+
+/**
+ * Repairs image Markdown models break: a URL with "(...)" (Wikipedia file names) or a URL
+ * pushed onto the next line showed as raw "![alt](" + an orange link. Idempotent.
+ */
+export function repairImageMarkdown(text: string): string {
+  return text.replace(/!\[([^\]\n]*)\]\(\s*(https:\/\/[^\s]+)/g, (_all, alt: string, raw: string) => {
+    let depth = 0;
+    let end = -1;
+    for (let i = 0; i < raw.length; i++) {
+      if (raw[i] === "(") depth++;
+      else if (raw[i] === ")") { if (depth === 0) { end = i; break; } depth--; }
+    }
+    const url = end >= 0 ? raw.slice(0, end) : raw;
+    const rest = end >= 0 ? raw.slice(end + 1) : "";
+    return `![${alt}](${url.replace(/\(/g, "%28").replace(/\)/g, "%29")})${rest}`;
+  });
+}
 const HEADING = /^\s{0,3}#{1,6}\s+\S/;
 
 /**
@@ -7,7 +25,7 @@ const HEADING = /^\s{0,3}#{1,6}\s+\S/;
  * Later pictures stay inline. Fenced code is never touched.
  */
 export function heroPicturesFirst(text: string, max = 3): string {
-  const lines = text.split("\n");
+  const lines = repairImageMarkdown(text).split("\n");
   const picks: number[] = [];
   let fence = false;
   // ChatGPT layout: pictures under a later section heading are concept diagrams and stay
@@ -36,7 +54,7 @@ export function heroPicturesFirst(text: string, max = 3): string {
 export function missingPictureMarkdown(answer: string, pictures: { url: string; description: string }[], max = 3): string {
   if (!pictures.length || /!\[[^\]]*\]\(https:\/\//.test(answer)) return "";
   const caption = (d: string) => d.replace(/[[\]()\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Picture";
-  return `\n\n${pictures.slice(0, max).map(p => `![${caption(p.description)}](${p.url})`).join("\n")}\n`;
+  return `\n\n${pictures.slice(0, max).map(p => `![${caption(p.description)}](${p.url.replace(/\(/g, "%28").replace(/\)/g, "%29")})`).join("\n")}\n`;
 }
 
 const STOP = new Set(["the", "of", "and", "in", "a", "an", "to", "for", "on", "with", "its", "how", "what", "why", "role", "diagram", "structure", "experiment", "photo", "types", "uses", "key"]);
@@ -74,8 +92,8 @@ export function placeConceptPictures(text: string): string {
   const bare = (u: string) => u.split("?")[0]!;
   const urls = new Set(pics.map(p => bare(p.url)));
   // Drop the model's own standalone copies of these pictures; they get re-placed below by concept.
-  const lines = text.replace(ANCHOR, "").split("\n").filter(l => { const u = l.match(IMG_LINE) && l.match(/\]\((https:\/\/[^\s)]+)\)/)?.[1]; return !(u && urls.has(bare(u))); });
-  const img = (p: ConceptPicture) => `![${(p.caption || p.concept).replace(/[[\]()\n]/g, " ").slice(0, 80)}](${p.url})`;
+  const lines = repairImageMarkdown(text.replace(ANCHOR, "")).split("\n").filter(l => { const u = l.match(IMG_LINE) && l.match(/\]\((https:\/\/[^\s)]+)\)/)?.[1]; return !(u && urls.has(bare(u))); });
+  const img = (p: ConceptPicture) => `![${(p.caption || p.concept).replace(/[[\]()\n]/g, " ").slice(0, 80)}](${p.url.replace(/\(/g, "%28").replace(/\)/g, "%29")})`;
   const inFence: boolean[] = [];
   let f = false;
   lines.forEach((l, i) => { if (/^\s*```/.test(l)) f = !f; inFence[i] = f; });

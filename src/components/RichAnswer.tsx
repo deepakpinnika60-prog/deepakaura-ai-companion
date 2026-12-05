@@ -4,7 +4,7 @@ import { MessageResponse } from "@/components/ai-elements/message";
 import { stripSiteCode } from "@/lib/stripSiteCode";
 import type { Source } from "@/components/SourceCards";
 import { previewDocument } from "@/lib/chatArtifacts";
-import { heroPicturesFirst, placeConceptPictures } from "@/lib/heroPictures";
+import { heroPicturesFirst, placeConceptPictures, repairImageMarkdown } from "@/lib/heroPictures";
 
 type Part = { kind: "cards"; items: { src: string; alt: string; text: string }[] } | { kind: "gallery"; images: { src: string; alt: string }[] } | { kind: "md"; text: string } | { kind: "think"; text: string; done: boolean } | { kind: "code"; lang: string; text: string };
 
@@ -18,6 +18,7 @@ export function splitRich(text: string, anchored = false): Part[] {
     rest = rest.slice(t[0].length);
   }
   // Concept-anchored answers are already laid out; only legacy answers get the hero mosaic shuffle.
+  rest = repairImageMarkdown(rest);
   const placed = placeConceptPictures(rest);
   rest = placed !== rest || anchored ? placed : heroPicturesFirst(rest);
   const re = /```(html|svg)\s*\n([\s\S]*?)```/gi;

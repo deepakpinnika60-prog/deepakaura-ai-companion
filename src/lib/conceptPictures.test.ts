@@ -51,3 +51,17 @@ describe("placeConceptPictures", () => {
     expect(out).not.toContain("aura-pics");
   });
 });
+
+import { repairImageMarkdown } from "./heroPictures";
+describe("repairImageMarkdown", () => {
+  it("keeps Wikipedia URLs with brackets as one picture", () => {
+    expect(repairImageMarkdown("![Seine](https://x.org/Pont_(Paris).jpg)")).toBe("![Seine](https://x.org/Pont_%28Paris%29.jpg)");
+  });
+  it("joins a URL pushed onto the next line", () => {
+    expect(repairImageMarkdown("![Seine](\nhttps://x.org/a.jpg)")).toBe("![Seine](https://x.org/a.jpg)");
+  });
+  it("is stable when run twice", () => {
+    const once = repairImageMarkdown("![a](https://x.org/b_(c).png) text");
+    expect(repairImageMarkdown(once)).toBe(once);
+  });
+});

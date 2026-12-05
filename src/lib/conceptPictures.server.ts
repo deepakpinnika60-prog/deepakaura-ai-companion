@@ -44,7 +44,7 @@ async function leadImage(slot: VisualSlot, signal?: AbortSignal): Promise<(WebPi
     const hit = pages.find(p => p.title && p.thumbnail?.source?.startsWith("https://") && !BAD.test(p.thumbnail.source.split("?")[0]!.split("/").pop()!) && titleMatches(slot.concept, p.title));
     if (!hit) return null;
     const tag = slot.role === "hero" ? "HERO overview" : slot.role === "diagram" ? `DIAGRAM for the section about "${slot.concept}"` : `CARD for the list item "${slot.concept}"`;
-    const src = hit.thumbnail!.source!;
+    const src = hit.thumbnail!.source!.replace(/\(/g, "%28").replace(/\)/g, "%29");
     return { url: src, description: `[${tag}] ${hit.title}${hit.description ? ` — ${hit.description}` : ""}`.slice(0, 300), concept: { role: slot.role, concept: slot.concept, url: src, caption: hit.title! } };
   } catch {
     return null;
@@ -53,9 +53,9 @@ async function leadImage(slot: VisualSlot, signal?: AbortSignal): Promise<(WebPi
   }
 }
 
-const PLANNER = `You plan pictures for an educational chat answer, like ChatGPT. Given the user's question, reply with ONLY compact JSON:
+const PLANNER = `You plan pictures for an educational chat answer, like ChatGPT. The question may be in English, Telugu or Tanglish: always translate concepts to canonical ENGLISH Wikipedia article titles. Reply with ONLY compact JSON:
 {"hero":"<main subject as an English Wikipedia article title>","diagrams":["<0-2 sub-concepts the answer will explain that a diagram/photo clarifies, as English Wikipedia titles>"],"items":["<0-4 examples/applications/places the answer will list, as English Wikipedia titles>"]}
-Use exact, specific article titles (e.g. "Double-slit experiment", "Atomic orbital", "Borra Caves"). Leave arrays empty when nothing visual fits. No commentary.`;
+Use exact, specific article titles (e.g. "Cloud computing", "Virtual machine", "Double-slit experiment", "Atomic orbital", "Borra Caves"). Leave arrays empty when nothing visual fits. No commentary.`;
 
 /** Plans + fetches concept pictures in parallel. Never throws; [] when the planner is unavailable. */
 export async function conceptPictures(question: string, plan: (system: string, user: string) => Promise<string>, signal?: AbortSignal): Promise<Array<WebPicture & { concept: ConceptPicture }>> {

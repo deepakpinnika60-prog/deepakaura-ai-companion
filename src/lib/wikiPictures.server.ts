@@ -15,7 +15,10 @@ export function pictureSubject(query: string): string {
   return (en || te).slice(0, 80);
 }
 
-const JUNK = /(logo|icon|flag_of|symbol|signature|map|locator|coat_of_arms|\.svg)/i;
+// Rendered diagrams (".svg/960px-x.svg.png") are kept — cloud computing, cells, circuits are all SVG on Wikipedia.
+const JUNK = /(logo|icon|flag_of|symbol|signature|map_of|locator|coat_of_arms|\.svg(?:\?|$))/i;
+/** Wikipedia file names contain "(...)", which breaks Markdown image links. */
+export const safeImgUrl = (u: string) => u.replace(/\(/g, "%28").replace(/\)/g, "%29");
 
 async function search(host: string, subject: string, signal?: AbortSignal): Promise<WebPicture[]> {
   const url = `https://${host}/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=6&gsrsearch=${encodeURIComponent(subject)}&prop=pageimages|description&piprop=thumbnail&pithumbsize=900`;
@@ -28,7 +31,7 @@ async function search(host: string, subject: string, signal?: AbortSignal): Prom
     return pages
       .sort((a, b) => (a.index ?? 99) - (b.index ?? 99))
       .filter(p => p.thumbnail?.source?.startsWith("https://") && !JUNK.test(p.thumbnail.source))
-      .map(p => ({ url: p.thumbnail!.source!, description: `${p.title ?? subject}${p.description ? ` — ${p.description}` : ""}`.slice(0, 300) }));
+      .map(p => ({ url: safeImgUrl(p.thumbnail!.source!), description: `${p.title ?? subject}${p.description ? ` — ${p.description}` : ""}`.slice(0, 300) }));
   } catch {
     return [];
   } finally {
@@ -56,7 +59,7 @@ export async function wikiPictures(query: string, max = 6, signal?: AbortSignal)
 
 const fileOf = (u: string) => {
   const path = decodeURIComponent(u.split("?")[0] ?? u);
-  return (path.split("/").find(seg => /\.(jpe?g|png|webp)$/i.test(seg)) ?? path).replace(/^\d+px-/, "").toLowerCase();
+  return (path.split("/").find(seg => /\.(jpe?g|png|webp|svg)$/i.test(seg)) ?? path).replace(/^\d+px-/, "").toLowerCase();
 };
 
 /** "File:Inside_borra_caves.jpg" → "Inside borra caves", so the model knows what each photo shows. */
@@ -74,10 +77,10 @@ async function articlePhotos(host: string, title: string, signal?: AbortSignal):
     if (!res.ok) return [];
     const items = ((await res.json()) as { items?: Array<{ type?: string; title?: string; caption?: { text?: string }; srcset?: Array<{ src?: string }> }> }).items ?? [];
     return items
-      .filter(i => i.type === "image" && i.title && !JUNK.test(i.title) && /\.(jpe?g|webp)$/i.test(i.title))
+      .filter(i => i.type === "image" && i.title && !JUNK.test(i.title) && /\.(jpe?g|webp|png|svg)$/i.test(i.title))
       .map(i => ({ src: i.srcset?.[i.srcset.length - 1]?.src ?? "", name: photoName(i.title!), caption: (i.caption?.text ?? "").replace(/\s+/g, " ").trim() }))
       .filter(i => i.src)
-      .map(i => ({ url: i.src.startsWith("//") ? `https:${i.src}` : i.src, description: i.caption && i.caption.toLowerCase() !== i.name.toLowerCase() ? `${i.name}: ${i.caption}` : i.name }))
+      .map(i => ({ url: safeImgUrl(i.src.startsWith("//") ? `https:${i.src}` : i.src), description: i.caption && i.caption.toLowerCase() !== i.name.toLowerCase() ? `${i.name}: ${i.caption}` : i.name }))
       .filter(i => i.url.startsWith("https://"))
       .filter((i, n, all) => all.findIndex(o => sameFile(o.url, i.url)) === n)
       .slice(0, 8);
