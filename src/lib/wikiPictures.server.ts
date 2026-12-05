@@ -36,8 +36,8 @@ async function search(host: string, subject: string, signal?: AbortSignal): Prom
   }
 }
 
-/** Up to `max` pictures; never throws. Telugu questions also try Telugu Wikipedia. */
-export async function wikiPictures(query: string, max = 3, signal?: AbortSignal): Promise<WebPicture[]> {
+/** Up to `max` distinct pictures; never throws. Telugu questions also try Telugu Wikipedia. */
+export async function wikiPictures(query: string, max = 6, signal?: AbortSignal): Promise<WebPicture[]> {
   const subject = pictureSubject(query);
   if (!subject) return [];
   const hosts = /[\u0C00-\u0C7F]/.test(subject) ? ["te.wikipedia.org", "en.wikipedia.org"] : ["en.wikipedia.org"];
@@ -48,12 +48,21 @@ export async function wikiPictures(query: string, max = 3, signal?: AbortSignal)
     const top = found[0]!;
     const title = top.description.split(" — ")[0]!;
     const more = await articlePhotos(host, title, signal);
-    return [top, ...more.filter(m => !sameFile(m.url, top.url)).map(m => ({ ...m, description: `${title} — ${m.description}`.slice(0, 300) }))].slice(0, max);
+    // Each gallery photo keeps its own name (Borra caves, Coffee museum…) so the model can put it under the matching section.
+    return [top, ...more.filter(m => !sameFile(m.url, top.url)).map(m => ({ ...m, description: `${m.description} (${title})`.slice(0, 300) }))].slice(0, max);
   }
   return [];
 }
 
-const fileOf = (u: string) => decodeURIComponent(u).split("/").find(seg => /\.(jpe?g|png|webp)$/i.test(seg))?.toLowerCase() ?? u;
+const fileOf = (u: string) => {
+  const path = decodeURIComponent(u.split("?")[0] ?? u);
+  return (path.split("/").find(seg => /\.(jpe?g|png|webp)$/i.test(seg)) ?? path).replace(/^\d+px-/, "").toLowerCase();
+};
+
+/** "File:Inside_borra_caves.jpg" → "Inside borra caves", so the model knows what each photo shows. */
+export function photoName(fileTitle: string): string {
+  return decodeURIComponent(fileTitle).replace(/^File:/i, "").replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+}
 const sameFile = (a: string, b: string) => fileOf(a) === fileOf(b);
 
 /** More photos from inside the same article (its own gallery), so the mosaic stays on one subject. */
@@ -66,11 +75,12 @@ async function articlePhotos(host: string, title: string, signal?: AbortSignal):
     const items = ((await res.json()) as { items?: Array<{ type?: string; title?: string; caption?: { text?: string }; srcset?: Array<{ src?: string }> }> }).items ?? [];
     return items
       .filter(i => i.type === "image" && i.title && !JUNK.test(i.title) && /\.(jpe?g|webp)$/i.test(i.title))
-      .map(i => ({ src: i.srcset?.[i.srcset.length - 1]?.src ?? "", caption: (i.caption?.text ?? "").replace(/\s+/g, " ").trim() }))
+      .map(i => ({ src: i.srcset?.[i.srcset.length - 1]?.src ?? "", name: photoName(i.title!), caption: (i.caption?.text ?? "").replace(/\s+/g, " ").trim() }))
       .filter(i => i.src)
-      .map(i => ({ url: i.src.startsWith("//") ? `https:${i.src}` : i.src, description: i.caption || "photo" }))
+      .map(i => ({ url: i.src.startsWith("//") ? `https:${i.src}` : i.src, description: i.caption && i.caption.toLowerCase() !== i.name.toLowerCase() ? `${i.name}: ${i.caption}` : i.name }))
       .filter(i => i.url.startsWith("https://"))
-      .slice(0, 4);
+      .filter((i, n, all) => all.findIndex(o => sameFile(o.url, i.url)) === n)
+      .slice(0, 8);
   } catch {
     return [];
   } finally {
