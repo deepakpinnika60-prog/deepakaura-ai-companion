@@ -2634,7 +2634,7 @@ function ChatMessages({
   };
 
   return (
-    <div className="mt-8 w-full max-w-2xl space-y-8 pb-64" aria-label="Conversation">
+    <div className="mt-8 w-full max-w-2xl space-y-8 pb-6" aria-label="Conversation">
       {messages.map((message, index) => {
         const isUser = message.role === "user";
         const ratingKey = message.qualityKey ?? String(message.ts);
@@ -2718,7 +2718,7 @@ function ChatMessages({
                         : <IntelligentPending key={k} />)
                     : <RichAnswer text={message.content} sources={message.sources} inlinePreviews={false} />}
                   {meetingUrl ? null : <ArtifactInlineCards artifacts={detectArtifacts(message.content)} onOpen={() => onCanvas(message.content)} />}
-                  {message.sources?.length ? <SourceCards sources={message.sources} /> : null}
+                  {message.sources?.length && message.content.trim() ? <SourceCards sources={message.sources} /> : null}
                   {message.docName && (
                     <div className="mb-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-xs text-foreground">
                       <span aria-hidden>📄</span>

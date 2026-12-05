@@ -80,12 +80,10 @@ function splitGalleries(text: string): Part[] {
 function MosaicImg({ src, alt, className }: { src: string; alt: string; className: string }) {
   const [attempt, setAttempt] = useState(0);
   if (attempt > 1) return null;
-  let domain = "";
-  try { domain = new URL(src).hostname.replace(/^www\./, ""); } catch { return null; }
+  try { new URL(src); } catch { return null; }
   return (
     <a href={src} target="_blank" rel="noopener noreferrer" title={alt} className={`relative block overflow-hidden bg-secondary/40 ${className}`}>
       <img src={attempt === 0 ? src : `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=900&output=webp`} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setAttempt((a) => a + 1)} className="h-full w-full object-cover" />
-      <span className="absolute bottom-1.5 left-1.5 rounded-full bg-background/85 px-2 py-0.5 text-[10px] font-medium text-foreground backdrop-blur-sm">{domain}</span>
     </a>
   );
 }
@@ -128,13 +126,11 @@ function linkCitations(md: string, sources?: Source[]) {
 function WebImage({ src, alt }: { src?: string | Blob; alt?: string }) {
   const [attempt, setAttempt] = useState(0);
   if (typeof src !== "string" || attempt > 1) return null;
-  let domain = "";
-  try { domain = new URL(src).hostname.replace(/^www\./, ""); } catch { return null; }
+  try { new URL(src); } catch { return null; }
   return (
-    <span className="my-3 block overflow-hidden rounded-2xl border border-border bg-secondary/30">
-      <a href={src} target="_blank" rel="noopener noreferrer" className="relative block">
-        <img src={attempt === 0 ? src : `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=1200&output=webp`} alt={alt ?? ""} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setAttempt((a) => a + 1)} className="mx-auto max-h-96 w-full object-contain" />
-        <span className="absolute bottom-2 left-2 rounded-full bg-background/85 px-2 py-0.5 text-[11px] font-medium text-foreground backdrop-blur-sm">{domain}</span>
+    <span className="my-3 block w-fit max-w-full overflow-hidden rounded-2xl border border-border">
+      <a href={src} target="_blank" rel="noopener noreferrer" className="block">
+        <img src={attempt === 0 ? src : `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=1200&output=webp`} alt={alt ?? ""} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setAttempt((a) => a + 1)} className="block h-auto max-h-96 w-auto max-w-full" />
       </a>
       {alt && <span className="block px-3 py-2 text-xs text-muted-foreground">{alt}</span>}
     </span>
