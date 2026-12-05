@@ -9,7 +9,7 @@ import { heroPicturesFirst, placeConceptPictures } from "@/lib/heroPictures";
 type Part = { kind: "cards"; items: { src: string; alt: string; text: string }[] } | { kind: "gallery"; images: { src: string; alt: string }[] } | { kind: "md"; text: string } | { kind: "think"; text: string; done: boolean } | { kind: "code"; lang: string; text: string };
 
 /** Split an answer into reasoning, runnable snippets and markdown. */
-export function splitRich(text: string): Part[] {
+export function splitRich(text: string, anchored = false): Part[] {
   const parts: Part[] = [];
   let rest = text;
   const t = rest.match(/^\s*<think>([\s\S]*?)(<\/think>|$)/i);
@@ -19,7 +19,7 @@ export function splitRich(text: string): Part[] {
   }
   // Concept-anchored answers are already laid out; only legacy answers get the hero mosaic shuffle.
   const placed = placeConceptPictures(rest);
-  rest = placed !== rest ? placed : heroPicturesFirst(rest);
+  rest = placed !== rest || anchored ? placed : heroPicturesFirst(rest);
   const re = /```(html|svg)\s*\n([\s\S]*?)```/gi;
   let last = 0;
   let m: RegExpExecArray | null;
@@ -178,10 +178,10 @@ function Artifact({ lang, code }: { lang: string; code: string }) {
   );
 }
 
-export function RichAnswer({ text, sources, inlinePreviews = true }: { text: string; sources?: Source[]; inlinePreviews?: boolean }) {
+export function RichAnswer({ text, sources, inlinePreviews = true, anchored = false }: { text: string; sources?: Source[]; inlinePreviews?: boolean; anchored?: boolean }) {
   return (
     <>
-      {splitRich(text).map((p, k) =>
+      {splitRich(text, anchored).map((p, k) =>
         p.kind === "think" ? <Thinking key={k} text={p.text} done={p.done} />
         : p.kind === "gallery" ? <Mosaic key={k} images={p.images} />
         : p.kind === "cards" ? <ThumbCards key={k} items={p.items} />

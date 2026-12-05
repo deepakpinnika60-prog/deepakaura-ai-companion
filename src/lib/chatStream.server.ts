@@ -9,7 +9,7 @@ import type { ChatMessage } from "@/lib/omniroute/router.server";
 import type { SearchResult } from "@/lib/websearch.server";
 import { answerDirective, checkMath, needsPanel, suggestedFollowups } from "@/lib/chatQuality";
 import { wantsLivePage, livePageIssues, needsAnswerReview, CANVAS_DIRECTIVE } from "@/lib/chatIntent";
-import { missingPictureMarkdown, conceptAnchor } from "@/lib/heroPictures";
+import { missingPictureMarkdown, conceptAnchor, stripConceptAnchor } from "@/lib/heroPictures";
 export { wantsLivePage } from "@/lib/chatIntent";
 
 export function streamChatResponse(opts: {
@@ -67,7 +67,7 @@ export function streamChatResponse(opts: {
         const { plan, checkCode, verify } = cognitionModule;
         const shielded = opts.messages.map((m) => ({
           role: m.role,
-          content: typeof m.content === "string" ? shield(m.content) : m.content,
+          content: typeof m.content === "string" ? shield(stripConceptAnchor(m.content)) : m.content,
         }));
         const { instantAnswer, PERSONA, scrub, createScrubber } = personaModule;
         const lastUser = [...shielded].reverse().find((m) => m.role === "user");

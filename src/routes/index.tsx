@@ -17,6 +17,7 @@ import type { Connection } from "@/components/McpApps";
 import { stripSiteCode } from "@/lib/stripSiteCode";
 import { setChatThemeActive } from "@/lib/chatTheme";
 import { RichAnswer } from "@/components/RichAnswer";
+import { placeConceptPictures, stripConceptAnchor } from "@/lib/heroPictures";
 import { ImageSketching } from "@/components/ImageSketching";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { memoryEnabled, hapticsEnabled, webSearchEnabled, librarySearchEnabled, loadPrefs, applyAccent, resolveTheme, PREFS_EVENT } from "@/lib/auraPrefs";
@@ -1676,7 +1677,8 @@ function JarvisPage() {
 
   // `force` is for explicit user actions (Read aloud, voice preview).
   // Otherwise AURA only speaks inside Live Voice / Live Vision.
-  const speak = async (text: string, force = false) => {
+  const speak = async (rawText: string, force = false) => {
+    const text = stripConceptAnchor(rawText);
     if (!voiceRepliesRef.current) return;
     if (!force && !liveModeRef.current) return;
     // Live Voice / Live Vision: free on-device voice only (no paid TTS).
@@ -2610,7 +2612,7 @@ function ChatMessages({
 
   const copyMessage = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(text.replace(/\n*<!--aura-pics [\s\S]*?-->\s*$/, ""));
+      await navigator.clipboard.writeText(stripConceptAnchor(text));
       toast.success("Copied");
     } catch {
       toast.error("Unable to copy");
@@ -2709,9 +2711,9 @@ function ChatMessages({
                     />
                   ) : null}
                   {meetingUrl ? null : hasIntelligent(message.content)
-
-                    ? splitIntelligent(message.content).map((p, k) =>
-                        p.kind === "md" ? <RichAnswer key={k} text={p.text} sources={message.sources} inlinePreviews={false} />
+                    // Concept pictures are laid out on the whole answer first, so sections split into blocks keep theirs.
+                    ? splitIntelligent(placeConceptPictures(message.content)).map((p, k) =>
+                        p.kind === "md" ? <RichAnswer key={k} text={p.text} sources={message.sources} inlinePreviews={false} anchored={placeConceptPictures(message.content) !== message.content} />
                         : p.kind === "ui" ? <IntelligentBlock key={k} block={p.block} />
                         : <IntelligentPending key={k} />)
                     : <RichAnswer text={message.content} sources={message.sources} inlinePreviews={false} />}

@@ -5,6 +5,7 @@ import jsPDF from "jspdf";
 import { AuraLogo } from "@/components/AuraMark";
 import { AuraLiveSession, type LiveConfig, type LiveState } from "@/lib/auraLive";
 import { liveMediaSource } from "@/lib/liveMedia";
+import { stripConceptAnchor } from "@/lib/heroPictures";
 
 export const PIN_KEY = "jarvis.pin";
 export const PIN_ENABLED_KEY = "jarvis.pinEnabled";
@@ -738,7 +739,7 @@ function exportPdf(messages: ExportMsg[]) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(11);
     doc.setTextColor(30, 30, 30);
-    const lines = doc.splitTextToSize(m.content || "", maxWidth);
+    const lines = doc.splitTextToSize(stripConceptAnchor(m.content || ""), maxWidth);
     for (const line of lines) {
       if (y > pageHeight - margin) {
         doc.addPage();
@@ -762,7 +763,7 @@ function copyTranscript(messages: ExportMsg[]) {
   const text = messages
     .map(
       (m) =>
-        `${m.role === "user" ? "You" : "AURA"} [${new Date(m.ts).toLocaleTimeString()}]: ${m.content}`,
+        `${m.role === "user" ? "You" : "AURA"} [${new Date(m.ts).toLocaleTimeString()}]: ${stripConceptAnchor(m.content)}`,
     )
     .join("\n\n");
   return navigator.clipboard.writeText(text);

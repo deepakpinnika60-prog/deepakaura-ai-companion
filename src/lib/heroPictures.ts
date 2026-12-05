@@ -52,6 +52,8 @@ export function titleMatches(concept: string, title: string): boolean {
 
 export type ConceptPicture = { role: "hero" | "diagram" | "card"; concept: string; url: string; caption: string };
 const ANCHOR = /\n*<!--aura-pics (\[[\s\S]*?\])-->\s*$/;
+/** Removes the hidden picture-layout marker (copy, speech, export, model history). */
+export const stripConceptAnchor = (text: string) => text.replace(ANCHOR, "");
 
 /** Trailing hidden marker carrying concept pictures the answer did not embed; the page places them. */
 export function conceptAnchor(_answer: string, pics: ConceptPicture[]): string {
