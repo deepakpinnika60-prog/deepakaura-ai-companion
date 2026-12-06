@@ -1,4 +1,6 @@
 # Tasks
+- [x] Prompt-general app quality upgrade: domain-specific planning/design, executable workflow checks at phone/desktop sizes, isolated cloud simulation, persistence reload checks and evidence-based repair; fixed blocked form submit events across runners/previews while retaining CSP and opaque origin.
+- [ ] Live generated-app verification across unrelated prompts: blocked by dedicated coding service HTTP 429 and fallback model HTTP 404. Controlled-provider pipeline repair and real private cloud write/reload readback passed; not AI output certification.
 - [x] App planning, independent review, isolated startup checks, one repair, native-dialog rejection, private cloud data bridge; signed-in cloud CRUD/readback tested (generated app required manual repair).
 - [x] Dedicated-coder per-model quota fallback with separate coding/chat cooldowns; ordinary chatbot credentials remain protected.
 - [x] Record a truthful remaining-requirements and verification ledger; audit coverage is partial, not repository-wide certification; MAX untouched.

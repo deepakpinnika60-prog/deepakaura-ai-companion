@@ -88,6 +88,7 @@ export function streamChatResponse(opts: {
           const { planAppBuild, briefDirective } = await import("./appBuild.server");
           const brief = await planAppBuild({ question, signal, tier: opts.tier ?? "ultra" });
           appContract = briefDirective(brief);
+          send({ type: "app-tests", tests: brief.scenarios });
           send({ type: "status", text: "Building the planned app…" });
         }
         let panel = "";

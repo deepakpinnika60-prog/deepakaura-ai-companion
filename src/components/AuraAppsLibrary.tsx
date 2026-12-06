@@ -19,7 +19,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { auraAppsAction } from "@/lib/auraApps.functions";
 import { generateApp } from "@/lib/auraAppGeneration";
-import { appDocument, isRunnableApp } from "@/lib/auraApps";
+import { APP_SANDBOX, appDocument, isRunnableApp } from "@/lib/auraApps";
 import { APP_STARTERS } from "@/lib/appBuilder";
 export function AuraAppsLibrary({ uid }: { uid: string }) {
   const action = useServerFn(auraAppsAction),
@@ -278,7 +278,7 @@ function AppThumbnail({ title, content, live }: { title: string; content: string
           aria-hidden
           tabIndex={-1}
           loading="lazy"
-          sandbox="allow-scripts"
+          sandbox={APP_SANDBOX}
           referrerPolicy="no-referrer"
           srcDoc={appDocument(content, {}, "thumbnail")}
           className="pointer-events-none absolute left-0 top-0 h-[400%] w-[400%] origin-top-left scale-25 border-0"

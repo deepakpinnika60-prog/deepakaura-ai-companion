@@ -3,7 +3,7 @@ const mocks = vi.hoisted(() => ({ stream: vi.fn() }));
 vi.mock("./auraFleet.server", () => ({ fleetStream: mocks.stream }));
 import { parseAppBrief, planAppBuild } from "./appBuild.server";
 import { checkCode } from "./auraCognition.server";
-const brief = { name: "Expense ledger", screens: ["Ledger", "Edit expense"], workflows: ["Add 125 then delete it"], state: ["expenses"], tests: ["Add 125 and 75; total is 200"] };
+const brief = { name: "Expense ledger", screens: ["Ledger", "Edit expense"], workflows: ["Add 125 then delete it"], state: ["expenses"], tests: ["Add 125 and 75; total is 200"], scenarios: [{ name: "Add expense", steps: [{ action: "fill", selector: "#amount", value: "125" }, { action: "click", selector: "#add" }, { action: "text", selector: "#total", value: "125" }], reload: [], offline: false }] };
 describe("app planning handoff", () => {
   it("rejects native confirmation calls which cannot work in the isolated runner", () => {
     expect(checkCode('```html app.html\n<html><script>if(confirm("Delete?")) remove();</script></html>\n```')).toContain("Native alert/confirm/prompt dialogs are blocked in the app sandbox. Use an accessible in-app dialog instead.");
@@ -18,5 +18,18 @@ describe("app planning handoff", () => {
     mocks.stream.mockImplementation(async function* () { yield JSON.stringify(brief); });
     expect(await planAppBuild({ question: "build an expense app", tier: "lite", signal: new AbortController().signal })).toEqual(brief);
     expect(mocks.stream.mock.calls.at(-1)?.[0]).toMatchObject({ task: "code", tier: "lite" });
+  });
+  it("refuses a plan without executable results instead of saving an untested app", async () => {
+    mocks.stream.mockImplementation(async function* () { yield JSON.stringify({ ...brief, scenarios: [] }); });
+    await expect(planAppBuild({ question: "build a ledger", tier: "lite", signal: new AbortController().signal })).rejects.toThrow("executable workflow checks");
+  });
+  it("repairs malformed planner output once with actual schema feedback", async () => {
+    let call = 0;
+    mocks.stream.mockImplementation(async function* () { yield ++call === 1 ? JSON.stringify({ ...brief, screens: [{ title: "Ledger" }] }) : JSON.stringify(brief); });
+    const start = mocks.stream.mock.calls.length;
+    expect(await planAppBuild({ question: "build a ledger", tier: "lite", signal: new AbortController().signal })).toEqual(brief);
+    expect(mocks.stream.mock.calls.length - start).toBe(2);
+    expect(mocks.stream.mock.calls.at(-1)?.[0].jsonOutput).toBe(true);
+    expect(mocks.stream.mock.calls.at(-1)?.[0].messages.at(-1).content).toContain("screens.0");
   });
 });

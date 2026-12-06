@@ -27,6 +27,16 @@ describe("app builder", () => {
 });
 
 describe("fleet continuation", () => {
+  it("uses JSON mode only when a planner explicitly requests it and only the dedicated coding key", async () => {
+    vi.stubEnv("GEMINI_CODER_API_KEY", "dedicated-test");
+    vi.stubEnv("GEMINI_CODER_MODELS", "gemini-test");
+    const request = vi.fn(async (_url: string, _init: RequestInit) => new Response('data: {"choices":[{"delta":{"content":"{}"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n'));
+    vi.stubGlobal("fetch", request);
+    for await (const _ of fleetStream({ tier: "ultra", task: "code", messages: [{ role: "user", content: "Return JSON" }], jsonOutput: true, maxTokens: 20, signal: new AbortController().signal })) { /* collect */ }
+    const init = request.mock.calls[0]?.[1];
+    expect(JSON.parse(String(init?.body)).response_format).toEqual({ type: "json_object" });
+    expect(init?.headers).toMatchObject({ Authorization: "Bearer dedicated-test" });
+  });
   it("continues an answer that stopped at max_tokens instead of cutting it off", async () => {
     vi.stubEnv("GROQ_API_KEY", "groq-test");
     const bodies: string[] = [];

@@ -6,7 +6,7 @@ import { auraAppsAction } from "@/lib/auraApps.functions";
 import { Button } from "@/components/ui/button";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { type ChatArtifact } from "@/lib/chatArtifacts";
-import { appDocument, appStateKey, validAppState, type AppState } from "@/lib/auraApps";
+import { APP_SANDBOX, appDocument, appStateKey, validAppState, type AppState } from "@/lib/auraApps";
 import { toast } from "sonner";
 import { appendRevision, type ArtifactRevision } from "@/lib/artifactVersions";
 
@@ -81,7 +81,7 @@ export function ChatArtifacts({ artifacts, onClose, onSave }: { artifacts: ChatA
     </div>}
     <div className="min-h-0 flex-1 overflow-auto p-3">
       {active.url ? active.mime?.startsWith("image/") ? <img src={active.url} alt={active.name} className="h-auto w-full rounded-lg border border-border object-contain" /> : <Button variant="outline" onClick={() => void download()}><Download />{active.name}</Button>
-        : mode === "preview" && preview && content ? <iframe ref={previewFrame} key={`${reload}-${content}`} title="Canvas live preview" sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={appDocument(content, appState.current, previewChannel)} className="block h-full min-h-[70dvh] w-full rounded-lg border border-border bg-background lg:min-h-64" />
+        : mode === "preview" && preview && content ? <iframe ref={previewFrame} key={`${reload}-${content}`} title="Canvas live preview" sandbox={APP_SANDBOX} referrerPolicy="no-referrer" srcDoc={appDocument(content, appState.current, previewChannel)} className="block h-full min-h-[70dvh] w-full rounded-lg border border-border bg-background lg:min-h-64" />
         : mode === "edit" ? <textarea aria-label="Artifact editor" value={content} onChange={e => setContent(e.target.value)} className="h-full min-h-64 w-full resize-none rounded-lg border border-input bg-card p-3 font-mono text-sm leading-6 text-foreground outline-hidden focus:ring-1 focus:ring-ring" />
         : <MessageResponse>{active.language === "markdown" ? content : `\`\`\`${active.language}\n${content}\n\`\`\``}</MessageResponse>}
     </div>

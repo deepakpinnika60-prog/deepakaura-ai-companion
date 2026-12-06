@@ -2,6 +2,9 @@ import { previewDocument, detectArtifacts } from "./chatArtifacts";
 
 export type AppState = Record<string, string>;
 export const APP_STATE_LIMIT = 1024 * 1024;
+// Allow submit events; CSP form-action 'none' still blocks every real submission.
+// Never add allow-same-origin, popups or top-navigation.
+export const APP_SANDBOX = "allow-scripts allow-forms";
 export function isRunnableApp(content: string): boolean {
   return /<(?:html|body|svg)\b/i.test(content) && !/^```/.test(content.trim());
 }

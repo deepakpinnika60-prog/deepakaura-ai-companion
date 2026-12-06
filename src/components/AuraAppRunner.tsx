@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { auraAppsAction } from "@/lib/auraApps.functions";
-import { appDocument, appStateKey, validAppState, type AppState } from "@/lib/auraApps";
+import { APP_SANDBOX, appDocument, appStateKey, validAppState, type AppState } from "@/lib/auraApps";
 import { generateApp } from "@/lib/auraAppGeneration";
 import { authHeaders } from "@/lib/authHeaders";
 import { appDataCall } from "@/lib/appData";
@@ -185,7 +185,7 @@ export function AuraAppRunner({ uid, id }: { uid: string; id: string }) {
     abort.current = controller;
     const timer = setTimeout(() => controller.abort(), 360000);
     try {
-      const result = await generateApp(prompt, controller.signal, setStatus, app);
+      const result = await generateApp(prompt, controller.signal, setStatus, app, state.current);
       await save(result.content);
       setPrompt("");
       setSheet(null);
@@ -323,7 +323,7 @@ export function AuraAppRunner({ uid, id }: { uid: string; id: string }) {
           <iframe
             ref={frame}
             title={app.title}
-            sandbox="allow-scripts"
+            sandbox={APP_SANDBOX}
             referrerPolicy="no-referrer"
             srcDoc={document}
             className="block h-full w-full border-0"
