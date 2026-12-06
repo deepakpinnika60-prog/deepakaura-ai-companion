@@ -85,6 +85,39 @@ export type Database = {
         }
         Relationships: []
       }
+      aura_app_data: {
+        Row: {
+          app_id: string
+          key: string
+          updated_at: string
+          user_id: string
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          app_id: string
+          key: string
+          updated_at?: string
+          user_id: string
+          value: NonNullable<Json>
+        }
+        Update: {
+          app_id?: string
+          key?: string
+          updated_at?: string
+          user_id?: string
+          value?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aura_app_data_app_id_fkey"
+            columns: ["app_id"]
+            isOneToOne: false
+            referencedRelation: "aura_canvases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       aura_canvas_versions: {
         Row: {
           canvas_id: string

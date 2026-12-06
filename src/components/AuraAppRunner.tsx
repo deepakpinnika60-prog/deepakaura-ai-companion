@@ -24,6 +24,7 @@ import { auraAppsAction } from "@/lib/auraApps.functions";
 import { appDocument, appStateKey, validAppState, type AppState } from "@/lib/auraApps";
 import { generateApp } from "@/lib/auraAppGeneration";
 import { authHeaders } from "@/lib/authHeaders";
+import { appDataCall } from "@/lib/appData";
 type InstallEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: string }>;
@@ -118,6 +119,24 @@ export function AuraAppRunner({ uid, id }: { uid: string; id: string }) {
           }
         })();
       }
+      if (event.data.type === "data" && Number.isSafeInteger(event.data.id)) {
+        const target = frame.current?.contentWindow;
+        const requestId = event.data.id;
+        const input = appDataCall(id, event.data);
+        const reply = (body: { result?: unknown; error?: string }) =>
+          target?.postMessage({ auraApp: channel, type: "dataResult", id: requestId, ...body }, "*");
+        if (!input) { reply({ error: "Invalid app data request." }); return; }
+        void (async () => {
+          try {
+            const res = await fetch("/api/app-data", {
+              method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+              body: JSON.stringify(input),
+            });
+            const response = await res.json() as { result?: unknown; error?: string };
+            reply(res.ok ? { result: response.result } : { error: response.error ?? "App data is unavailable." });
+          } catch { reply({ error: "App data is unavailable. Check your connection." }); }
+        })();
+      }
       if (event.data.type === "ready") setReady(true);
       if (event.data.type === "error")
         setError(
@@ -131,7 +150,7 @@ export function AuraAppRunner({ uid, id }: { uid: string; id: string }) {
   }, [uid, id, channel]);
   // Only the initial snapshot is passed to the frame; state changes must not reload it.
   const document = useMemo(
-    () => (app && snapshot ? appDocument(app.content, snapshot, channel) : ""),
+    () => (app && snapshot ? appDocument(app.content, snapshot, channel, true) : ""),
     [app?.content, snapshot, channel],
   );
   if (!app) return null;
@@ -164,7 +183,7 @@ export function AuraAppRunner({ uid, id }: { uid: string; id: string }) {
     setStatus("Updating your app…");
     const controller = new AbortController();
     abort.current = controller;
-    const timer = setTimeout(() => controller.abort(), 150000);
+    const timer = setTimeout(() => controller.abort(), 360000);
     try {
       const result = await generateApp(prompt, controller.signal, setStatus, app);
       await save(result.content);

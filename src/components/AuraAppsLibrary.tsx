@@ -53,7 +53,7 @@ export function AuraAppsLibrary({ uid }: { uid: string }) {
     setStatus("Building your app…");
     const abort = new AbortController();
     controller.current = abort;
-    const timer = setTimeout(() => abort.abort(), 150000);
+    const timer = setTimeout(() => abort.abort(), 360000);
     try {
       const artifact = await generateApp(prompt, abort.signal, setStatus);
       setStatus("Saving your app…");
@@ -140,7 +140,7 @@ export function AuraAppsLibrary({ uid }: { uid: string }) {
             {busy && (
               <p role="status" className="mt-2 flex items-center gap-2 px-1 text-sm text-primary">
                 <Loader2 className="size-4 animate-spin" />
-                {status} Big apps take up to two minutes.
+                {status}
               </p>
             )}
             {error && (

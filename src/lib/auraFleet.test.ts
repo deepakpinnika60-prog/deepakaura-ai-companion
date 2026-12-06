@@ -43,6 +43,33 @@ describe("CrowLLM last-resort backup", () => {
 });
 
 describe("separate coding credential", () => {
+  it("falls back across Gemini model quotas while retaining the dedicated coding key", async () => {
+    vi.stubEnv("GEMINI_CODER_API_KEY", "coder-only");
+    vi.stubEnv("GEMINI_API_KEY", "never-spend-chat");
+    const models: string[] = [], keys: string[] = [];
+    const request = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { model: string };
+      models.push(body.model); keys.push(new Headers(init.headers).get("Authorization") ?? "");
+      return models.length === 1 ? new Response("quota", { status: 429 }) : new Response('data: {"choices":[{"delta":{"content":"working code"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n');
+    });
+    vi.stubGlobal("fetch", request);
+    let result = "";
+    for await (const text of fleetStream({ task: "code", tier: "ultra", messages: [], maxTokens: 100, signal: new AbortController().signal })) result += text;
+    expect(result).toBe("working code");
+    expect(models).toEqual(["gemini-3-flash-preview", "gemini-2.5-pro"]);
+    expect(keys).toEqual(["Bearer coder-only", "Bearer coder-only"]);
+  });
+  it("does not let a coding model's cooldown suppress the ordinary chat credential", async () => {
+    vi.stubEnv("GEMINI_CODER_API_KEY", "coder-only"); vi.stubEnv("GEMINI_API_KEY", "chat-only");
+    vi.stubEnv("GEMINI_CODER_MODELS", "gemini-3-flash-preview");
+    const request = vi.fn(async (_url: string, init: RequestInit) => new Headers(init.headers).get("Authorization") === "Bearer coder-only"
+      ? new Response("quota", { status: 429 }) : new Response('data: {"choices":[{"delta":{"content":"reasoned answer"}}]}\n\ndata: [DONE]\n'));
+    vi.stubGlobal("fetch", request);
+    await expect((async () => { for await (const _ of fleetStream({ task: "code", messages: [], maxTokens: 100, signal: new AbortController().signal })) {} })()).rejects.toThrow("coding agent");
+    let answer = "";
+    for await (const text of fleetStream({ task: "reasoning", messages: [], maxTokens: 100, signal: new AbortController().signal })) answer += text;
+    expect(answer).toBe("reasoned answer"); expect(request).toHaveBeenCalledTimes(2);
+  });
   it("does not use the Ultra coding or chat credential for Lite coding", async () => {
     vi.stubEnv("GEMINI_CODER_API_KEY", "ultra-code"); vi.stubEnv("LITE_GEMINI_CODER_API_KEY", ""); vi.stubEnv("LITE_GEMINI_API_KEY", "lite-chat");
     const request = vi.fn(); vi.stubGlobal("fetch", request);

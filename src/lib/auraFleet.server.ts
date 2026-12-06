@@ -166,6 +166,11 @@ export function cooldownMs(status: number, retryAfter: string | null, now = Date
 }
 export function resetFleetCooldowns() { cooldowns.clear(); }
 export function codingAvailable(tier: "lite" | "ultra") { return !!PROVIDERS.gemini?.key("code", tier); }
+/** Model quotas differ; every coding attempt still uses the dedicated coding key. */
+export function codingModels(tier: "lite" | "ultra"): string[] {
+  const configured = env("GEMINI_CODER_MODELS", tier)?.split(",").map(v => v.trim()).filter(v => /^gemini-[a-z0-9.-]+$/.test(v));
+  return [...new Set(configured?.length ? configured : ["gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash"])];
+}
 
 /** Streams text deltas from the best available provider, failing over on error. */
 export async function* fleetStream(opts: {
@@ -189,17 +194,18 @@ export async function* fleetStream(opts: {
     throw new Error("AURA coding agent is unavailable. Please retry; the chatbot key was not used.");
   }
   const crowMessages = crowFallbackMessages(opts.messages, task);
-  const ladder = task === "code" ? ["gemini"] : [...ORDER[task], ...(crowMessages ? ["crowllm"] : [])];
+  const ladder = task === "code"
+    ? codingModels(tier).map(model => ({ id: "gemini", model }))
+    : [...ORDER[task], ...(crowMessages ? ["crowllm"] : [])].map(id => ({ id, model: PROVIDERS[id]?.model(task) ?? "" }));
 
   // Text already shown to the user when a provider died mid-answer; the next provider continues from it.
   let carried = "";
-  for (const id of ladder) {
+  for (const { id, model } of ladder) {
     const p = PROVIDERS[id];
     if (!p || (carried && id === "crowllm")) continue;
     const key = p.key(task, tier);
     const url = p.url(tier);
-    const model = p.model(task);
-    const cooldownKey = `${tier}:${id}:${model}`;
+    const cooldownKey = `${tier}:${id}:${task === "code" ? "coder" : "chat"}:${model}`;
     if ((cooldowns.get(cooldownKey) ?? 0) > Date.now()) continue;
     if (!key || !url) continue;
     const ctl = new AbortController();
@@ -257,7 +263,7 @@ export async function* fleetStream(opts: {
               if (fr) finish = fr;
               const d = filterReasoning(j.choices?.[0]?.delta?.content ?? "");
               if (!d) continue;
-              if (!emitted) { emitted = true; firstMs = Date.now() - started; clearTimeout(firstByte); opts.onModel?.({ provider: id, model: p.model(task) }); }
+              if (!emitted) { emitted = true; firstMs = Date.now() - started; clearTimeout(firstByte); opts.onModel?.({ provider: id, model }); }
               soFar += d;
               yield d;
             } catch {

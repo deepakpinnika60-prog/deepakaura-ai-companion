@@ -97,7 +97,7 @@ export const Route = createFileRoute("/api/jarvis-chat")({
           appBuild?: boolean;
         };
         const { recent, digest } = compressHistory(Array.isArray(body.messages) ? body.messages : []);
-        const history = capHistory(recent);
+        const history = capHistory(recent, 40, body.appBuild ? 180000 : 32000);
         if (!history.length) return Response.json({ error: "Message missing or too large." }, { status: 413 });
         // Signed-in users get full access; guests get a small server-enforced
         // daily trial of plain AURA Lite text chat (no images, research or paid models).
@@ -105,7 +105,7 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         const signedIn = await getRequestUser(request);
         if (!signedIn) {
           const guestImage = history.some((m) => Array.isArray(m.content));
-          if (guestImage || body.thinking || body.dataInput || (body.auraModel && body.auraModel !== "AURA Lite") || body.voice) {
+          if (guestImage || body.thinking || body.dataInput || body.appBuild || (body.auraModel && body.auraModel !== "AURA Lite") || body.voice) {
             return Response.json({ error: "Sign in to use this feature." }, { status: 401 });
           }
           if (!(await consumeGuestChat(request))) {
@@ -311,6 +311,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             messages: fullMessages,
             sources,
             maxTokens: appBuild ? 24000 : body.thinking ? 8192 : 4096,
+            appBuild,
             ...(appBuild ? { deadlineMs: 110_000 } : {}),
             thinking: body.thinking === true,
             signal: request.signal,

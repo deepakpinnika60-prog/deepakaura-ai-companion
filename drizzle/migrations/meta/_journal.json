@@ -36,6 +36,13 @@
       "when": 1796537298349,
       "tag": "0004_create_provider_events",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796540122007,
+      "tag": "0005_aura_app_private_data",
+      "breakpoints": true
     }
   ]
 }

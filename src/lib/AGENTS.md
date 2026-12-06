@@ -1,4 +1,7 @@
 # src/lib rules
+- App builds use typed Fleet planning plus syntax checks; My Apps performs an opaque-frame startup/phone-layout check and one repair before saving, never claiming full gameplay verification from that smoke test.
+- Generated-app cloud CRUD goes through owner-checked /api/app-data and the runner-bound aura.data bridge; inline previews never receive cloud access or session tokens.
+- Coding model fallback uses GEMINI_CODER_MODELS (tier-prefixed for Lite) and the dedicated key; cooldowns separate coding from chat credentials to avoid cross-quota suppression.
 - MAX fact check (maxCore factCheck) is a deterministic figure match against step outputs, computed on the page — no AI verdict to hallucinate.
 - MAX app actions (proposeAppActions) only suggest; nothing changes an account until the user taps Approve, which runs through /api/mcp/run.
 - MAX alerts are in-app (home banner on open, browser Notification) plus Firebase phone push; Telegram linking is hidden from the UI (server code kept for already-linked chats).

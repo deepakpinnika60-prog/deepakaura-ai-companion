@@ -19,6 +19,7 @@ import { Route as MeetingsRouteImport } from './routes/meetings'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ApiAiHealthRouteImport } from './routes/api/ai-health'
 import { Route as ApiAppAiRouteImport } from './routes/api/app-ai'
+import { Route as ApiAppDataRouteImport } from './routes/api/app-data'
 import { Route as ApiAuthOtpRouteImport } from './routes/api/auth-otp'
 import { Route as ApiBrainStatusRouteImport } from './routes/api/brain-status'
 import { Route as ApiChatMailRouteImport } from './routes/api/chat-mail'
@@ -104,6 +105,11 @@ const ApiAiHealthRoute = ApiAiHealthRouteImport.update({
 const ApiAppAiRoute = ApiAppAiRouteImport.update({
   id: '/api/app-ai',
   path: '/api/app-ai',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAppDataRoute = ApiAppDataRouteImport.update({
+  id: '/api/app-data',
+  path: '/api/app-data',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthOtpRoute = ApiAuthOtpRouteImport.update({
@@ -304,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/app-ai': typeof ApiAppAiRoute
+  '/api/app-data': typeof ApiAppDataRoute
   '/api/auth-otp': typeof ApiAuthOtpRoute
   '/api/brain-status': typeof ApiBrainStatusRoute
   '/api/chat-mail': typeof ApiChatMailRoute
@@ -352,6 +359,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/app-ai': typeof ApiAppAiRoute
+  '/api/app-data': typeof ApiAppDataRoute
   '/api/auth-otp': typeof ApiAuthOtpRoute
   '/api/brain-status': typeof ApiBrainStatusRoute
   '/api/chat-mail': typeof ApiChatMailRoute
@@ -401,6 +409,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/app-ai': typeof ApiAppAiRoute
+  '/api/app-data': typeof ApiAppDataRoute
   '/api/auth-otp': typeof ApiAuthOtpRoute
   '/api/brain-status': typeof ApiBrainStatusRoute
   '/api/chat-mail': typeof ApiChatMailRoute
@@ -451,6 +460,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/api/ai-health'
     | '/api/app-ai'
+    | '/api/app-data'
     | '/api/auth-otp'
     | '/api/brain-status'
     | '/api/chat-mail'
@@ -499,6 +509,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/api/ai-health'
     | '/api/app-ai'
+    | '/api/app-data'
     | '/api/auth-otp'
     | '/api/brain-status'
     | '/api/chat-mail'
@@ -547,6 +558,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/api/ai-health'
     | '/api/app-ai'
+    | '/api/app-data'
     | '/api/auth-otp'
     | '/api/brain-status'
     | '/api/chat-mail'
@@ -596,6 +608,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ApiAiHealthRoute: typeof ApiAiHealthRoute
   ApiAppAiRoute: typeof ApiAppAiRoute
+  ApiAppDataRoute: typeof ApiAppDataRoute
   ApiAuthOtpRoute: typeof ApiAuthOtpRoute
   ApiBrainStatusRoute: typeof ApiBrainStatusRoute
   ApiChatMailRoute: typeof ApiChatMailRoute
@@ -704,6 +717,13 @@ declare module '@tanstack/react-router' {
       path: '/api/app-ai'
       fullPath: '/api/app-ai'
       preLoaderRoute: typeof ApiAppAiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app-data': {
+      id: '/api/app-data'
+      path: '/api/app-data'
+      fullPath: '/api/app-data'
+      preLoaderRoute: typeof ApiAppDataRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth-otp': {
@@ -972,6 +992,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ApiAiHealthRoute: ApiAiHealthRoute,
   ApiAppAiRoute: ApiAppAiRoute,
+  ApiAppDataRoute: ApiAppDataRoute,
   ApiAuthOtpRoute: ApiAuthOtpRoute,
   ApiBrainStatusRoute: ApiBrainStatusRoute,
   ApiChatMailRoute: ApiChatMailRoute,
