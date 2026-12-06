@@ -349,6 +349,49 @@ export type Database = {
         }
         Relationships: []
       }
+      aura_provider_events: {
+        Row: {
+          continuations: number
+          created_at: string
+          first_ms: number | null
+          id: string
+          model: string
+          outcome: string
+          provider: string
+          status: number | null
+          task: string
+          tier: string
+          total_ms: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          continuations?: number
+          created_at?: string
+          first_ms?: number | null
+          id?: string
+          model: string
+          outcome: string
+          provider: string
+          status?: number | null
+          task: string
+          tier: string
+          total_ms?: number | null
+        }
+        Update: {
+          continuations?: number
+          created_at?: string
+          first_ms?: number | null
+          id?: string
+          model?: string
+          outcome?: string
+          provider?: string
+          status?: number | null
+          task?: string
+          tier?: string
+          total_ms?: number | null
+        }
+        Relationships: []
+      }
       aura_scheduled_tasks: {
         Row: {
           body: string

@@ -191,9 +191,11 @@ export async function* fleetStream(opts: {
   const crowMessages = crowFallbackMessages(opts.messages, task);
   const ladder = task === "code" ? ["gemini"] : [...ORDER[task], ...(crowMessages ? ["crowllm"] : [])];
 
+  // Text already shown to the user when a provider died mid-answer; the next provider continues from it.
+  let carried = "";
   for (const id of ladder) {
     const p = PROVIDERS[id];
-    if (!p) continue;
+    if (!p || (carried && id === "crowllm")) continue;
     const key = p.key(task, tier);
     const url = p.url(tier);
     const model = p.model(task);
@@ -208,12 +210,16 @@ export async function* fleetStream(opts: {
     const deadline = setTimeout(() => ctl.abort(), opts.deadlineMs ?? (opts.thinking ? 90_000 : 60_000));
     let emitted = false;
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    let soFar = "";
     try {
       // A reply cut off by max_tokens is continued on the same provider (at most twice) instead of silently ending mid-sentence.
-      let soFar = "";
       let rejected = false;
+      const started = Date.now();
+      let firstMs: number | null = null;
+      let parts = 0;
       for (let part = 0; part < 3; part++) {
-        const msgs = id === "crowllm" ? crowMessages : part === 0 ? flat : [...flat, { role: "assistant", content: soFar }, { role: "user", content: "Continue exactly where you stopped. Do not repeat anything or add any preface." }];
+        const prefix = carried + soFar;
+        const msgs = id === "crowllm" ? crowMessages : !prefix ? flat : [...flat, { role: "assistant", content: prefix }, { role: "user", content: "Continue exactly where you stopped. Do not repeat anything or add any preface." }];
         const res = await fetch(url, {
           method: "POST",
           signal: ctl.signal,
@@ -251,7 +257,7 @@ export async function* fleetStream(opts: {
               if (fr) finish = fr;
               const d = filterReasoning(j.choices?.[0]?.delta?.content ?? "");
               if (!d) continue;
-              if (!emitted) { emitted = true; clearTimeout(firstByte); opts.onModel?.({ provider: id, model: p.model(task) }); }
+              if (!emitted) { emitted = true; firstMs = Date.now() - started; clearTimeout(firstByte); opts.onModel?.({ provider: id, model: p.model(task) }); }
               soFar += d;
               yield d;
             } catch {
@@ -262,16 +268,20 @@ export async function* fleetStream(opts: {
         const tail = filterReasoning("", true);
         if (tail) { emitted = true; soFar += tail; yield tail; }
         reader = undefined;
+        parts = part;
         if (!emitted || finish !== "length" || id === "crowllm" || opts.signal.aborted) break;
       }
-      if (emitted) return;
+      if (emitted) { logAttempt({ tier, task, provider: id, model, outcome: carried ? "resumed" : "ok", firstMs, totalMs: Date.now() - started, continuations: parts }); return; }
+      logAttempt({ tier, task, provider: id, model, outcome: rejected ? "rejected" : "empty", firstMs: null, totalMs: Date.now() - started, continuations: 0 });
       if (rejected) continue;
       cooldowns.set(cooldownKey, Date.now() + 15_000);
     } catch (err) {
       if (opts.signal.aborted) throw err;
       console.warn(`[fleet] ${id} failed`, err instanceof Error ? err.message : err);
       cooldowns.set(cooldownKey, Date.now() + 15_000);
-      if (emitted) throw new Error("Response interrupted. Please retry; the partial answer is incomplete.");
+      logAttempt({ tier, task, provider: id, model, outcome: emitted ? "interrupted" : "failed", firstMs: null, totalMs: 0, continuations: 0 });
+      if (emitted) { carried += soFar; emitted = false; }
+      if (carried && id === "crowllm") throw new Error("Response interrupted. Please retry; the partial answer is incomplete.");
     } finally {
       clearTimeout(deadline);
       await reader?.cancel().catch(() => {});
@@ -279,6 +289,7 @@ export async function* fleetStream(opts: {
       opts.signal.removeEventListener("abort", onAbort);
     }
   }
+  if (carried) throw new Error("Response interrupted. Please retry; the partial answer is incomplete.");
   void providerAlert("ALL", task, 0, "All providers failed for this request");
   throw new Error(task === "code" ? "AURA coding agent is unavailable. Please retry; the chatbot key was not used." : "AURA providers are temporarily unavailable. Please retry.");
 }
@@ -350,4 +361,12 @@ export async function fleetMashup(query: string, signal: AbortSignal, tier: "lit
     }
   });
   return (await Promise.all(jobs)).filter((x): x is { lens: string; provider: string; text: string } => !!x);
+}
+
+/** Private provider log (no message text, no user id) so failures, speed and continuations are measurable. */
+function logAttempt(e: { tier: string; task: string; provider: string; model: string; outcome: string; firstMs: number | null; totalMs: number; continuations: number; status?: number }) {
+  if (process.env["VITEST"]) return;
+  void import("@/integrations/supabase/client.server")
+    .then(({ supabaseAdmin }) => supabaseAdmin.from("aura_provider_events").insert({ tier: e.tier, task: e.task, provider: e.provider, model: e.model.slice(0, 150), outcome: e.outcome, status: e.status ?? null, first_ms: e.firstMs, total_ms: e.totalMs, continuations: e.continuations }))
+    .catch(() => {});
 }

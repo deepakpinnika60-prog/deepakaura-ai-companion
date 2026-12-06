@@ -41,4 +41,21 @@ describe("fleet continuation", () => {
     expect(bodies).toHaveLength(2);
     expect(bodies[1]).toContain("Continue exactly where you stopped");
   });
+  it("resumes on the next provider when one dies mid-answer", async () => {
+    vi.stubEnv("GROQ_API_KEY", "groq-test");
+    vi.stubEnv("GEMINI_API_KEY", "gemini-test");
+    const bodies: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      bodies.push(String(init.body));
+      if (url.includes("groq")) return new Response(new ReadableStream({
+        start(c) { c.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Part one "}}]}\n')); },
+        pull(c) { c.error(new Error("disconnected")); },
+      }));
+      return new Response('data: {"choices":[{"delta":{"content":"part two"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n');
+    }));
+    let out = "";
+    for await (const t of fleetStream({ tier: "ultra", task: "general", messages: [{ role: "user", content: "tell me a long thing" }], maxTokens: 50, signal: new AbortController().signal })) out += t;
+    expect(out).toBe("Part one part two");
+    expect(bodies[1]).toContain("Part one");
+  });
 });
