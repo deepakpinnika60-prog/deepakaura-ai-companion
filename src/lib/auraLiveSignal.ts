@@ -98,7 +98,11 @@ export const RECONNECT_WINDOW_MS = 30000;
 export class FrameSampler {
   private previous: Uint8ClampedArray | null = null;
   private last = 0;
+  private noise = 1;
+  changed = false;
   shouldSend(pixels: Uint8ClampedArray, now: number, force = false): boolean {
+    this.changed = false;
+    if (!pixels.length || (this.previous && now - this.last < 1000)) return false;
     let difference = 0;
     if (this.previous?.length === pixels.length)
       for (let i = 0; i < pixels.length; i += 4)
@@ -107,7 +111,11 @@ export class FrameSampler {
           Math.abs((pixels[i + 1] ?? 0) - (this.previous[i + 1] ?? 0)) +
           Math.abs((pixels[i + 2] ?? 0) - (this.previous[i + 2] ?? 0));
     const change = difference / Math.max(1, (pixels.length / 4) * 3);
-    if (force || !this.previous || change > 7 || now - this.last >= 2000) {
+    // Learn camera sensor noise from low-change observations; compare against
+    // the last sent image, so small cumulative movement is not lost.
+    this.changed = !this.previous || pixels.length !== this.previous.length || change > Math.max(2, this.noise * 3);
+    if (!this.changed) this.noise = this.noise * 0.9 + change * 0.1;
+    if (force || this.changed || now - this.last >= 2000) {
       this.previous = new Uint8ClampedArray(pixels);
       this.last = now;
       return true;
@@ -117,6 +125,8 @@ export class FrameSampler {
   reset() {
     this.previous = null;
     this.last = 0;
+    this.noise = 1;
+    this.changed = false;
   }
 }
 export class PlaybackClock {
@@ -126,7 +136,8 @@ export class PlaybackClock {
   schedule(now: number, duration: number): number {
     if (this.arrived && now > this.next) this.delay = Math.min(0.2, this.delay + 0.015);
     else this.delay = Math.max(0.08, this.delay - 0.002);
-    const start = Math.max(this.next, now + this.delay);
+    // Buffer only at start/underrun, not before every chunk in an active turn.
+    const start = this.next > now ? this.next : now + this.delay;
     this.next = start + duration;
     this.arrived = now;
     return start;

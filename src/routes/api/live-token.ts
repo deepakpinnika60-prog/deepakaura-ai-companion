@@ -3,6 +3,8 @@ import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
 import { readJson } from "@/lib/requestGuard.server";
 import { resolvePersona } from "@/lib/auraPersonas";
 import { LIVE_MODEL, LIVE_TOOLS, LIVE_TRANSCRIPTION_LANGS, liveVoiceFor, buildLiveInstruction } from "@/lib/auraLivePrompt";
+import { parseLiveConfig } from "@/lib/auraLiveConfig";
+import { LIVE_TIMING } from "@/lib/auraLiveControl";
 
 /**
  * AURA Live (Gemini Live API).
@@ -22,32 +24,17 @@ export const Route = createFileRoute("/api/live-token")({
         if (!key) {
           return Response.json({ error: "GEMINI_NOT_CONFIGURED" }, { status: 503 });
         }
-        const body = (await readJson(request).catch(() => ({}))) as {
-          persona?: string;
-          userName?: string;
-          memories?: unknown;
-          customInstructions?: unknown;
-          history?: unknown;
-          handle?: unknown;
-        };
+        const body = parseLiveConfig(await readJson(request));
         const persona = resolvePersona(body.persona);
-        const strList = (v: unknown, n: number, len: number) =>
-          Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(-n).map((s) => s.slice(0, len)) : [];
-        const history = Array.isArray(body.history)
-          ? (body.history as { role?: unknown; content?: unknown }[])
-              .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-              .slice(-8)
-              .map((m) => ({ role: m.role as "user" | "assistant", content: (m.content as string).slice(0, 600) }))
-          : [];
         const text = buildLiveInstruction({
           personaLabel: persona.label,
           personality: persona.personality,
-          userName: typeof body.userName === "string" ? body.userName.slice(0, 60) : "",
-          memories: strList(body.memories, 30, 300),
-          customInstructions: typeof body.customInstructions === "string" ? body.customInstructions.slice(0, 1500) : "",
-          history,
+          userName: body.userName,
+          memories: body.memories,
+          customInstructions: body.customInstructions,
+          history: body.history,
         });
-        const handle = typeof body.handle === "string" && body.handle.length < 200 ? body.handle : undefined;
+        const handle = body.handle;
 
         const now = Date.now();
         const setup = {
@@ -77,6 +64,7 @@ export const Route = createFileRoute("/api/live-token")({
         try {
           const res = await fetch(`https://generativelanguage.googleapis.com/v1alpha/auth_tokens?key=${encodeURIComponent(key)}`, {
             method: "POST",
+            signal: AbortSignal.timeout(LIVE_TIMING.setupMs),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               uses: 1,
@@ -92,7 +80,7 @@ export const Route = createFileRoute("/api/live-token")({
           }
           return Response.json({ token: data.name }, { headers: { "Cache-Control": "no-store" } });
         } catch (e) {
-          console.warn("[aura-live] token error", e);
+          console.warn("[aura-live] token error", e instanceof Error ? e.name : "unknown");
           return Response.json({ error: "LIVE_UNREACHABLE" }, { status: 502 });
         }
       },

@@ -1,5 +1,7 @@
 import { authHeaders } from "@/lib/authHeaders";
 import { MicCleaner, StreamingResampler, VoiceActivity, PlaybackClock, reconnectDelay, RECONNECT_WINDOW_MS } from "./auraLiveSignal";
+import { LIVE_TIMING, LiveTurnBuffer, VisualGuidance, liveDisconnectError } from "./auraLiveControl";
+import { liveServerMessage, type LiveServerMessage } from "./auraLiveProtocol";
 /**
  * AURA Live — real-time voice + camera over the Gemini Live API.
  *
@@ -10,7 +12,7 @@ import { MicCleaner, StreamingResampler, VoiceActivity, PlaybackClock, reconnect
  * user talks over AURA, so barge-in is instant and playback stops at once.
  */
 
-import { GUIDE_CHECK_TEXT, guideCheckDelay } from "./auraLivePrompt";
+import { GUIDE_CHECK_TEXT } from "./auraLivePrompt";
 
 export type LiveState = "connecting" | "listening" | "hearing" | "thinking" | "speaking" | "error" | "closed";
 
@@ -78,26 +80,7 @@ export function base64ToInt16(b64: string): Int16Array {
   return new Int16Array(bytes.buffer, 0, Math.floor(bytes.length / 2));
 }
 
-/** Mic loudness (after echo cancellation) that counts as the user talking over AURA. */
-export const BARGE_RMS = 0.045;
-export const BARGE_HOLD_MS = 200;
-
 const WORKLET = `class AuraMic extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage(c.slice(0));return true}}registerProcessor('aura-mic',AuraMic);`;
-
-type ServerMsg = {
-  setupComplete?: unknown;
-  serverContent?: {
-    modelTurn?: { parts?: { inlineData?: { data: string; mimeType?: string } }[] };
-    inputTranscription?: { text?: string };
-    outputTranscription?: { text?: string };
-    interrupted?: boolean;
-    turnComplete?: boolean;
-    generationComplete?: boolean;
-  };
-  sessionResumptionUpdate?: { newHandle?: string; resumable?: boolean };
-  goAway?: unknown;
-  toolCall?: { functionCalls?: { id?: string; name?: string; args?: { task?: string } }[] };
-};
 
 export class AuraLiveSession {
   private ws: WebSocket | null = null;
@@ -120,35 +103,28 @@ export class AuraLiveSession {
   private handle: string | undefined;
   private retries = 0;
   private dropSince = 0;
-  private userAcc = "";
-  private auraAcc = "";
+  private turns: LiveTurnBuffer;
+  private responseActive = false;
   private state: LiveState = "connecting";
   private raf = 0;
   private lastLoud = 0;
   private dropAudio = false;
-  // What the user said, shown on screen. Kept across turn boundaries because
-  // Gemini's transcript often arrives a little after AURA starts replying.
-  private heardLine = "";
-  private heardAt = 0;
-  private auraSpoke = false;
-  private flushTimer = 0;
   // Instant barge-in: duck AURA's voice the moment the user talks over it.
   private duckedAt = 0;
   // Step-by-step guidance: AURA watches the camera and checks in on its own.
-  private guiding = false;
-  private guideStarted = 0;
-  private quietStreak = 0;
-  private idleSince = 0;
-  private lastFrameAt = 0;
-  private checkPending = 0;
-  private guideTimer = 0;
+  private guidance = new VisualGuidance();
+  private videoAvailable = false;
+  private reconnectTimer = 0;
+  private setupTimer = 0;
+  private tokenAbort: AbortController | null = null;
 
-  constructor(private getConfig: () => LiveConfig, private cb: LiveCallbacks) {}
+  constructor(private getConfig: () => LiveConfig, private cb: LiveCallbacks) {
+    this.turns = new LiveTurnBuffer((user, assistant) => this.cb.onTurn(user, assistant));
+  }
 
   private set(s: LiveState) {
     if (this.state === s) return;
     this.state = s;
-    if (s === "listening") this.idleSince = performance.now();
     this.cb.onState(s);
   }
 
@@ -165,7 +141,6 @@ export class AuraLiveSession {
     this.analyser.connect(this.outCtx.destination);
     void this.outCtx.resume().catch(() => {});
     this.tickLevel();
-    this.guideTimer = window.setInterval(() => this.guideTick(), 500);
     try {
       await this.startMic(AC);
     } catch {
@@ -214,6 +189,7 @@ export class AuraLiveSession {
     const rms = Math.sqrt(sum / chunk.length);
     const now = performance.now();
     this.localBargeIn(rms, now);
+    this.guideTick();
     if (!this.ready) return;
     const pcm = this.resampler.process(chunk, rate, 16000);
     this.pending.push(pcm);
@@ -238,7 +214,7 @@ export class AuraLiveSession {
     const observation = this.activity.observe(rms, now, this.state === "speaking");
     if (observation.voice) this.lastLoud = now;
     if (observation.interrupt) this.duck(now);
-    if (this.duckedAt && now - this.duckedAt > 1600 && now - this.lastLoud > 400) this.unduck();
+    if (this.duckedAt && !observation.voice && now - this.lastLoud >= LIVE_TIMING.speechSettleMs) this.unduck();
   }
 
   private duck(now: number) {
@@ -257,58 +233,93 @@ export class AuraLiveSession {
   }
 
   private async connect() {
+    if (this.closed) return;
+    window.clearTimeout(this.reconnectTimer);
     this.ready = false;
     this.pending = [];
     this.pendingLen = 0;
     this.resampler.reset();
     this.set("connecting");
     let token: string;
+    const abort = new AbortController();
+    this.tokenAbort = abort;
+    this.setupTimer = window.setTimeout(() => abort.abort(), LIVE_TIMING.setupMs);
     try {
       const res = await fetch("/api/live-token", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body: JSON.stringify({ ...this.getConfig(), handle: this.handle }),
+        signal: abort.signal,
       });
       const d = (await res.json().catch(() => ({}))) as { token?: string; error?: string };
-      if (!res.ok || !d.token) throw new Error(d.error || `Live ${res.status}`);
+      if (!res.ok || !d.token) {
+        if (res.status === 401 || res.status === 403 || d.error === "GEMINI_NOT_CONFIGURED") {
+          this.fail(res.status === 401 || res.status === 403 ? "Sign in again to use AURA Live." : "AURA Live needs the Gemini key.");
+          return;
+        }
+        throw new Error(d.error || `Live ${res.status}`);
+      }
       token = d.token;
-    } catch (e) {
-      this.close();
-      this.cb.onError(e instanceof Error && e.message === "GEMINI_NOT_CONFIGURED" ? "AURA Live needs the Gemini key." : "Couldn't connect to AURA Live. Check your internet.");
-      this.set("error");
+    } catch {
+      if (!this.closed) this.reconnect();
       return;
+    } finally {
+      window.clearTimeout(this.setupTimer);
+      if (this.tokenAbort === abort) this.tokenAbort = null;
     }
     if (this.closed) return;
     const ws = new WebSocket(`${WS_URL}?access_token=${encodeURIComponent(token)}`);
     this.ws = ws;
+    this.setupTimer = window.setTimeout(() => { if (this.ws === ws && !this.ready) ws.close(); }, LIVE_TIMING.setupMs);
     ws.onopen = () => ws.send(JSON.stringify({ setup: {} }));
     ws.onmessage = async (e) => {
-      const raw = typeof e.data === "string" ? e.data : await (e.data as Blob).text();
+      let raw: string;
+      try { raw = typeof e.data === "string" ? e.data : await (e.data as Blob).text(); } catch { return; }
       if (this.closed || this.ws !== ws) return;
-      let m: ServerMsg;
-      try { m = JSON.parse(raw) as ServerMsg; } catch { return; }
-      this.onServer(m);
+      try {
+        const parsed = liveServerMessage.safeParse(JSON.parse(raw));
+        if (parsed.success) this.onServer(parsed.data);
+      } catch { return; }
     };
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       if (this.ws !== ws) return;
+      window.clearTimeout(this.setupTimer);
       this.ready = false;
       this.ws = null;
       if (this.closed) return;
-      // Gemini sessions end after a while (goAway) — resume seamlessly.
-      const now = Date.now();
-      if (!this.dropSince) this.dropSince = now;
-      if (now - this.dropSince < RECONNECT_WINDOW_MS) {
-        this.retries++;
-        setTimeout(() => { if (!this.closed) void this.connect(); }, reconnectDelay(this.retries));
-      } else {
-        this.cb.onError("AURA Live disconnected. Close and open again.");
-        this.set("error");
-      }
+      const error = liveDisconnectError(event.code, event.reason);
+      if (error) { this.fail(error); return; }
+      this.reconnect();
     };
   }
 
-  private onServer(m: ServerMsg) {
+  private fail(message: string) {
+    this.close();
+    this.cb.onError(message);
+    this.set("error");
+  }
+
+  private reconnect() {
+    if (this.closed) return;
+    this.ready = false;
+    this.responseActive = false;
+    this.stopPlayback();
+    this.guidance.resume();
+    const now = Date.now();
+    if (!this.dropSince) this.dropSince = now;
+    const remaining = RECONNECT_WINDOW_MS - (now - this.dropSince);
+    if (remaining <= 0) { this.fail("AURA Live disconnected. Close and open again."); return; }
+    this.set("connecting");
+    window.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = window.setTimeout(() => {
+      if (Date.now() - this.dropSince >= RECONNECT_WINDOW_MS) this.fail("AURA Live disconnected. Close and open again.");
+      else void this.connect();
+    }, Math.min(remaining, reconnectDelay(++this.retries)));
+  }
+
+  private onServer(m: LiveServerMessage) {
     if (m.setupComplete) {
+      window.clearTimeout(this.setupTimer);
       this.ready = true;
       this.retries = 0;
       this.dropSince = 0;
@@ -318,89 +329,72 @@ export class AuraLiveSession {
     if (m.sessionResumptionUpdate?.resumable && m.sessionResumptionUpdate.newHandle) {
       this.handle = m.sessionResumptionUpdate.newHandle;
     }
+    if (m.sessionResumptionUpdate?.resumable === false) this.handle = undefined;
     if (m.goAway) { try { this.ws?.close(); } catch { /* noop */ } return; }
     if (m.toolCall?.functionCalls?.length) this.onToolCall(m.toolCall.functionCalls);
+    if (m.toolCallCancellation) this.guidance.complete();
     const sc = m.serverContent;
     if (!sc) return;
     if (sc.interrupted || sc.turnComplete) this.dropAudio = false;
     if (sc.interrupted) {
       // Barge-in: user spoke over AURA — cut playback immediately.
       this.stopPlayback();
-      this.flushTurn();
+      this.responseActive = false;
+      this.turns.complete();
       this.set("hearing");
     }
     if (sc.inputTranscription?.text) {
       const t = sc.inputTranscription.text;
-      const now = performance.now();
-      const fresh = !this.heardLine || (this.auraSpoke && now - this.heardAt > 1500);
-      if (fresh) { this.heardLine = ""; this.auraSpoke = false; }
-      this.heardLine += t;
-      this.heardAt = now;
-      this.userAcc += t;
-      this.cb.onUserText(this.heardLine.trim(), fresh);
+      this.guidance.resume();
+      const line = this.turns.input(t);
+      this.cb.onUserText(line.text, line.fresh);
       if (this.state !== "speaking") this.set("thinking");
     }
     if (sc.outputTranscription?.text) {
-      this.auraSpoke = true;
-      this.auraAcc += sc.outputTranscription.text;
-      this.cb.onAuraText(this.auraAcc.trim());
+      this.responseActive = !sc.turnComplete;
+      this.cb.onAuraText(this.turns.output(sc.outputTranscription.text));
     }
     for (const p of sc.modelTurn?.parts ?? []) {
       if (p.inlineData?.data && (p.inlineData.mimeType ?? "").startsWith("audio/")) this.play(p.inlineData.data);
     }
     if (sc.turnComplete) {
-      this.checkPending = 0;
-      // Late transcript pieces still belong to this turn: save it a moment later.
-      window.clearTimeout(this.flushTimer);
-      this.flushTimer = window.setTimeout(() => this.flushTurn(), 1000);
+      this.responseActive = false;
+      this.guidance.complete();
+      this.turns.complete();
       if (!this.sources.size) this.set("listening");
     }
   }
 
-  private onToolCall(calls: { id?: string; name?: string; args?: { task?: string } }[]) {
+  private onToolCall(calls: NonNullable<NonNullable<LiveServerMessage["toolCall"]>["functionCalls"]>) {
     for (const c of calls) {
       if (c.name === "start_guidance") this.setGuide(true, c.args?.task ?? "");
       else if (c.name === "end_guidance") this.setGuide(false);
-      else if (c.name === "stay_quiet") this.quietStreak++;
+      else if (c.name === "stay_quiet") this.guidance.complete();
     }
     // Answer silently so AURA does not talk about the tool itself.
     this.send({
       toolResponse: {
-        functionResponses: calls.map((c) => ({ id: c.id, name: c.name, response: { result: "ok", scheduling: "SILENT" } })),
+        functionResponses: calls.map((c) => ({ id: c.id, name: c.name, scheduling: "SILENT", response: { result: "ok" } })),
       },
     });
   }
 
   private setGuide(on: boolean, task = "") {
-    this.guiding = on;
-    this.quietStreak = 0;
-    this.checkPending = 0;
-    this.guideStarted = performance.now();
+    if (on) this.guidance.start(); else this.guidance.stop();
     this.cb.onGuide?.(on ? task || "Guiding" : null);
   }
 
   /** While guiding, look at the camera again once the user has had time to do the step. */
   private guideTick() {
-    if (!this.guiding || !this.ready || this.state !== "listening") return;
+    if (!this.videoAvailable || !this.ready) return;
     const now = performance.now();
-    if (now - this.guideStarted > 20 * 60_000) { this.setGuide(false); return; }
-    if (this.checkPending && now - this.checkPending < 12000) return;
-    if (now - this.lastFrameAt > 2500) return; // camera off: nothing to watch
-    if (now - this.lastLoud < 1500) return; // user is talking
-    if (now - this.idleSince < guideCheckDelay(this.quietStreak)) return;
-    this.checkPending = now;
-    this.idleSince = now;
-    this.send({ realtimeInput: { text: GUIDE_CHECK_TEXT } });
+    const action = this.guidance.poll(now, this.state === "listening" && !this.sources.size && !this.responseActive, this.lastLoud);
+    if (action === "check") this.send({ realtimeInput: { text: GUIDE_CHECK_TEXT } });
+    if (action === "timeout") this.cb.onError("Visual guidance paused. Ask me to continue when you're ready.");
   }
 
   private flushTurn() {
-    window.clearTimeout(this.flushTimer);
-    this.flushTimer = 0;
-    const u = this.userAcc.trim();
-    const a = this.auraAcc.trim();
-    this.userAcc = "";
-    this.auraAcc = "";
-    if (u || a) this.cb.onTurn(u, a);
+    this.turns.flush();
   }
 
   private play(b64: string) {
@@ -418,13 +412,13 @@ export class AuraLiveSession {
     // Small jitter buffer: when a reply starts (or the network fell behind),
     // start slightly ahead so late chunks don't cause choppy, stuck-sounding voice.
     const t = this.playbackClock.schedule(ctx.currentTime, buf.duration);
-    this.quietStreak = 0;
+    this.responseActive = true;
     src.start(t);
     this.sources.add(src);
     this.set("speaking");
     src.onended = () => {
       this.sources.delete(src);
-      if (!this.sources.size && this.state === "speaking") { this.unduck(); this.set("listening"); }
+      if (!this.sources.size && this.state === "speaking") { this.unduck(); this.set(this.responseActive ? "thinking" : "listening"); }
     };
   }
 
@@ -455,13 +449,21 @@ export class AuraLiveSession {
   }
 
   /** Stream one camera/screen JPEG (base64, no data: prefix). */
-  sendFrame(b64Jpeg: string) {
-    this.lastFrameAt = performance.now();
+  sendFrame(b64Jpeg: string, changed = true) {
+    if (!this.videoAvailable || !this.ready || this.closed || !b64Jpeg) return;
+    this.guidance.frame(performance.now(), changed);
     this.send({ realtimeInput: { video: { data: b64Jpeg, mimeType: "image/jpeg" } } });
+    this.guideTick();
+  }
+
+  setVideoAvailable(on: boolean) {
+    this.videoAvailable = on;
+    this.guidance.mediaOff();
   }
 
   sendText(text: string) {
     this.stopPlayback();
+    this.guidance.resume();
     this.send({ realtimeInput: { text } });
   }
 
@@ -487,6 +489,7 @@ export class AuraLiveSession {
   }
 
   close() {
+    if (this.closed) return;
     this.closed = true;
     this.ready = false;
     this.pending = [];
@@ -495,7 +498,13 @@ export class AuraLiveSession {
     this.cleaner.reset();
     this.flushTurn();
     cancelAnimationFrame(this.raf);
-    window.clearInterval(this.guideTimer);
+    window.clearTimeout(this.reconnectTimer);
+    window.clearTimeout(this.setupTimer);
+    this.tokenAbort?.abort();
+    this.tokenAbort = null;
+    this.guidance.stop();
+    this.cb.onGuide?.(null);
+    this.responseActive = false;
     this.stopPlayback();
     try { this.ws?.close(); } catch { /* noop */ }
     this.ws = null;

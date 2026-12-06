@@ -392,7 +392,8 @@ export function LiveVisionOverlay({
       sample.drawImage(canvas, 0, 0, 32, 24);
       if (!frameSampler.current.shouldSend(sample.getImageData(0, 0, 32, 24).data, performance.now())) return null;
     }
-    return canvas.toDataURL("image/jpeg", isScreen ? 0.7 : 0.65).split(",")[1] ?? null;
+    const jpeg = canvas.toDataURL("image/jpeg", isScreen ? 0.7 : 0.65).split(",")[1];
+    return jpeg ? { jpeg, changed: frameSampler.current.changed } : null;
   }, []);
 
   // Every opening starts voice-only, including the header's vision shortcut.
@@ -429,14 +430,17 @@ export function LiveVisionOverlay({
   }, [open]);
 
   useEffect(() => { sessionRef.current?.setMic(micOn); }, [micOn]);
-  useEffect(() => { frameSampler.current.reset(); }, [source, open]);
+  useEffect(() => {
+    frameSampler.current.reset();
+    sessionRef.current?.setVideoAvailable(source !== "off" && open);
+  }, [source, open]);
 
   // Stream the current camera/screen frame once a second so AURA always sees "now".
   useEffect(() => {
     if (!open || source === "off" || liveState === "connecting" || liveState === "error" || liveState === "closed") return;
     const iv = window.setInterval(() => {
       const f = capture();
-      if (f) sessionRef.current?.sendFrame(f);
+      if (f) sessionRef.current?.sendFrame(f.jpeg, f.changed);
     }, 1000);
     return () => window.clearInterval(iv);
   }, [open, source, liveState === "connecting" || liveState === "error" || liveState === "closed", capture]);

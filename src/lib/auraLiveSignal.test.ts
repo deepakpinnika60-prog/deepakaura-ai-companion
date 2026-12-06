@@ -50,7 +50,8 @@ describe("dependency-free live signal processing", () => {
     expect(sampler.shouldSend(black, 100)).toBe(true);
     expect(sampler.shouldSend(black, 1100)).toBe(false);
     expect(sampler.shouldSend(black, 2100)).toBe(true);
-    expect(sampler.shouldSend(white, 2200)).toBe(true);
+    expect(sampler.shouldSend(white, 2200)).toBe(false); // one-FPS protocol ceiling
+    expect(sampler.shouldSend(white, 3100)).toBe(true);
   });
   it("schedules playback without overlapping audio chunks", () => {
     const clock = new PlaybackClock();
@@ -59,6 +60,20 @@ describe("dependency-free live signal processing", () => {
     expect(second).toBeCloseTo(first + 0.2);
     clock.reset();
     expect(clock.schedule(2, 0.2)).toBeGreaterThan(2);
+  });
+  it("does not insert a fresh jitter buffer between short audio chunks", () => {
+    const clock = new PlaybackClock();
+    const first = clock.schedule(1, 0.02);
+    expect(clock.schedule(1.05, 0.02)).toBeCloseTo(first + 0.02);
+  });
+  it("never uploads empty frames or exceeds one FPS, even when forced", () => {
+    const sampler = new FrameSampler();
+    expect(sampler.shouldSend(new Uint8ClampedArray(), 0)).toBe(false);
+    const pixels = new Uint8ClampedArray(16).fill(120);
+    expect(sampler.shouldSend(pixels, 0)).toBe(true);
+    expect(sampler.shouldSend(pixels, 500, true)).toBe(false);
+    expect(sampler.shouldSend(pixels, 1000, true)).toBe(true);
+    expect(sampler.changed).toBe(false);
   });
 });
 

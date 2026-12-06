@@ -1,0 +1,108 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AuraLiveSession } from "./auraLive";
+import { LIVE_TIMING } from "./auraLiveControl";
+
+vi.mock("@/lib/authHeaders", () => ({ authHeaders: async () => ({}) }));
+
+class Socket {
+  static OPEN = 1;
+  static instances: Socket[] = [];
+  readyState = 1;
+  sent: unknown[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((e: { data: string }) => Promise<void>) | null = null;
+  onclose: ((e: { code: number; reason: string }) => void) | null = null;
+  constructor() { Socket.instances.push(this); }
+  send(text: string) { this.sent.push(JSON.parse(text)); }
+  close(code = 1000, reason = "") { this.readyState = 3; this.onclose?.({ code, reason }); }
+  async receive(message: unknown) { await this.onmessage?.({ data: JSON.stringify(message) }); }
+}
+class Audio {
+  state = "running";
+  currentTime = 1;
+  sampleRate = 16000;
+  destination = {};
+  audioWorklet = { addModule: async () => {} };
+  createGain() { return { connect() {}, gain: { value: 1, setTargetAtTime() {}, cancelScheduledValues() {}, setValueAtTime() {} } }; }
+  createAnalyser() { return { connect() {}, fftSize: 256 }; }
+  createMediaStreamSource() { return { connect() {} }; }
+  async resume() {}
+  async close() { this.state = "closed"; }
+}
+function harness() {
+  vi.useFakeTimers(); Socket.instances = [];
+  vi.stubGlobal("WebSocket", Socket);
+  vi.stubGlobal("AudioContext", Audio);
+  vi.stubGlobal("AudioWorkletNode", class { port = { onmessage: null }; connect() {} disconnect() {} });
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ token: "test-token" })));
+  const stop = vi.fn();
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop }], getAudioTracks: () => [{ enabled: true }] }) } });
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  const turns = vi.fn(), error = vi.fn(), state = vi.fn();
+  const session = new AuraLiveSession(() => ({}), { onState: state, onError: error, onTurn: turns, onUserText: vi.fn(), onAuraText: vi.fn() });
+  return { session, turns, error, state, stop };
+}
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe("Live runtime lifecycle under adversarial transport", () => {
+  it("saves late multilingual transcripts once and stops resources on End", async () => {
+    const h = harness(); await h.session.start();
+    const socket = Socket.instances[0]; if (!socket) throw new Error("Missing socket");
+    await socket.receive({ setupComplete: {} });
+    await socket.receive({ serverContent: { inputTranscription: { text: "తెలుగులో చెప్పు" } } });
+    await socket.receive({ serverContent: { outputTranscription: { text: "ఇది " }, turnComplete: true } });
+    await socket.receive({ serverContent: { outputTranscription: { text: "సమాధానం" } } });
+    await socket.receive({ serverContent: { inputTranscription: { text: "next" } } });
+    expect(h.turns).toHaveBeenCalledWith("తెలుగులో చెప్పు", "ఇది సమాధానం");
+    h.session.close(); h.session.close();
+    expect(h.stop).toHaveBeenCalledOnce();
+    expect(h.turns).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("ignores malformed messages and gates video by explicit consent", async () => {
+    const h = harness(); await h.session.start();
+    const socket = Socket.instances[0]; if (!socket) throw new Error("Missing socket");
+    await socket.receive({ setupComplete: {} });
+    await socket.onmessage?.({ data: "malformed" });
+    for (const malformed of [null, [], {serverContent: null}, {serverContent: {modelTurn: {parts: [null]}}}, {toolCall: {functionCalls: "invalid"}}]) await socket.receive(malformed);
+    h.session.sendFrame("frame"); expect(socket.sent).toHaveLength(0);
+    h.session.setVideoAvailable(true); h.session.sendFrame("frame");
+    expect(socket.sent).toEqual([{ realtimeInput: { video: { data: "frame", mimeType: "image/jpeg" } } }]);
+    h.session.setVideoAvailable(false); h.session.sendFrame("frame"); expect(socket.sent).toHaveLength(1);
+    h.session.close();
+  });
+  it("uses silent tool response scheduling at the protocol level", async () => {
+    const h = harness(); await h.session.start();
+    const socket = Socket.instances[0]; if (!socket) throw new Error("Missing socket");
+    await socket.receive({ setupComplete: {} });
+    await socket.receive({ toolCall: { functionCalls: [{id: "tool-1", name: "stay_quiet"}] } });
+    expect(socket.sent).toContainEqual({toolResponse: {functionResponses: [{id: "tool-1", name: "stay_quiet", scheduling: "SILENT", response: {result: "ok"}}]}});
+    h.session.close();
+  });
+  it("does not reconnect after the user ends a disconnected call", async () => {
+    const h = harness(); await h.session.start();
+    const socket = Socket.instances[0]; if (!socket) throw new Error("Missing socket");
+    await socket.receive({setupComplete: {}}); socket.close(1006);
+    h.session.close(); await vi.advanceTimersByTimeAsync(40000);
+    expect(Socket.instances).toHaveLength(1);
+    expect(h.error).not.toHaveBeenCalled();
+  });
+  it("stops immediately on provider quota denial instead of minting more tokens", async () => {
+    const h = harness(); await h.session.start();
+    const socket = Socket.instances[0]; if (!socket) throw new Error("Missing socket");
+    socket.close(1011, "You exceeded your current quota");
+    await vi.advanceTimersByTimeAsync(40000);
+    expect(Socket.instances).toHaveLength(1);
+    expect(h.error).toHaveBeenCalledOnce();
+    expect(h.stop).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("fails setup deterministically instead of connecting forever", async () => {
+    const h = harness(); await h.session.start();
+    await vi.advanceTimersByTimeAsync(LIVE_TIMING.setupMs + 40000);
+    expect(h.error).toHaveBeenCalledOnce();
+    expect(h.stop).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

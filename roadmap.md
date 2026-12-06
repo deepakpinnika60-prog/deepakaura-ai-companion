@@ -1,4 +1,6 @@
 # Tasks
+- [x] Live voice: generalized visual guidance, event-driven turns, bounded recovery and defensive input/protocol parsing; 44 tests passed, controlled signed-in phone/desktop camera/mute/captions/end verified.
+- [ ] Live real-service audible conversation and physical mic/camera/noise/network verification: Gemini rejects the socket with quota exceeded (1011); token dispatch returns 200. Publishing is still required.
 - [x] Prompt-general app quality upgrade: domain-specific planning/design, executable workflow checks at phone/desktop sizes, isolated cloud simulation, persistence reload checks and evidence-based repair; fixed blocked form submit events across runners/previews while retaining CSP and opaque origin.
 - [ ] Live generated-app verification across unrelated prompts: blocked by dedicated coding service HTTP 429 and fallback model HTTP 404. Controlled-provider pipeline repair and real private cloud write/reload readback passed; not AI output certification.
 - [x] App planning, independent review, isolated startup checks, one repair, native-dialog rejection, private cloud data bridge; signed-in cloud CRUD/readback tested (generated app required manual repair).
