@@ -1,4 +1,5 @@
 /** Runtime contracts, independent of task wording, language and provider text. */
+import { liveFailureKind } from "./auraLiveRecovery";
 export const LIVE_TIMING = {
   // Gemini video input is sampled at at most one frame per second.
   videoIntervalMs: 1000,
@@ -12,8 +13,8 @@ export const LIVE_TIMING = {
 
 /** Close-code policy plus provider diagnostic categories, never user prompt matching. */
 export function liveDisconnectError(code: number, reason: string): string | null {
-  if (/quota|resource[_ ]exhausted|billing|rate.?limit/i.test(reason)) return "AURA Live's voice service has reached its usage limit. Please try again after the limit resets.";
-  if (code === 1008 || code === 1003 || /invalid.argument|permission.denied|unauthenticated|not.found/i.test(reason)) return "AURA Live could not start this session. Please try again later.";
+  if (liveFailureKind(code, reason) === "quota") return "AURA Live's voice service has reached its usage limit. Please try again after the limit resets.";
+  if (liveFailureKind(code, reason) === "fatal") return "AURA Live could not start this session. Please try again later.";
   return null;
 }
 

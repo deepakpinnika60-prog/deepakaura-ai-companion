@@ -12,5 +12,6 @@ export function parseLiveConfig(value: unknown) {
     }
   }
   const handle = text(obj['handle'], 200);
-  return { persona: text(obj['persona'], 60), userName: text(obj['userName'], 60), customInstructions: text(obj['customInstructions'], 1500), memories, history, ...(handle && handle.length < 200 ? { handle } : {}) };
+  const sessionTicket = text(obj['sessionTicket'], 2001);
+  return { persona: text(obj['persona'], 60), userName: text(obj['userName'], 60), customInstructions: text(obj['customInstructions'], 1500), memories, history, failover: obj['failover'] === true, ...(sessionTicket ? { sessionTicket } : {}), ...(handle && handle.length < 200 ? { handle } : {}) };
 }

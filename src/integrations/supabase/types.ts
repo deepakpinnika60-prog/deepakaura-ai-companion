@@ -246,6 +246,28 @@ export type Database = {
         }
         Relationships: []
       }
+      aura_live_sessions: {
+        Row: {
+          expires_at: string
+          id: string
+          revision: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          id: string
+          revision?: number
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          id?: string
+          revision?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       aura_meetings: {
         Row: {
           data: NonNullable<Json>
@@ -1212,6 +1234,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_aura_live_recovery: {
+        Args: { _revision: number; _session: string }
+        Returns: boolean
+      }
       consume_usage: {
         Args: { _kind: string; _limit: number; _user: string }
         Returns: Json

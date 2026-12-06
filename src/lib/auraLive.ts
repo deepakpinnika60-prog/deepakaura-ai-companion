@@ -2,6 +2,7 @@ import { authHeaders } from "@/lib/authHeaders";
 import { MicCleaner, StreamingResampler, VoiceActivity, PlaybackClock, reconnectDelay, RECONNECT_WINDOW_MS } from "./auraLiveSignal";
 import { LIVE_TIMING, LiveTurnBuffer, VisualGuidance, liveDisconnectError } from "./auraLiveControl";
 import { liveServerMessage, type LiveServerMessage } from "./auraLiveProtocol";
+import { LIVE_RECOVERY, liveFailureKind } from "./auraLiveRecovery";
 /**
  * AURA Live — real-time voice + camera over the Gemini Live API.
  *
@@ -101,6 +102,10 @@ export class AuraLiveSession {
   private closed = false;
   private micOn = true;
   private handle: string | undefined;
+  private sessionTicket: string | undefined;
+  private failover = false;
+  private credentialFailures = 0;
+  private connecting = false;
   private retries = 0;
   private dropSince = 0;
   private turns: LiveTurnBuffer;
@@ -131,6 +136,7 @@ export class AuraLiveSession {
   /** Call from a user tap: creates audio contexts while the gesture is fresh. */
   async start() {
     this.closed = false;
+    try {
     const AC: typeof AudioContext =
       window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.outCtx = new AC();
@@ -150,6 +156,9 @@ export class AuraLiveSession {
       return;
     }
     await this.connect();
+    } catch {
+      this.fail("Audio couldn't start on this device. Please continue in chat.");
+    }
   }
 
   resume() {
@@ -167,6 +176,7 @@ export class AuraLiveSession {
     this.micCtx = ctx;
     const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
     try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+    if (this.closed) { void ctx.close().catch(() => {}); return; }
     const src = ctx.createMediaStreamSource(this.micStream);
     const node = new AudioWorkletNode(ctx, "aura-mic");
     this.micNode = node;
@@ -233,7 +243,8 @@ export class AuraLiveSession {
   }
 
   private async connect() {
-    if (this.closed) return;
+    if (this.closed || this.connecting) return;
+    this.connecting = true;
     window.clearTimeout(this.reconnectTimer);
     this.ready = false;
     this.pending = [];
@@ -248,31 +259,36 @@ export class AuraLiveSession {
       const res = await fetch("/api/live-token", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-        body: JSON.stringify({ ...this.getConfig(), handle: this.handle }),
+        body: JSON.stringify({ ...this.getConfig(), handle: this.handle, sessionTicket: this.sessionTicket, failover: this.failover }),
         signal: abort.signal,
       });
-      const d = (await res.json().catch(() => ({}))) as { token?: string; error?: string; message?: string };
+      if (this.closed) return;
+      const d = (await res.json().catch(() => ({}))) as { token?: string; error?: string; message?: string; sessionTicket?: string; resumed?: boolean };
+      if (d.sessionTicket) this.sessionTicket = d.sessionTicket;
       if (!res.ok || !d.token) {
         if (res.status === 401 || res.status === 403 || d.error === "GEMINI_NOT_CONFIGURED") {
           this.fail(res.status === 401 || res.status === 403 ? "Sign in again to use AURA Live." : "AURA Live needs the Gemini key.");
           return;
         }
-        if (res.status === 429 && d.message) { this.fail(d.message); return; }
+        if (res.status === 429 || res.status === 409 || d.error === "LIVE_PROVIDER_LIMIT" || d.error === "LIVE_SETUP_FAILED" || d.error === "LIVE_RECOVERY_EXHAUSTED") { this.fail(d.message || "AURA Live is unavailable right now. Please continue in chat."); return; }
         throw new Error(d.error || `Live ${res.status}`);
       }
       token = d.token;
+      if (d.resumed === false) this.handle = undefined;
+      this.failover = false;
     } catch {
       if (!this.closed) this.reconnect();
       return;
     } finally {
       window.clearTimeout(this.setupTimer);
       if (this.tokenAbort === abort) this.tokenAbort = null;
+      this.connecting = false;
     }
     if (this.closed) return;
     const ws = new WebSocket(`${WS_URL}?access_token=${encodeURIComponent(token)}`);
     this.ws = ws;
     this.setupTimer = window.setTimeout(() => { if (this.ws === ws && !this.ready) ws.close(); }, LIVE_TIMING.setupMs);
-    ws.onopen = () => ws.send(JSON.stringify({ setup: {} }));
+    ws.onopen = () => { if (!this.closed && this.ws === ws) ws.send(JSON.stringify({ setup: {} })); };
     ws.onmessage = async (e) => {
       let raw: string;
       try { raw = typeof e.data === "string" ? e.data : await (e.data as Blob).text(); } catch { return; }
@@ -288,6 +304,14 @@ export class AuraLiveSession {
       this.ready = false;
       this.ws = null;
       if (this.closed) return;
+      if (liveFailureKind(event.code, event.reason) === "quota" && this.sessionTicket && ++this.credentialFailures < LIVE_RECOVERY.credentialAttempts) {
+        this.handle = undefined;
+        this.failover = true;
+        this.responseActive = false;
+        this.stopPlayback();
+        void this.connect();
+        return;
+      }
       const error = liveDisconnectError(event.code, event.reason);
       if (error) { this.fail(error); return; }
       this.reconnect();
@@ -309,7 +333,7 @@ export class AuraLiveSession {
     const now = Date.now();
     if (!this.dropSince) this.dropSince = now;
     const remaining = RECONNECT_WINDOW_MS - (now - this.dropSince);
-    if (remaining <= 0) { this.fail("AURA Live disconnected. Close and open again."); return; }
+    if (remaining <= 0 || this.retries >= LIVE_RECOVERY.maxReconnects) { this.fail("AURA Live couldn't reconnect. Please continue in chat or try again later."); return; }
     this.set("connecting");
     window.clearTimeout(this.reconnectTimer);
     this.reconnectTimer = window.setTimeout(() => {
@@ -401,7 +425,9 @@ export class AuraLiveSession {
   private play(b64: string) {
     const ctx = this.outCtx;
     if (!ctx || !this.outGain || this.dropAudio) return;
-    const i16 = base64ToInt16(b64);
+    if (b64.length > LIVE_RECOVERY.maxAudioBytes * 4 / 3) return;
+    let i16: Int16Array;
+    try { i16 = base64ToInt16(b64); } catch { return; }
     if (!i16.length) return;
     const buf = ctx.createBuffer(1, i16.length, 24000);
     const ch = buf.getChannelData(0);
@@ -446,7 +472,10 @@ export class AuraLiveSession {
   }
 
   private send(obj: unknown) {
-    if (this.ws && this.ready && this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(obj));
+    if (!this.ws || !this.ready || this.ws.readyState !== WebSocket.OPEN) return;
+    // Drop live frames during congestion instead of retaining stale audio/video without a bound.
+    if (this.ws.bufferedAmount > LIVE_RECOVERY.maxBufferedBytes) return;
+    try { this.ws.send(JSON.stringify(obj)); } catch { try { this.ws.close(); } catch { /* transport already gone */ } }
   }
 
   /** Stream one camera/screen JPEG (base64, no data: prefix). */
@@ -503,6 +532,7 @@ export class AuraLiveSession {
     window.clearTimeout(this.setupTimer);
     this.tokenAbort?.abort();
     this.tokenAbort = null;
+    this.connecting = false;
     this.guidance.stop();
     this.cb.onGuide?.(null);
     this.responseActive = false;

@@ -7,6 +7,8 @@ import { AuraLiveSession, type LiveConfig, type LiveState } from "@/lib/auraLive
 import { liveMediaSource } from "@/lib/liveMedia";
 import { stripConceptAnchor } from "@/lib/heroPictures";
 import { FrameSampler } from "@/lib/auraLiveSignal";
+import { AuraVoiceFallback } from "@/lib/auraVoiceFallback";
+import { Button } from "@/components/ui/button";
 
 export const PIN_KEY = "jarvis.pin";
 export const PIN_ENABLED_KEY = "jarvis.pinEnabled";
@@ -347,7 +349,8 @@ export function LiveVisionOverlay({
   const sampleCanvas = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const pendingScreenRef = useRef<MediaStream | null>(null);
-  const sessionRef = useRef<AuraLiveSession | null>(null);
+  const sessionRef = useRef<AuraLiveSession | AuraVoiceFallback | null>(null);
+  const [voiceFallback, setVoiceFallback] = useState(false);
   const cfgRef = useRef(liveConfig);
   cfgRef.current = liveConfig;
   const onTurnRef = useRef(onTurn);
@@ -398,7 +401,7 @@ export function LiveVisionOverlay({
 
   // Every opening starts voice-only, including the header's vision shortcut.
   useEffect(() => {
-    if (open) setSource(liveMediaSource("open"));
+    if (open) { setSource(liveMediaSource("open")); setVoiceFallback(false); }
   }, [open]);
 
   // One live session per open: mic + camera + AURA's voice on a single connection.
@@ -409,7 +412,8 @@ export function LiveVisionOverlay({
     setError(null);
     setMicOn(true);
     setGuide(null);
-    const s = new AuraLiveSession(() => cfgRef.current(), {
+    const Session = voiceFallback ? AuraVoiceFallback : AuraLiveSession;
+    const s = new Session(() => cfgRef.current(), {
       onState: (st) => { setLiveState(st); if (st === "listening" || st === "speaking") setError(null); },
       onUserText: (t, fresh) => {
         // A new user sentence clears AURA's previous subtitle.
@@ -427,9 +431,17 @@ export function LiveVisionOverlay({
       s.close();
       sessionRef.current = null;
     };
-  }, [open]);
+  }, [open, voiceFallback]);
 
   useEffect(() => { sessionRef.current?.setMic(micOn); }, [micOn]);
+  // A terminal voice failure must release camera/screen capture as well as the microphone.
+  useEffect(() => {
+    if (liveState !== "error" && liveState !== "closed") return;
+    setSource("off");
+    stopTracks();
+    pendingScreenRef.current?.getTracks().forEach(t => t.stop());
+    pendingScreenRef.current = null;
+  }, [liveState, stopTracks]);
   useEffect(() => {
     frameSampler.current.reset();
     sessionRef.current?.setVideoAvailable(source !== "off" && open);
@@ -610,7 +622,7 @@ export function LiveVisionOverlay({
         </button>
         <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.25em] text-white/70">
           <span className={`h-1.5 w-1.5 rounded-full ${micOn ? "bg-[oklch(0.72_0.15_50)] animate-pulse" : "bg-white/30"}`} />
-          AURA Live
+          {voiceFallback ? "Voice Chat · Audio only" : "AURA Live"}
         </div>
         {camOn ? (
           <button
@@ -627,7 +639,7 @@ export function LiveVisionOverlay({
       </div>
 
       {/* Center */}
-      <div className="aura-live-content relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-7 text-center">
+      <div className="aura-live-content relative z-10 flex min-h-0 flex-1 flex-col items-center [justify-content:safe_center] overflow-y-auto px-7 text-center">
         {source === "screen" ? (
           <>
             <MonitorUp className="mb-4 h-10 w-10 text-white/80" />
@@ -641,7 +653,7 @@ export function LiveVisionOverlay({
           </>
         ) : null}
         {!camOn && reply && captions && (
-          <p className="max-w-md text-2xl font-light leading-relaxed text-white/95">{reply}</p>
+          <p className="max-w-md shrink-0 text-2xl font-light leading-relaxed text-white/95">{reply}</p>
         )}
       </div>
 
@@ -652,9 +664,12 @@ export function LiveVisionOverlay({
         {liveState === "error" && error ? (
           <div role="alert" className="mx-auto mb-4 max-w-md rounded-2xl border border-white/15 bg-black/60 p-4 text-center backdrop-blur-md">
             <p className="text-sm leading-relaxed text-white/90">{error}</p>
-            <button type="button" onClick={onClose} className="mt-3 rounded-full bg-white px-5 py-2 text-sm font-medium text-black">
+            {!voiceFallback && <Button type="button" onClick={() => { sessionRef.current?.close(); stopTracks(); setSource("off"); setVoiceFallback(true); }} className="mt-3 w-full">
+              <Mic className="mr-2 h-4 w-4" /> Continue with Voice Chat
+            </Button>}
+            <Button type="button" variant="secondary" onClick={onClose} className="mt-3 w-full">
               Continue in chat
-            </button>
+            </Button>
           </div>
         ) : (
           <div className="mb-4 min-h-5 break-words text-center text-sm text-white/65 [text-shadow:0_1px_8px_rgb(0_0_0/0.8)]">{status}</div>
@@ -665,6 +680,7 @@ export function LiveVisionOverlay({
             type="button"
             onClick={() => setSource((s) => liveMediaSource(s === "camera" ? "camera-off" : "camera-on"))}
             aria-label={camOn ? "Turn camera off" : "Turn camera on"}
+            disabled={voiceFallback || liveState === "error"}
             className={`${btn} ${camOn ? "bg-white text-black" : "bg-white/10"}`}
           >
             {camOn ? <Video className="h-6 w-6" /> : <VideoOff className="h-6 w-6" />}
@@ -673,6 +689,7 @@ export function LiveVisionOverlay({
             type="button"
             onClick={startScreenShare}
             aria-label={source === "screen" ? "Stop screen share" : "Share screen"}
+            disabled={voiceFallback || liveState === "error"}
             className={`${btn} ${source === "screen" ? "bg-white text-black" : "bg-white/10"}`}
           >
             <MonitorUp className="h-6 w-6" />

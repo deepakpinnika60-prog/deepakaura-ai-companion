@@ -5,9 +5,6 @@ import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
  * Speech-to-text: Groq Whisper Large v3 (primary — best for Telugu/Tenglish) → Deepgram Nova-3 (fallback).
  * Response: JSON with `text`, or `{ error }` with non-2xx status.
  */
-const PROMPT =
-  "Telugu, English and Tenglish speech. ఎలా ఉన్నారు, ఏం చేస్తున్నారు, బాగున్నారా, అవును, లేదు, చెప్పు. enti sangathulu, cheppu bro, bagunnava, ela unnav, avunu, ledu, emaindi, chey, chesey, AURA.";
-
 export const Route = createFileRoute("/api/stt")({
   server: {
     handlers: {
@@ -23,6 +20,8 @@ export const Route = createFileRoute("/api/stt")({
           return json({ error: "invalid_form_data" }, 400);
         }
         if (!(file instanceof File) || file.size < 512) return json({ error: "empty_audio" }, 400);
+        if (file.size > 8 * 1024 * 1024) return json({ error: "audio_too_large" }, 413);
+        const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20000)]);
 
         const key = process.env["GROQ_API_KEY"]?.trim();
         if (key) {
@@ -30,13 +29,14 @@ export const Route = createFileRoute("/api/stt")({
           upstream.append("model", "whisper-large-v3");
           upstream.append("response_format", "json");
           upstream.append("temperature", "0");
-          upstream.append("prompt", PROMPT);
           upstream.append("file", file, file.name || "recording.webm");
           try {
             const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
               method: "POST",
               headers: { Authorization: `Bearer ${key}`, "User-Agent": "AURA/1.0" },
               body: upstream,
+              signal,
+              redirect: "manual",
             });
             if (res.ok) {
               const d = await res.json();
@@ -49,12 +49,14 @@ export const Route = createFileRoute("/api/stt")({
         }
 
         const dg = process.env["DEEPGRAM_API_KEY"]?.trim();
-        if (!dg) return json({ text: "" });
+        if (!dg) return json({ error: "stt_not_configured" }, 503);
         try {
           const res = await fetch("https://api.deepgram.com/v1/listen?model=nova-3&language=multi&smart_format=true&punctuate=true", {
             method: "POST",
             headers: { Authorization: `Token ${dg}`, "Content-Type": file.type || "audio/webm" },
             body: await file.arrayBuffer(),
+            signal,
+            redirect: "manual",
           });
           if (!res.ok) return json({ error: "stt_failed" }, res.status);
           const d = await res.json();

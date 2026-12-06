@@ -34,7 +34,7 @@ function harness() {
   vi.stubGlobal("WebSocket", Socket);
   vi.stubGlobal("AudioContext", Audio);
   vi.stubGlobal("AudioWorkletNode", class { port = { onmessage: null }; connect() {} disconnect() {} });
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ token: "test-token" })));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ token: "test-token", sessionTicket: "signed-test-receipt", resumed: false })));
   const stop = vi.fn();
   Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop }], getAudioTracks: () => [{ enabled: true }] }) } });
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test");
@@ -88,13 +88,38 @@ describe("Live runtime lifecycle under adversarial transport", () => {
     expect(Socket.instances).toHaveLength(1);
     expect(h.error).not.toHaveBeenCalled();
   });
-  it("stops immediately on provider quota denial instead of minting more tokens", async () => {
+  it("tries each credential once on socket quota denial, then releases resources", async () => {
     const h = harness(); await h.session.start();
     const socket = Socket.instances[0]; if (!socket) throw new Error("Missing socket");
     socket.close(1011, "You exceeded your current quota");
+    await vi.advanceTimersByTimeAsync(0);
+    Socket.instances[1]?.close(1011, "RESOURCE_EXHAUSTED");
+    await vi.advanceTimersByTimeAsync(0);
+    Socket.instances[2]?.close(1011, "rate limit");
     await vi.advanceTimersByTimeAsync(40000);
-    expect(Socket.instances).toHaveLength(1);
+    expect(Socket.instances).toHaveLength(3);
     expect(h.error).toHaveBeenCalledOnce();
+    expect(h.stop).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("carries the signed receipt on pre-handle recovery without charging another session", async () => {
+    const h = harness(); await h.session.start();
+    Socket.instances[0]?.close(1006);
+    await vi.advanceTimersByTimeAsync(1000);
+    const calls = vi.mocked(fetch).mock.calls;
+    const body = JSON.parse(String(calls[1]?.[1]?.body)) as Record<string, unknown>;
+    expect(body["sessionTicket"]).toBe("signed-test-receipt");
+    expect(body["failover"]).toBe(false);
+    h.session.close();
+  });
+  it("rejects bad audio without crashing and ignores late responses after End", async () => {
+    const h = harness(); await h.session.start();
+    const socket = Socket.instances[0]; if (!socket) throw new Error("Missing socket");
+    await socket.receive({ setupComplete: {} });
+    await socket.receive({ serverContent: { modelTurn: { parts: [{ inlineData: { data: "not-base64!", mimeType: "audio/pcm" } }] } } });
+    h.session.close();
+    await socket.receive({ serverContent: { outputTranscription: { text: "must not appear" } } });
+    expect(h.error).not.toHaveBeenCalled();
     expect(h.stop).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
   });
