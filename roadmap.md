@@ -94,3 +94,5 @@
 - [x] Private Projects: instructions, files, memory and grouped cloud chats; saved file answered correctly and cloud chat reopened; cross-owner insert rejected and anonymous reads empty.
 - [x] Editable Canvas: selected passage revised through real chat, surrounding text preserved, saved document reopened, Word downloaded; Markdown download and browser-print PDF export included.
 - [x] Persistent answer ratings, provider/model, first-response/completion timing and failures: signed-in ratings/timings read back; simulated outage recorded. 27 focused tests plus 2 live access checks passed; desktop/phone checked; preview clean. Reported utils.ts useCallback error not present in current source.
+- [ ] Current request: prompt-built My Apps library, isolated standalone runner, persistent app state, install support and revisions; preserve inline chat cards and verify signed-in desktop/mobile workflows.
+- [ ] Current request: strengthen existing dependency-free Live audio/video processing without replacing Gemini's neural voice; run signal tests and a real microphone-session check where available.
