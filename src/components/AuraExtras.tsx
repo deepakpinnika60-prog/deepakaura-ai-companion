@@ -6,6 +6,7 @@ import { AuraLogo } from "@/components/AuraMark";
 import { AuraLiveSession, type LiveConfig, type LiveState } from "@/lib/auraLive";
 import { liveMediaSource } from "@/lib/liveMedia";
 import { stripConceptAnchor } from "@/lib/heroPictures";
+import { FrameSampler } from "@/lib/auraLiveSignal";
 
 export const PIN_KEY = "jarvis.pin";
 export const PIN_ENABLED_KEY = "jarvis.pinEnabled";
@@ -342,6 +343,8 @@ export function LiveVisionOverlay({
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const frameSampler = useRef(new FrameSampler());
+  const sampleCanvas = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const pendingScreenRef = useRef<MediaStream | null>(null);
   const sessionRef = useRef<AuraLiveSession | null>(null);
@@ -381,6 +384,14 @@ export function LiveVisionOverlay({
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.drawImage(video, 0, 0, w, h);
+    const small = sampleCanvas.current ?? document.createElement("canvas");
+    sampleCanvas.current = small;
+    small.width = 32; small.height = 24;
+    const sample = small.getContext("2d", { willReadFrequently: true });
+    if (sample) {
+      sample.drawImage(canvas, 0, 0, 32, 24);
+      if (!frameSampler.current.shouldSend(sample.getImageData(0, 0, 32, 24).data, performance.now())) return null;
+    }
     return canvas.toDataURL("image/jpeg", isScreen ? 0.7 : 0.65).split(",")[1] ?? null;
   }, []);
 
@@ -418,6 +429,7 @@ export function LiveVisionOverlay({
   }, [open]);
 
   useEffect(() => { sessionRef.current?.setMic(micOn); }, [micOn]);
+  useEffect(() => { frameSampler.current.reset(); }, [source, open]);
 
   // Stream the current camera/screen frame once a second so AURA always sees "now".
   useEffect(() => {

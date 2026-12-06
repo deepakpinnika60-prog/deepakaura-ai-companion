@@ -1,4 +1,5 @@
 import { authHeaders } from "@/lib/authHeaders";
+import { MicCleaner, StreamingResampler, VoiceActivity, PlaybackClock } from "./auraLiveSignal";
 /**
  * AURA Live — real-time voice + camera over the Gemini Live API.
  *
@@ -107,7 +108,10 @@ export class AuraLiveSession {
   private outGain: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private sources = new Set<AudioBufferSourceNode>();
-  private nextTime = 0;
+  private playbackClock = new PlaybackClock();
+  private resampler = new StreamingResampler();
+  private cleaner = new MicCleaner();
+  private activity = new VoiceActivity();
   private pending: Float32Array[] = [];
   private pendingLen = 0;
   private ready = false;
@@ -128,7 +132,6 @@ export class AuraLiveSession {
   private auraSpoke = false;
   private flushTimer = 0;
   // Instant barge-in: duck AURA's voice the moment the user talks over it.
-  private loudSince = 0;
   private duckedAt = 0;
   // Step-by-step guidance: AURA watches the camera and checks in on its own.
   private guiding = false;
@@ -165,6 +168,7 @@ export class AuraLiveSession {
     try {
       await this.startMic(AC);
     } catch {
+      this.close();
       this.cb.onError("Microphone access denied. Enable it in your settings.");
       this.set("error");
       return;
@@ -186,8 +190,7 @@ export class AuraLiveSession {
     try { ctx = new AC({ sampleRate: 16000 }); } catch { ctx = new AC(); }
     this.micCtx = ctx;
     const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
-    await ctx.audioWorklet.addModule(url);
-    URL.revokeObjectURL(url);
+    try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
     const src = ctx.createMediaStreamSource(this.micStream);
     const node = new AudioWorkletNode(ctx, "aura-mic");
     this.micNode = node;
@@ -203,7 +206,8 @@ export class AuraLiveSession {
   }
 
   private onMicChunk(chunk: Float32Array, rate: number) {
-    if (!this.micOn) return;
+    if (!this.micOn || this.closed) return;
+    chunk = this.cleaner.process(chunk, rate);
     let sum = 0;
     for (let i = 0; i < chunk.length; i++) sum += chunk[i] * chunk[i];
     const rms = Math.sqrt(sum / chunk.length);
@@ -211,7 +215,7 @@ export class AuraLiveSession {
     if (rms > 0.02) this.lastLoud = now;
     this.localBargeIn(rms, now);
     if (!this.ready) return;
-    const pcm = resampleFloat32(chunk, rate, 16000);
+    const pcm = this.resampler.process(chunk, rate, 16000);
     this.pending.push(pcm);
     this.pendingLen += pcm.length;
     if (this.pendingLen < 1600) return; // ~100 ms per message
@@ -231,12 +235,8 @@ export class AuraLiveSession {
    * `interrupted` then stops it fully. If it was only noise, volume comes back.
    */
   private localBargeIn(rms: number, now: number) {
-    if (this.state === "speaking" && rms > BARGE_RMS) {
-      if (!this.loudSince) this.loudSince = now;
-      else if (now - this.loudSince > BARGE_HOLD_MS) this.duck(now);
-    } else if (rms < BARGE_RMS * 0.6) {
-      this.loudSince = 0;
-    }
+    const observation = this.activity.observe(rms, now, this.state === "speaking");
+    if (observation.interrupt) this.duck(now);
     if (this.duckedAt && now - this.duckedAt > 1600 && now - this.lastLoud > 400) this.unduck();
   }
 
@@ -248,7 +248,7 @@ export class AuraLiveSession {
 
   private unduck() {
     this.duckedAt = 0;
-    this.loudSince = 0;
+    this.activity.reset();
     if (this.outGain && this.outCtx) {
       this.outGain.gain.cancelScheduledValues(this.outCtx.currentTime);
       this.outGain.gain.setValueAtTime(1, this.outCtx.currentTime);
@@ -257,6 +257,9 @@ export class AuraLiveSession {
 
   private async connect() {
     this.ready = false;
+    this.pending = [];
+    this.pendingLen = 0;
+    this.resampler.reset();
     this.set("connecting");
     let token: string;
     try {
@@ -269,6 +272,7 @@ export class AuraLiveSession {
       if (!res.ok || !d.token) throw new Error(d.error || `Live ${res.status}`);
       token = d.token;
     } catch (e) {
+      this.close();
       this.cb.onError(e instanceof Error && e.message === "GEMINI_NOT_CONFIGURED" ? "AURA Live needs the Gemini key." : "Couldn't connect to AURA Live. Check your internet.");
       this.set("error");
       return;
@@ -279,6 +283,7 @@ export class AuraLiveSession {
     ws.onopen = () => ws.send(JSON.stringify({ setup: {} }));
     ws.onmessage = async (e) => {
       const raw = typeof e.data === "string" ? e.data : await (e.data as Blob).text();
+      if (this.closed || this.ws !== ws) return;
       let m: ServerMsg;
       try { m = JSON.parse(raw) as ServerMsg; } catch { return; }
       this.onServer(m);
@@ -408,11 +413,9 @@ export class AuraLiveSession {
     if (ctx.state !== "running") void ctx.resume().catch(() => {});
     // Small jitter buffer: when a reply starts (or the network fell behind),
     // start slightly ahead so late chunks don't cause choppy, stuck-sounding voice.
-    const now = ctx.currentTime;
-    const t = this.nextTime > now + 0.02 ? this.nextTime : now + 0.15;
+    const t = this.playbackClock.schedule(ctx.currentTime, buf.duration);
     this.quietStreak = 0;
     src.start(t);
-    this.nextTime = t + buf.duration;
     this.sources.add(src);
     this.set("speaking");
     src.onended = () => {
@@ -424,7 +427,7 @@ export class AuraLiveSession {
   private stopPlayback() {
     for (const s of this.sources) { try { s.stop(); } catch { /* noop */ } }
     this.sources.clear();
-    this.nextTime = 0;
+    this.playbackClock.reset();
     this.unduck();
   }
 
@@ -462,6 +465,9 @@ export class AuraLiveSession {
     this.micOn = on;
     this.micStream?.getAudioTracks().forEach((t) => { t.enabled = on; });
     if (!on) {
+      this.activity.reset();
+      this.cleaner.reset();
+      this.resampler.reset();
       this.pending = [];
       this.pendingLen = 0;
       this.send({ realtimeInput: { audioStreamEnd: true } });
@@ -479,6 +485,10 @@ export class AuraLiveSession {
   close() {
     this.closed = true;
     this.ready = false;
+    this.pending = [];
+    this.pendingLen = 0;
+    this.resampler.reset();
+    this.cleaner.reset();
     this.flushTurn();
     cancelAnimationFrame(this.raf);
     window.clearInterval(this.guideTimer);

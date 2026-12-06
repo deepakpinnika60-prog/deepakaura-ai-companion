@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AppsRouteImport } from './routes/apps'
 import { Route as DesktopRouteImport } from './routes/desktop'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as MaxRouteImport } from './routes/max'
@@ -34,6 +35,7 @@ import { Route as ApiSttRouteImport } from './routes/api/stt'
 import { Route as ApiTtsRouteImport } from './routes/api/tts'
 import { Route as ApiUsageRouteImport } from './routes/api/usage'
 import { Route as ApiYtFirstRouteImport } from './routes/api/yt-first'
+import { Route as AppsAppIdRouteImport } from './routes/apps_.$appId'
 import { Route as ApiMcpAgentRouteImport } from './routes/api/mcp.agent'
 import { Route as ApiMcpCallbackRouteImport } from './routes/api/mcp.callback'
 import { Route as ApiMcpConnectRouteImport } from './routes/api/mcp.connect'
@@ -51,6 +53,7 @@ import { Route as ApiPublicCronOperatorWatchesRouteImport } from './routes/api/p
 import { Route as ApiPublicMeetingbaasWebhookRouteImport } from './routes/api/public/meetingbaas/webhook'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
 import { Route as ApiOauthGoogleReturnStateRouteImport } from './routes/api/oauth/google/return.$state'
+import { Route as ApiPublicAppsAppIdManifestDotwebmanifestRouteImport } from './routes/api/public/apps/$appId/manifest[.]webmanifest'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -60,6 +63,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppsRoute = AppsRouteImport.update({
+  id: '/apps',
+  path: '/apps',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DesktopRoute = DesktopRouteImport.update({
@@ -177,6 +185,11 @@ const ApiYtFirstRoute = ApiYtFirstRouteImport.update({
   path: '/api/yt-first',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppsAppIdRoute = AppsAppIdRouteImport.update({
+  id: '/apps_/$appId',
+  path: '/apps/$appId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMcpAgentRoute = ApiMcpAgentRouteImport.update({
   id: '/api/mcp/agent',
   path: '/api/mcp/agent',
@@ -267,10 +280,17 @@ const ApiOauthGoogleReturnStateRoute =
     path: '/api/oauth/google/return/$state',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicAppsAppIdManifestDotwebmanifestRoute =
+  ApiPublicAppsAppIdManifestDotwebmanifestRouteImport.update({
+    id: '/api/public/apps/$appId/manifest.webmanifest',
+    path: '/api/public/apps/$appId/manifest.webmanifest',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/apps': typeof AppsRoute
   '/desktop': typeof DesktopRoute
   '/download': typeof DownloadRoute
   '/max': typeof MaxRoute
@@ -294,6 +314,7 @@ export interface FileRoutesByFullPath {
   '/api/tts': typeof ApiTtsRoute
   '/api/usage': typeof ApiUsageRoute
   '/api/yt-first': typeof ApiYtFirstRoute
+  '/apps/$appId': typeof AppsAppIdRoute
   '/api/mcp/agent': typeof ApiMcpAgentRoute
   '/api/mcp/callback': typeof ApiMcpCallbackRoute
   '/api/mcp/connect': typeof ApiMcpConnectRoute
@@ -311,10 +332,12 @@ export interface FileRoutesByFullPath {
   '/api/public/meetingbaas/webhook': typeof ApiPublicMeetingbaasWebhookRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/oauth/google/return/$state': typeof ApiOauthGoogleReturnStateRoute
+  '/api/public/apps/$appId/manifest.webmanifest': typeof ApiPublicAppsAppIdManifestDotwebmanifestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/apps': typeof AppsRoute
   '/desktop': typeof DesktopRoute
   '/download': typeof DownloadRoute
   '/max': typeof MaxRoute
@@ -338,6 +361,7 @@ export interface FileRoutesByTo {
   '/api/tts': typeof ApiTtsRoute
   '/api/usage': typeof ApiUsageRoute
   '/api/yt-first': typeof ApiYtFirstRoute
+  '/apps/$appId': typeof AppsAppIdRoute
   '/api/mcp/agent': typeof ApiMcpAgentRoute
   '/api/mcp/callback': typeof ApiMcpCallbackRoute
   '/api/mcp/connect': typeof ApiMcpConnectRoute
@@ -355,11 +379,13 @@ export interface FileRoutesByTo {
   '/api/public/meetingbaas/webhook': typeof ApiPublicMeetingbaasWebhookRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/oauth/google/return/$state': typeof ApiOauthGoogleReturnStateRoute
+  '/api/public/apps/$appId/manifest.webmanifest': typeof ApiPublicAppsAppIdManifestDotwebmanifestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/apps': typeof AppsRoute
   '/desktop': typeof DesktopRoute
   '/download': typeof DownloadRoute
   '/max': typeof MaxRoute
@@ -383,6 +409,7 @@ export interface FileRoutesById {
   '/api/tts': typeof ApiTtsRoute
   '/api/usage': typeof ApiUsageRoute
   '/api/yt-first': typeof ApiYtFirstRoute
+  '/apps_/$appId': typeof AppsAppIdRoute
   '/api/mcp/agent': typeof ApiMcpAgentRoute
   '/api/mcp/callback': typeof ApiMcpCallbackRoute
   '/api/mcp/connect': typeof ApiMcpConnectRoute
@@ -400,12 +427,14 @@ export interface FileRoutesById {
   '/api/public/meetingbaas/webhook': typeof ApiPublicMeetingbaasWebhookRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/oauth/google/return/$state': typeof ApiOauthGoogleReturnStateRoute
+  '/api/public/apps/$appId/manifest.webmanifest': typeof ApiPublicAppsAppIdManifestDotwebmanifestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/admin'
+    | '/apps'
     | '/desktop'
     | '/download'
     | '/max'
@@ -429,6 +458,7 @@ export interface FileRouteTypes {
     | '/api/tts'
     | '/api/usage'
     | '/api/yt-first'
+    | '/apps/$appId'
     | '/api/mcp/agent'
     | '/api/mcp/callback'
     | '/api/mcp/connect'
@@ -446,10 +476,12 @@ export interface FileRouteTypes {
     | '/api/public/meetingbaas/webhook'
     | '/api/public/telegram/webhook'
     | '/api/oauth/google/return/$state'
+    | '/api/public/apps/$appId/manifest.webmanifest'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/admin'
+    | '/apps'
     | '/desktop'
     | '/download'
     | '/max'
@@ -473,6 +505,7 @@ export interface FileRouteTypes {
     | '/api/tts'
     | '/api/usage'
     | '/api/yt-first'
+    | '/apps/$appId'
     | '/api/mcp/agent'
     | '/api/mcp/callback'
     | '/api/mcp/connect'
@@ -490,10 +523,12 @@ export interface FileRouteTypes {
     | '/api/public/meetingbaas/webhook'
     | '/api/public/telegram/webhook'
     | '/api/oauth/google/return/$state'
+    | '/api/public/apps/$appId/manifest.webmanifest'
   id:
     | '__root__'
     | '/'
     | '/admin'
+    | '/apps'
     | '/desktop'
     | '/download'
     | '/max'
@@ -517,6 +552,7 @@ export interface FileRouteTypes {
     | '/api/tts'
     | '/api/usage'
     | '/api/yt-first'
+    | '/apps_/$appId'
     | '/api/mcp/agent'
     | '/api/mcp/callback'
     | '/api/mcp/connect'
@@ -534,11 +570,13 @@ export interface FileRouteTypes {
     | '/api/public/meetingbaas/webhook'
     | '/api/public/telegram/webhook'
     | '/api/oauth/google/return/$state'
+    | '/api/public/apps/$appId/manifest.webmanifest'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  AppsRoute: typeof AppsRoute
   DesktopRoute: typeof DesktopRoute
   DownloadRoute: typeof DownloadRoute
   MaxRoute: typeof MaxRoute
@@ -562,6 +600,7 @@ export interface RootRouteChildren {
   ApiTtsRoute: typeof ApiTtsRoute
   ApiUsageRoute: typeof ApiUsageRoute
   ApiYtFirstRoute: typeof ApiYtFirstRoute
+  AppsAppIdRoute: typeof AppsAppIdRoute
   ApiMcpAgentRoute: typeof ApiMcpAgentRoute
   ApiMcpCallbackRoute: typeof ApiMcpCallbackRoute
   ApiMcpConnectRoute: typeof ApiMcpConnectRoute
@@ -579,6 +618,7 @@ export interface RootRouteChildren {
   ApiPublicMeetingbaasWebhookRoute: typeof ApiPublicMeetingbaasWebhookRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
   ApiOauthGoogleReturnStateRoute: typeof ApiOauthGoogleReturnStateRoute
+  ApiPublicAppsAppIdManifestDotwebmanifestRoute: typeof ApiPublicAppsAppIdManifestDotwebmanifestRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -595,6 +635,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apps': {
+      id: '/apps'
+      path: '/apps'
+      fullPath: '/apps'
+      preLoaderRoute: typeof AppsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/desktop': {
@@ -758,6 +805,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiYtFirstRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/apps_/$appId': {
+      id: '/apps_/$appId'
+      path: '/apps/$appId'
+      fullPath: '/apps/$appId'
+      preLoaderRoute: typeof AppsAppIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mcp/agent': {
       id: '/api/mcp/agent'
       path: '/api/mcp/agent'
@@ -877,12 +931,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOauthGoogleReturnStateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/apps/$appId/manifest.webmanifest': {
+      id: '/api/public/apps/$appId/manifest.webmanifest'
+      path: '/api/public/apps/$appId/manifest.webmanifest'
+      fullPath: '/api/public/apps/$appId/manifest.webmanifest'
+      preLoaderRoute: typeof ApiPublicAppsAppIdManifestDotwebmanifestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  AppsRoute: AppsRoute,
   DesktopRoute: DesktopRoute,
   DownloadRoute: DownloadRoute,
   MaxRoute: MaxRoute,
@@ -906,6 +968,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTtsRoute: ApiTtsRoute,
   ApiUsageRoute: ApiUsageRoute,
   ApiYtFirstRoute: ApiYtFirstRoute,
+  AppsAppIdRoute: AppsAppIdRoute,
   ApiMcpAgentRoute: ApiMcpAgentRoute,
   ApiMcpCallbackRoute: ApiMcpCallbackRoute,
   ApiMcpConnectRoute: ApiMcpConnectRoute,
@@ -923,6 +986,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicMeetingbaasWebhookRoute: ApiPublicMeetingbaasWebhookRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
   ApiOauthGoogleReturnStateRoute: ApiOauthGoogleReturnStateRoute,
+  ApiPublicAppsAppIdManifestDotwebmanifestRoute:
+    ApiPublicAppsAppIdManifestDotwebmanifestRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

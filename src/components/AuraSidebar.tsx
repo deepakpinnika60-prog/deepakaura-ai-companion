@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { X, Pin, Pencil, FolderPlus, Archive, ShieldCheck, Lock, Bot, Video } from "lucide-react";
+import { X, Pin, Pencil, FolderPlus, Archive, ShieldCheck, Lock, Bot, Video, AppWindow } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
 import {
   Sheet,
@@ -170,6 +171,7 @@ export function AuraSidebar({
 
         {/* 2. Workspace shortcuts */}
         <div className="relative shrink-0 px-2 pb-2">
+          <Button asChild variant="ghost" className="h-auto w-full justify-start gap-3 px-3 py-2.5"><Link to="/apps" onClick={() => onOpenChange(false)}><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-aura/15"><AppWindow className="h-4 w-4 text-aura" /></span>My Apps</Link></Button>
           {shortcuts.map(({ label, Icon, view }) => (
             <button
               key={label}

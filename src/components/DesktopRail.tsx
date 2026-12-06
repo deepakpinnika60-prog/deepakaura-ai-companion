@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { AudioLines, Bot, Crown, MessageSquarePlus, Plug, Search, Trash2, Video } from "lucide-react";
+import { AudioLines, Bot, Crown, MessageSquarePlus, Plug, Search, Trash2, Video, AppWindow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AuraLogo } from "@/components/AuraMark";
 
@@ -70,6 +70,7 @@ export function DesktopRail<T extends Chat>({ history, onSelect, onDelete, onNew
       </div>
 
       <nav className="mt-3 space-y-0.5 px-3">
+        <Button asChild variant="ghost" className={nav}><Link to="/apps"><AppWindow className={navIcon} strokeWidth={1.6} />My Apps</Link></Button>
         <Button variant="ghost" type="button" onClick={onOpenVoice} className={nav}><AudioLines className={navIcon} strokeWidth={1.6} />Live voice</Button>
         <Link to="/max" className={nav}><Bot className={navIcon} strokeWidth={1.6} />MAX<span className="ml-auto rounded-full bg-aura/15 px-1.5 py-0.5 font-hud text-[8px] tracking-[0.18em] text-aura">AGENT</span></Link>
         <Link to="/meetings" className={nav}><Video className={navIcon} strokeWidth={1.6} />Meetings</Link>
