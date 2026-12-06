@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
+import { consumeTrial } from "@/lib/usage.server";
 import { readJson } from "@/lib/requestGuard.server";
 import { resolvePersona } from "@/lib/auraPersonas";
 import { LIVE_MODEL, LIVE_TOOLS, LIVE_TRANSCRIPTION_LANGS, liveVoiceFor, buildLiveInstruction } from "@/lib/auraLivePrompt";
@@ -19,7 +20,8 @@ export const Route = createFileRoute("/api/live-token")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (!(await getRequestUser(request))) return signInRequired();
+        const user = await getRequestUser(request);
+        if (!user) return signInRequired();
         const key = process.env["GEMINI_API_KEY"]?.trim();
         if (!key) {
           return Response.json({ error: "GEMINI_NOT_CONFIGURED" }, { status: 503 });
@@ -35,6 +37,11 @@ export const Route = createFileRoute("/api/live-token")({
           history: body.history,
         });
         const handle = body.handle;
+        // Count new sessions only; a resumption handle is a reconnect of a session already counted.
+        if (!handle) {
+          const trial = await consumeTrial(user.userId, "live");
+          if (!trial.ok) return Response.json({ error: trial.status === 429 ? "LIVE_LIMIT_REACHED" : "LIVE_LIMIT_CHECK_FAILED", message: trial.error }, { status: trial.status });
+        }
 
         const now = Date.now();
         const setup = {

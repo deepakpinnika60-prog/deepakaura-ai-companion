@@ -649,7 +649,16 @@ export function LiveVisionOverlay({
       <div className="relative z-10 px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         {camOn && reply && captions && <InsightPill key={reply.slice(0, 24)} text={reply} />}
         {heard && captions && <HeardBubble text={heard} />}
-        <div className="mb-4 min-h-5 break-words text-center text-sm text-white/65 [text-shadow:0_1px_8px_rgb(0_0_0/0.8)]">{status}</div>
+        {liveState === "error" && error ? (
+          <div role="alert" className="mx-auto mb-4 max-w-md rounded-2xl border border-white/15 bg-black/60 p-4 text-center backdrop-blur-md">
+            <p className="text-sm leading-relaxed text-white/90">{error}</p>
+            <button type="button" onClick={onClose} className="mt-3 rounded-full bg-white px-5 py-2 text-sm font-medium text-black">
+              Continue in chat
+            </button>
+          </div>
+        ) : (
+          <div className="mb-4 min-h-5 break-words text-center text-sm text-white/65 [text-shadow:0_1px_8px_rgb(0_0_0/0.8)]">{status}</div>
+        )}
 
         <div className="mx-auto flex max-w-md items-center justify-between gap-2">
           <button

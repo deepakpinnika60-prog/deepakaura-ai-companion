@@ -8,5 +8,6 @@ export function istDay(now = Date.now()): string {
 }
 
 /** Free daily allowance for MAX and Meetings (India day, every day, no end date). Ultra is unlimited. */
-export const TRIAL = { max: 3, meeting: 5 } as const;
-export type TrialKind = "max" | "meeting";
+/** live = new AURA Live sessions (reconnects of the same session are not counted). */
+export const TRIAL = { max: 3, meeting: 5, live: 5 } as const;
+export type TrialKind = keyof typeof TRIAL;

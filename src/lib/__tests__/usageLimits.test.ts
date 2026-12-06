@@ -18,6 +18,10 @@ describe("MAX and Meetings free daily limits", () => {
     expect(TRIAL.max).toBe(3);
     expect(TRIAL.meeting).toBe(5);
   });
+  it("gives free users 5 new AURA Live sessions every day", async () => {
+    const { TRIAL } = await import("../usageLimits");
+    expect(TRIAL.live).toBe(5);
+  });
   it("has no end date — the allowance is daily, not a monthly or launch trial", async () => {
     const mod = await import("../usageLimits");
     expect("lastDay" in mod.TRIAL).toBe(false);

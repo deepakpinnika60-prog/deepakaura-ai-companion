@@ -251,12 +251,13 @@ export class AuraLiveSession {
         body: JSON.stringify({ ...this.getConfig(), handle: this.handle }),
         signal: abort.signal,
       });
-      const d = (await res.json().catch(() => ({}))) as { token?: string; error?: string };
+      const d = (await res.json().catch(() => ({}))) as { token?: string; error?: string; message?: string };
       if (!res.ok || !d.token) {
         if (res.status === 401 || res.status === 403 || d.error === "GEMINI_NOT_CONFIGURED") {
           this.fail(res.status === 401 || res.status === 403 ? "Sign in again to use AURA Live." : "AURA Live needs the Gemini key.");
           return;
         }
+        if (res.status === 429 && d.message) { this.fail(d.message); return; }
         throw new Error(d.error || `Live ${res.status}`);
       }
       token = d.token;
