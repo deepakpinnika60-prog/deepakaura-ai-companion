@@ -32,9 +32,9 @@ describe("AURA Live step-by-step guidance", () => {
   it("gives one step at a time instead of the whole list", () => {
     expect(text).toContain("Never list all the steps at once");
   });
-  it("guides hands-on jobs like bulbs, electrical and mechanical repairs", () => {
-    expect(text).toContain("changing a bulb");
-    expect(text).toContain("electrical wiring");
+  it("guides any physical job from first principles, not a fixed task list", () => {
+    expect(text).toContain("any physical job works the same way, whatever it is");
+    expect(text).not.toMatch(/changing a bulb|guitar tuning|tying a shoe lace/);
   });
   it("is not limited to listed tasks: forms one field at a time, buttons located on screen", () => {
     expect(text).toContain("the examples here are only examples");
@@ -54,7 +54,7 @@ describe("AURA Live step-by-step guidance", () => {
     expect(text).toContain("step done wrong");
   });
   it("makes switching off the power the first step of electrical work", () => {
-    expect(text).toContain("for electrical work the first step is always to switch off the power");
+    expect(text).toContain("For electrical work the first step is always to switch off the power");
   });
   it("checks the camera again 4 s after a new step, slowing to at most 10 s", () => {
     expect(guideCheckDelay(0)).toBe(4000);
@@ -70,7 +70,8 @@ describe("AURA Live language", () => {
   it("never replies in Hindi unless the user clearly speaks Hindi", () => {
     const text = buildLiveInstruction({ personaLabel: "AURA", personality: "", userName: "", memories: [], customInstructions: "", history: [] });
     expect(text).toContain("NOT Hindi");
-    expect(text).toContain("Never reply in Hindi unless the user clearly speaks complete Hindi sentences");
+    expect(text).toContain("never from single words");
+    expect(text).not.toMatch(/naaku|cheppu|kavali/);
   });
 });
 

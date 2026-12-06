@@ -61,3 +61,32 @@ describe("dependency-free live signal processing", () => {
     expect(clock.schedule(2, 0.2)).toBeGreaterThan(2);
   });
 });
+
+import { VoiceActivity as VA, reconnectDelay as rd } from "./auraLiveSignal";
+describe("noise-relative voice activity", () => {
+  it("treats a steady loud fan as background, then hears speech above it", () => {
+    const v = new VA();
+    let t = 0;
+    for (let i = 0; i < 400; i++) v.observe(0.03, (t += 20), false);
+    expect(v.observe(0.03, (t += 20), false).voice).toBe(false);
+    expect(v.observe(0.15, (t += 20), false).voice).toBe(true);
+  });
+  it("hears a soft voice in a quiet room", () => {
+    const v = new VA();
+    let t = 0;
+    for (let i = 0; i < 400; i++) v.observe(0.001, (t += 20), false);
+    expect(v.observe(0.012, (t += 20), false).voice).toBe(true);
+  });
+  it("interrupts AURA only after sustained clear speech", () => {
+    const v = new VA();
+    expect(v.observe(0.2, 0, true).interrupt).toBe(false);
+    expect(v.observe(0.2, 250, true).interrupt).toBe(true);
+  });
+});
+describe("reconnect backoff", () => {
+  it("grows exponentially and stays capped", () => {
+    expect(rd(1, () => 0.5)).toBe(400);
+    expect(rd(3, () => 0.5)).toBe(1600);
+    expect(rd(20, () => 0.5)).toBe(8000);
+  });
+});

@@ -1,6 +1,8 @@
 /** Pure signal/control helpers. No neural model, SDK or extra provider. */
 export class MicCleaner {
   private previousInput = 0;
+  /** Running estimate of the room's background level, learned from the quietest frames. */
+  private noise = 0.004;
   private previousOutput = 0;
   process(input: Float32Array, rate: number): Float32Array {
     const output = new Float32Array(input.length),
@@ -14,14 +16,17 @@ export class MicCleaner {
       output[i] = filtered;
       energy += filtered * filtered;
     }
-    // Conservative gate: attenuate only near-silence, never clip speech onset.
-    if (Math.sqrt(energy / Math.max(1, input.length)) < 0.003)
+    // Noise-relative gate: soften only frames at the room's own floor, never speech onset.
+    const rms = Math.sqrt(energy / Math.max(1, input.length));
+    this.noise = rms < this.noise ? this.noise * 0.9 + rms * 0.1 : this.noise * 0.999 + rms * 0.001;
+    if (rms < this.noise * 1.5)
       for (let i = 0; i < output.length; i++) output[i] = (output[i] ?? 0) * 0.25;
     return output;
   }
   reset() {
     this.previousInput = 0;
     this.previousOutput = 0;
+    this.noise = 0.004;
   }
 }
 export class StreamingResampler {
@@ -49,23 +54,47 @@ export class StreamingResampler {
     this.position = 0;
   }
 }
+/**
+ * Voice activity relative to the room's measured noise floor (signal-to-noise),
+ * not fixed loudness numbers: a fan or AC raises the floor, a quiet room lowers it,
+ * and soft voices still count as speech.
+ */
 export class VoiceActivity {
   private floor = 0.006;
-  private held = 0;
+  private held: number | null = null;
+  /** Minimum level ever treated as voice (absolute silence guard). */
+  static readonly MIN_LEVEL = 0.008;
+  /** Speech must be this many times above the room floor (~10 dB). */
+  static readonly VOICE_SNR = 3;
+  /** Barge-in over AURA's own voice needs a clearer margin (~14 dB). */
+  static readonly BARGE_SNR = 5;
+  static readonly BARGE_HOLD_MS = 200;
+  get noiseFloor() { return this.floor; }
   observe(rms: number, now: number, speaking: boolean): { voice: boolean; interrupt: boolean } {
-    if (!speaking && rms < this.floor * 2) this.floor = this.floor * 0.98 + rms * 0.02;
-    const voice = rms > Math.max(0.02, this.floor * 3);
-    if (!speaking || rms < Math.max(0.045, this.floor * 4)) {
-      this.held = 0;
+    // Learn the floor only from frames that are not clearly speech; fall fast, rise slowly.
+    // Minimum tracking: fall fast to quieter frames, creep up slowly so a steady
+    // fan or AC becomes background while short bursts of speech barely move it.
+    const rate = rms < this.floor ? 0.1 : speaking ? 0.001 : 0.005;
+    this.floor = Math.max(0.0005, this.floor * (1 - rate) + rms * rate);
+    const voice = rms > Math.max(VoiceActivity.MIN_LEVEL, this.floor * VoiceActivity.VOICE_SNR);
+    if (!speaking || rms < Math.max(VoiceActivity.MIN_LEVEL * 2, this.floor * VoiceActivity.BARGE_SNR)) {
+      this.held = null;
       return { voice, interrupt: false };
     }
-    if (!this.held) this.held = now;
-    return { voice, interrupt: now - this.held >= 200 };
+    if (this.held === null) this.held = now;
+    return { voice, interrupt: now - this.held >= VoiceActivity.BARGE_HOLD_MS };
   }
   reset() {
-    this.held = 0;
+    this.held = null;
   }
 }
+/** Reconnect wait: exponential backoff with jitter, capped, so brief network drops recover silently. */
+export function reconnectDelay(attempt: number, random = Math.random): number {
+  const base = Math.min(8000, 400 * 2 ** Math.max(0, attempt - 1));
+  return Math.round(base * (0.75 + random() * 0.5));
+}
+/** Total time Live keeps trying to resume before telling the user. */
+export const RECONNECT_WINDOW_MS = 30000;
 export class FrameSampler {
   private previous: Uint8ClampedArray | null = null;
   private last = 0;

@@ -1,5 +1,5 @@
 import { authHeaders } from "@/lib/authHeaders";
-import { MicCleaner, StreamingResampler, VoiceActivity, PlaybackClock } from "./auraLiveSignal";
+import { MicCleaner, StreamingResampler, VoiceActivity, PlaybackClock, reconnectDelay, RECONNECT_WINDOW_MS } from "./auraLiveSignal";
 /**
  * AURA Live — real-time voice + camera over the Gemini Live API.
  *
@@ -119,6 +119,7 @@ export class AuraLiveSession {
   private micOn = true;
   private handle: string | undefined;
   private retries = 0;
+  private dropSince = 0;
   private userAcc = "";
   private auraAcc = "";
   private state: LiveState = "connecting";
@@ -212,7 +213,6 @@ export class AuraLiveSession {
     for (let i = 0; i < chunk.length; i++) sum += chunk[i] * chunk[i];
     const rms = Math.sqrt(sum / chunk.length);
     const now = performance.now();
-    if (rms > 0.02) this.lastLoud = now;
     this.localBargeIn(rms, now);
     if (!this.ready) return;
     const pcm = this.resampler.process(chunk, rate, 16000);
@@ -236,6 +236,7 @@ export class AuraLiveSession {
    */
   private localBargeIn(rms: number, now: number) {
     const observation = this.activity.observe(rms, now, this.state === "speaking");
+    if (observation.voice) this.lastLoud = now;
     if (observation.interrupt) this.duck(now);
     if (this.duckedAt && now - this.duckedAt > 1600 && now - this.lastLoud > 400) this.unduck();
   }
@@ -294,9 +295,11 @@ export class AuraLiveSession {
       this.ws = null;
       if (this.closed) return;
       // Gemini sessions end after a while (goAway) — resume seamlessly.
-      if (this.retries < 4) {
+      const now = Date.now();
+      if (!this.dropSince) this.dropSince = now;
+      if (now - this.dropSince < RECONNECT_WINDOW_MS) {
         this.retries++;
-        setTimeout(() => { if (!this.closed) void this.connect(); }, 400 * this.retries);
+        setTimeout(() => { if (!this.closed) void this.connect(); }, reconnectDelay(this.retries));
       } else {
         this.cb.onError("AURA Live disconnected. Close and open again.");
         this.set("error");
@@ -308,6 +311,7 @@ export class AuraLiveSession {
     if (m.setupComplete) {
       this.ready = true;
       this.retries = 0;
+      this.dropSince = 0;
       this.set("listening");
       return;
     }
