@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { auraAppsAction } from "@/lib/auraApps.functions";
 import { appDocument, appStateKey, validAppState, type AppState } from "@/lib/auraApps";
 import { generateApp } from "@/lib/auraAppGeneration";
+import { authHeaders } from "@/lib/authHeaders";
 type InstallEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: string }>;
@@ -97,6 +98,25 @@ export function AuraAppRunner({ uid, id }: { uid: string; id: string }) {
         } catch {
           setError("Device storage is full. Download your app data before closing.");
         }
+      }
+      if (event.data.type === "ai" && typeof event.data.id === "number" && ["ask", "search", "images"].includes(event.data.kind)) {
+        // In-app AURA intelligence: the opaque frame asks, the page calls AURA with the user's session and returns only the result.
+        const target = frame.current?.contentWindow;
+        const reply = (body: { result?: unknown; error?: string }) =>
+          target?.postMessage({ auraApp: channel, type: "aiResult", id: event.data.id, ...body }, "*");
+        void (async () => {
+          try {
+            const res = await fetch("/api/app-ai", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+              body: JSON.stringify({ kind: event.data.kind, input: String(event.data.input ?? "") }),
+            });
+            const data = (await res.json().catch(() => ({}))) as { result?: unknown; error?: string };
+            reply(res.ok ? { result: data.result } : { error: data.error ?? "AURA is unavailable right now." });
+          } catch {
+            reply({ error: "AURA is unavailable right now." });
+          }
+        })();
       }
       if (event.data.type === "ready") setReady(true);
       if (event.data.type === "error")

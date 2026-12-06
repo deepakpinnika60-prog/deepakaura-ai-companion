@@ -20,7 +20,7 @@ export async function generateApp(
   const response = await fetch("/api/jarvis-chat", {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-    body: JSON.stringify({ messages, stream: true, grounding: false, auraModel: "AURA Lite" }),
+    body: JSON.stringify({ messages, stream: true, grounding: false, auraModel: "AURA Lite", appBuild: true }),
     signal,
   });
   if (!response.ok) {

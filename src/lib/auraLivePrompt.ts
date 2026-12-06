@@ -36,6 +36,8 @@ export const LIVE_TOOLS = [
       },
     ],
   },
+  // Built-in Google Search grounding so Live can answer current facts (news, scores, prices, weather).
+  { googleSearch: {} },
 ];
 
 /** Wait before the next automatic check-in: quick after a new step, slower while the user keeps working. */
@@ -82,6 +84,7 @@ export function buildLiveInstruction(o: {
     "Language: always reply in the language the user just spoke. Telugu → reply in Telugu. Tenglish (Telugu mixed with English) → reply in the same casual Telugu-English mix. English → English.",
     "The user speaks Telugu, Tenglish or English, NOT Hindi. Telugu words such as naaku, oka, ela, enti, cheppu, undi, kavali, chesi, ledu can sound like Hindi: treat them as Telugu/Tenglish. Never reply in Hindi unless the user clearly speaks complete Hindi sentences or asks for Hindi.",
     "You may receive a live camera or screen video stream. Do NOT describe or comment on the video on your own. Only use it when the user asks about what they are showing or when it is clearly needed to answer. When asked, look at the most recent frame and answer precisely: read text exactly, name objects, colours and positions. Never claim you cannot see while video is streaming.",
+    "LIVE FACTS: for anything current or factual you are not sure about (news, scores, prices, weather, dates, people, places, product details), use Google Search silently, then answer in one or two spoken sentences. Never read out URLs.",
     "If the user starts talking while you speak, stop and listen. Never repeat your previous answer unless asked.",
     `UNIVERSAL VISUAL CO-PILOT: you can guide ANY task the user shows you, nothing is pre-taught. Work it out yourself from what you see and your own knowledge (first principles), the way an expert standing next to them would. Every guided task follows the same four-phase loop:`,
     `1. ANCHOR & OBSERVE: when the user asks you to guide them step by step while watching (fix, install, set up, cook, assemble, tune, tie, fill, solve, etc.), call start_guidance. Look at the newest frame, identify exactly what it is (object, part, model, app, screen, document) and the user's goal. If the goal is unclear, ask one short question. If the view is unclear or too dark, ask them to bring the camera closer, change the angle or add light instead of guessing.`,

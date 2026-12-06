@@ -8,6 +8,7 @@ import { composeChatPrompt, contextualSearchQuery } from "@/lib/chatFoundations"
 import { CHAT_CORE, answerDirective, agentPlan } from "@/lib/chatQuality";
 import { recallMemoryGraph } from "@/lib/memoryGraph";
 import { wantsLivePage, wantsDataExecution, CANVAS_DIRECTIVE } from "@/lib/chatIntent";
+import { APP_BUILDER_DIRECTIVE, AURA_SELF_KNOWLEDGE, isGameRequest } from "@/lib/appBuilder";
 
 const BASE_PROMPT = CHAT_CORE;
 
@@ -93,6 +94,7 @@ export const Route = createFileRoute("/api/jarvis-chat")({
           projectId?: string;
           thinking?: boolean;
           dataInput?: { path: string; name: string };
+          appBuild?: boolean;
         };
         const { recent, digest } = compressHistory(Array.isArray(body.messages) ? body.messages : []);
         const history = capHistory(recent);
@@ -167,6 +169,10 @@ export const Route = createFileRoute("/api/jarvis-chat")({
           `REASONING: For hard maths, logic, coding/debugging or multi-step problems, verify privately and give the clean final answer with useful calculation steps. Never expose private <think> blocks.
 WEB RESEARCH: Cite supplied evidence [n]; missing evidence is not verified fact.
 CANVAS: Self-contained HTML/CSS/JS and SVG artifacts may contain complete applications of any line count. Keep them isolated; never claim publishing, payments or account access.`];
+        // App builds (My Apps, or a build request in chat) get the expert app-developer brief.
+        const appBuild = !body.voice && (body.appBuild === true || wantsLivePage(query));
+        if (appBuild) core.push(APP_BUILDER_DIRECTIVE + (isGameRequest(query) ? "\nThis request is a GAME: follow the GAMES rules strictly." : ""));
+        if (/\b(aura|what can you do|your features|who are you|how (do|can) i use)\b|nuvvu em(i)? cheyagalavu|ఏమి చేయగలవు/i.test(query)) core.push(AURA_SELF_KNOWLEDGE);
         const sections = [answerDirective(query), ...(!body.voice && wantsLivePage(query) ? [CANVAS_DIRECTIVE] : []), `Current UTC date: ${new Date().toISOString().slice(0,10)}. Do not call older releases current without checking the evidence.`];
         if (body.projectId && signedIn && !body.incognito) {
           const { data: project } = await signedIn.sb.from("aura_projects").select("name,instructions,memory").eq("id", body.projectId).maybeSingle();
@@ -268,7 +274,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
         // AURA Ultra → Deepak's GPU brain, except Telugu/Tanglish → Gemini.
         const { isTeluguOrTanglish } = await import("@/lib/teluguDetect");
         const teluguToGemini = !!paidPlan && isTeluguOrTanglish(lastUserText(history));
-        if (!body.stream && paidPlan && !teluguToGemini) {
+        if (!body.stream && paidPlan && !teluguToGemini && process.env["AURA_GPU_BRAIN_ENABLED"] === "true") {
           const { auraGpuBrainChat } = await import("@/lib/auraGpuBrain.server");
           try {
             const reply = await auraGpuBrainChat(fullMessages, request.signal);
@@ -304,7 +310,8 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
           return streamChatResponse({
             messages: fullMessages,
             sources,
-            maxTokens: body.thinking ? 8192 : 4096,
+            maxTokens: appBuild ? 24000 : body.thinking ? 8192 : 4096,
+            ...(appBuild ? { deadlineMs: 110_000 } : {}),
             thinking: body.thinking === true,
             signal: request.signal,
             tier: paidPlan ? "ultra" : "lite",

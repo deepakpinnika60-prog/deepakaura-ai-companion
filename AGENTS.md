@@ -41,3 +41,5 @@
 - Telegram payment callbacks acknowledge alongside lookup, then show Processing alongside payment update and subscription read; show Approved only after subscription save and await all work within the request to avoid false success or lost Worker work.
 - Workspace actions use owner RLS to keep user data private.
 - Aura* file names only; /api/jarvis-chat path kept (live app/APK call it).
+- App builds use APP_BUILDER_DIRECTIVE (src/lib/appBuilder.ts, 24k tokens); apps load https images but connect-src stays 'none' — AI reaches them only via the window.aura bridge → /api/app-ai.
+- fleetStream continues finish_reason "length"; GPU brain only with AURA_GPU_BRAIN_ENABLED=true; Live has googleSearch.

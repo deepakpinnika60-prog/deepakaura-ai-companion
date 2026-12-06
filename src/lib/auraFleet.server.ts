@@ -175,6 +175,8 @@ export async function* fleetStream(opts: {
   task?: Task;
   tier?: "lite" | "ultra";
   thinking?: boolean;
+  /** Overall time budget for one provider attempt (large app builds need longer). */
+  deadlineMs?: number;
   onModel?: (info: { provider: string; model: string }) => void;
 }): AsyncGenerator<string> {
   const tier = opts.tier ?? "ultra";
@@ -203,53 +205,67 @@ export async function* fleetStream(opts: {
     const onAbort = () => ctl.abort();
     opts.signal.addEventListener("abort", onAbort);
     const firstByte = setTimeout(() => ctl.abort(), id === "crowllm" ? 20_000 : task === "code" ? 15000 : 8000);
-    const deadline = setTimeout(() => ctl.abort(), opts.thinking ? 90_000 : 60_000);
+    const deadline = setTimeout(() => ctl.abort(), opts.deadlineMs ?? (opts.thinking ? 90_000 : 60_000));
     let emitted = false;
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     try {
-      const res = await fetch(url, {
-        method: "POST",
-        signal: ctl.signal,
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model, messages: id === "crowllm" ? crowMessages : flat, stream: true, max_tokens: opts.maxTokens, ...taskSampling(task), ...((id === "gemini" && model.startsWith("gemini-3")) || (id === "groq" && model.includes("gpt-oss")) ? { reasoning_effort: opts.thinking ? "high" : "low" } : {}) }),
-      });
-      if (!res.ok || !res.body) {
-        console.warn(`[fleet] ${id} ${res.status}`);
-        const delay = cooldownMs(res.status, res.headers.get("Retry-After"));
-        if (delay) cooldowns.set(cooldownKey, Date.now() + delay);
-        if (res.status === 401 || res.status === 403) void providerAlert(id, model, res.status, "Credential rejected");
-        await res.body?.cancel().catch(() => {});
-        continue;
-      }
-      reader = res.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      const filterReasoning = privateReasoningFilter();
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() ?? "";
-        for (const line of lines) {
-          const t = line.trim();
-          if (!t.startsWith("data:")) continue;
-          const data = t.slice(5).trim();
-          if (data === "[DONE]") continue;
-          try {
-            const j = JSON.parse(data) as { choices?: Array<{ delta?: { content?: string } }> };
-            const d = filterReasoning(j.choices?.[0]?.delta?.content ?? "");
-            if (!d) continue;
-            if (!emitted) { emitted = true; clearTimeout(firstByte); opts.onModel?.({ provider: id, model: p.model(task) }); }
-            yield d;
-          } catch {
-            /* partial line */
+      // A reply cut off by max_tokens is continued on the same provider (at most twice) instead of silently ending mid-sentence.
+      let soFar = "";
+      let rejected = false;
+      for (let part = 0; part < 3; part++) {
+        const msgs = id === "crowllm" ? crowMessages : part === 0 ? flat : [...flat, { role: "assistant", content: soFar }, { role: "user", content: "Continue exactly where you stopped. Do not repeat anything or add any preface." }];
+        const res = await fetch(url, {
+          method: "POST",
+          signal: ctl.signal,
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+          body: JSON.stringify({ model, messages: msgs, stream: true, max_tokens: opts.maxTokens, ...taskSampling(task), ...((id === "gemini" && model.startsWith("gemini-3")) || (id === "groq" && model.includes("gpt-oss")) ? { reasoning_effort: opts.thinking ? "high" : "low" } : {}) }),
+        });
+        if (!res.ok || !res.body) {
+          console.warn(`[fleet] ${id} ${res.status}`);
+          const delay = cooldownMs(res.status, res.headers.get("Retry-After"));
+          if (delay) cooldowns.set(cooldownKey, Date.now() + delay);
+          if (res.status === 401 || res.status === 403) void providerAlert(id, model, res.status, "Credential rejected");
+          await res.body?.cancel().catch(() => {});
+          rejected = true;
+          break;
+        }
+        reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        let finish = "";
+        const filterReasoning = privateReasoningFilter();
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop() ?? "";
+          for (const line of lines) {
+            const t = line.trim();
+            if (!t.startsWith("data:")) continue;
+            const data = t.slice(5).trim();
+            if (data === "[DONE]") continue;
+            try {
+              const j = JSON.parse(data) as { choices?: Array<{ delta?: { content?: string }; finish_reason?: string | null }> };
+              const fr = j.choices?.[0]?.finish_reason;
+              if (fr) finish = fr;
+              const d = filterReasoning(j.choices?.[0]?.delta?.content ?? "");
+              if (!d) continue;
+              if (!emitted) { emitted = true; clearTimeout(firstByte); opts.onModel?.({ provider: id, model: p.model(task) }); }
+              soFar += d;
+              yield d;
+            } catch {
+              /* partial line */
+            }
           }
         }
+        const tail = filterReasoning("", true);
+        if (tail) { emitted = true; soFar += tail; yield tail; }
+        reader = undefined;
+        if (!emitted || finish !== "length" || id === "crowllm" || opts.signal.aborted) break;
       }
-      const tail = filterReasoning("", true);
-      if (tail) { emitted = true; yield tail; }
       if (emitted) return;
+      if (rejected) continue;
       cooldowns.set(cooldownKey, Date.now() + 15_000);
     } catch (err) {
       if (opts.signal.aborted) throw err;
