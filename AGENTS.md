@@ -43,5 +43,3 @@
 - Aura* file names only; /api/jarvis-chat path kept (live app/APK call it).
 - App builds use APP_BUILDER_DIRECTIVE (src/lib/appBuilder.ts, 24k tokens); apps load https images but connect-src stays 'none' — AI reaches them only via the window.aura bridge → /api/app-ai.
 - fleetStream continues finish_reason "length"; GPU brain only with AURA_GPU_BRAIN_ENABLED=true; Live has googleSearch.
-- Live language: Indic+English acoustic pool (en-IN, te-IN first) plus a matrix-language mirroring rule in the prompt, and STT gets neutral language context without sample phrases — an empty pool let Telugu be heard as Hindi, sample phrases bias decoding.
-- Live turn end: provider default end sensitivity with 500 ms silence, and the fallback settle time matches it — 800 ms plus low sensitivity added dead air.
