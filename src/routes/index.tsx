@@ -1,6 +1,7 @@
 import { ArtifactInlineCards, ChatArtifacts } from "@/components/ChatArtifacts";
 import { detectArtifacts, ndjsonParser, type ChatArtifact } from "@/lib/chatArtifacts";
 import { authHeaders } from "@/lib/authHeaders";
+import { speechLocaleFor } from "@/lib/voiceLanguage";
 import { requestsImageGeneration } from "@/lib/chatPictures";
 import { Button } from "@/components/ui/button";
 import { ChatWorkspace, type CanvasSeed } from "@/components/ChatWorkspace";
@@ -1648,13 +1649,15 @@ function JarvisPage() {
         const u = new SpeechSynthesisUtterance(text);
         const voices = synth.getVoices();
         const langRe = new RegExp(p.fallback.lang, "i");
-        const preferred =
+        // Telugu-script replies are spoken by a Telugu voice; the persona's English voice would garble them.
+        const telugu = speechLocaleFor(text) === "te-IN";
+        const preferred = telugu ? voices.find((v) => /^te/i.test(v.lang)) :
           voices.find((v) => langRe.test(v.lang) && p.fallback.match.test(v.name)) ||
           voices.find((v) => p.fallback.match.test(v.name) && /^en/i.test(v.lang)) ||
           voices.find((v) => langRe.test(v.lang)) ||
           voices.find((v) => /^en/i.test(v.lang));
         if (preferred) u.voice = preferred;
-        u.lang = preferred?.lang || p.fallback.lang;
+        u.lang = preferred?.lang || (telugu ? "te-IN" : p.fallback.lang);
         u.rate = Math.min(1.3, Math.max(0.8, (voiceSpeedRef.current || 0.95) * 1.15));
         u.pitch = Math.min(2, Math.max(0.4, 1 + (voicePitchRef.current || 0) * 0.15));
         let done = false;

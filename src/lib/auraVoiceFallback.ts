@@ -2,6 +2,7 @@ import { authHeaders } from "./authHeaders";
 import type { LiveCallbacks, LiveConfig, LiveState } from "./auraLive";
 import { VoiceActivity } from "./auraLiveSignal";
 import { LIVE_TIMING } from "./auraLiveControl";
+import { speechLocaleFor } from "./voiceLanguage";
 
 /** Audio-only fallback: existing authenticated STT → chat → TTS, no Gemini Live socket. */
 export class AuraVoiceFallback {
@@ -121,6 +122,7 @@ export class AuraVoiceFallback {
         await new Promise<void>(resolve => {
           this.endPlayback = resolve;
           const utterance = new SpeechSynthesisUtterance(reply);
+          utterance.lang = speechLocaleFor(reply);
           utterance.onend = () => resolve(); utterance.onerror = () => resolve();
           signal.addEventListener("abort", () => { speechSynthesis.cancel(); resolve(); }, { once: true });
           speechSynthesis.speak(utterance);

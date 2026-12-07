@@ -31,3 +31,16 @@ export const VOICE_SILENCE_RULE =
 /** Spoken replies: same shape whichever voice path answers. */
 export const VOICE_STYLE_RULE =
   "Your reply is spoken aloud: plain natural speech, no markdown, lists, emojis, code or URLs. Let the question decide the length: a direct question gets a short direct answer, an explanation gets just enough detail. When interrupted, stop and listen; do not repeat yourself unless asked.";
+
+/**
+ * Locale for speaking a reply aloud, read from the reply's own script: Telugu script must be
+ * spoken by a Telugu voice, never read out by an English one. Romanised Tenglish stays en-IN.
+ */
+export function speechLocaleFor(text: string): "te-IN" | "en-IN" {
+  return /[\u0C00-\u0C7F]/.test(text) ? "te-IN" : "en-IN";
+}
+
+/** True when an English-only voice can say this text (no letters outside the Latin script). */
+export function englishVoiceCanSay(text: string): boolean {
+  return !/[^\p{Script=Latin}\P{L}]/u.test(text);
+}

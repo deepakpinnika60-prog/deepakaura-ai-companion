@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { readJson } from "@/lib/requestGuard.server";
 import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
 import { resolvePersona } from "@/lib/auraPersonas";
+import { englishVoiceCanSay } from "@/lib/voiceLanguage";
 
 /**
  * Text-to-speech through a direct provider only.
@@ -49,7 +50,8 @@ export const Route = createFileRoute("/api/tts")({
           }
         }
 
-        const dgKey = process.env["DEEPGRAM_API_KEY"]?.trim();
+        // Deepgram's voice is English-only: Telugu (or any non-Latin) text skips it instead of being garbled.
+        const dgKey = englishVoiceCanSay(text) ? process.env["DEEPGRAM_API_KEY"]?.trim() : undefined;
         if (dgKey) {
           try {
             const dg = await fetch("https://api.deepgram.com/v1/speak?model=aura-asteria-en&encoding=mp3", {
