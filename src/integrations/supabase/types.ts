@@ -118,6 +118,73 @@ export type Database = {
           },
         ]
       }
+      aura_bug_issues: {
+        Row: {
+          ai_diagnosis: Json | null
+          category: string
+          diagnosed_at: string | null
+          fingerprint: string
+          first_seen: string
+          id: string
+          last_alerted_at: string | null
+          last_route: string | null
+          last_seen: string
+          occurrences: number
+          resolved_at: string | null
+          sample_message: string | null
+          sample_stack: string | null
+          sample_users: string[]
+          severity: string
+          source: string | null
+          status: string
+          title: string
+          user_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          ai_diagnosis?: Json | null
+          category?: string
+          diagnosed_at?: string | null
+          fingerprint: string
+          first_seen?: string
+          id?: string
+          last_alerted_at?: string | null
+          last_route?: string | null
+          last_seen?: string
+          occurrences?: number
+          resolved_at?: string | null
+          sample_message?: string | null
+          sample_stack?: string | null
+          sample_users?: string[]
+          severity?: string
+          source?: string | null
+          status?: string
+          title: string
+          user_count?: number
+        }
+        Update: {
+          ai_diagnosis?: Json | null
+          category?: string
+          diagnosed_at?: string | null
+          fingerprint?: string
+          first_seen?: string
+          id?: string
+          last_alerted_at?: string | null
+          last_route?: string | null
+          last_seen?: string
+          occurrences?: number
+          resolved_at?: string | null
+          sample_message?: string | null
+          sample_stack?: string | null
+          sample_users?: string[]
+          severity?: string
+          source?: string | null
+          status?: string
+          title?: string
+          user_count?: number
+        }
+        Relationships: []
+      }
       aura_canvas_versions: {
         Row: {
           canvas_id: string
@@ -193,6 +260,7 @@ export type Database = {
       aura_error_logs: {
         Row: {
           created_at: string
+          fingerprint: string | null
           id: string
           message: string
           resolved: boolean
@@ -204,6 +272,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          fingerprint?: string | null
           id?: string
           message: string
           resolved?: boolean
@@ -214,6 +283,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          fingerprint?: string | null
           id?: string
           message?: string
           resolved?: boolean
@@ -243,6 +313,40 @@ export type Database = {
           refresh_token?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      aura_health_checks: {
+        Row: {
+          check_id: string
+          created_at: string
+          detail: string | null
+          id: string
+          label: string
+          latency_ms: number | null
+          ok: boolean
+          run_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          check_id: string
+          created_at?: string
+          detail?: string | null
+          id?: string
+          label: string
+          latency_ms?: number | null
+          ok: boolean
+          run_id: string
+        }
+        Update: {
+          check_id?: string
+          created_at?: string
+          detail?: string | null
+          id?: string
+          label?: string
+          latency_ms?: number | null
+          ok?: boolean
+          run_id?: string
         }
         Relationships: []
       }
@@ -487,6 +591,28 @@ export type Database = {
           subject?: string
           to_email?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      aura_settings: {
+        Row: {
+          data: NonNullable<Json>
+          id: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          data?: NonNullable<Json>
+          id?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          data?: NonNullable<Json>
+          id?: number
+          updated_at?: string
+          updated_by?: string | null
         }
         Relationships: []
       }
@@ -1276,6 +1402,21 @@ export type Database = {
           similarity: number
           source_name: string
         }[]
+      }
+      record_bug_issue: {
+        Args: {
+          _alert_gap_minutes?: number
+          _category: string
+          _fingerprint: string
+          _message: string
+          _route: string
+          _severity: string
+          _source: string
+          _stack: string
+          _title: string
+          _user: string
+        }
+        Returns: Json
       }
       review_payment: {
         Args: { _approve: boolean; _id: string }

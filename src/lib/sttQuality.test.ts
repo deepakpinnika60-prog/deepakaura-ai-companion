@@ -28,3 +28,14 @@ describe("voice typing never invents words from silence or noise", () => {
     expect(spokenDeepgramText(make(0.9))).toBe("haan ji");
   });
 });
+
+describe("voice typing keeps real Telugu even when the engine is unsure", () => {
+  it("keeps low-confidence Telugu speech instead of deleting words", () => {
+    // Regression: segments scoring below -1.5 were dropped, so parts of Telugu sentences vanished.
+    const body = { segments: [
+      { text: " నేను రేపు", no_speech_prob: 0.08, avg_logprob: -1.7, compression_ratio: 1.3 },
+      { text: " ఆఫీస్ కి వెళ్తాను", no_speech_prob: 0.12, avg_logprob: -1.9, compression_ratio: 1.2 },
+    ] };
+    expect(spokenWhisperText(body)).toBe("నేను రేపు ఆఫీస్ కి వెళ్తాను");
+  });
+});

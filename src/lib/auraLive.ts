@@ -99,6 +99,9 @@ export class AuraLiveSession {
   private raf = 0;
   private lastLoud = 0;
   private dropAudio = false;
+  // Reply latency for the bug detector: last heard user words → first audio of the answer.
+  private heardAt = 0;
+  private replyLatency: number | undefined;
   // Instant barge-in: duck AURA's voice the moment the user talks over it.
   private duckedAt = 0;
   // Step-by-step guidance: AURA watches the camera and checks in on its own.
@@ -110,6 +113,11 @@ export class AuraLiveSession {
 
   constructor(private getConfig: () => LiveConfig, private cb: LiveCallbacks) {
     this.turns = new LiveTurnBuffer((user, assistant) => this.cb.onTurn(user, assistant));
+  }
+
+  /** Milliseconds from the user's last heard words to AURA's first audio in the latest turn. */
+  lastReplyLatencyMs(): number | undefined {
+    return this.replyLatency;
   }
 
   private set(s: LiveState) {
@@ -255,7 +263,7 @@ export class AuraLiveSession {
           this.fail(res.status === 401 || res.status === 403 ? "Sign in again to use AURA Live." : "AURA Live needs the Gemini key.");
           return;
         }
-        if (res.status === 429 || res.status === 409 || d.error === "LIVE_PROVIDER_LIMIT" || d.error === "LIVE_SETUP_FAILED" || d.error === "LIVE_RECOVERY_EXHAUSTED") { this.fail(d.message || "AURA Live is unavailable right now. Please continue in chat."); return; }
+        if (res.status === 429 || res.status === 409 || d.error === "LIVE_PROVIDER_LIMIT" || d.error === "LIVE_SETUP_FAILED" || d.error === "LIVE_DISABLED" || d.error === "LIVE_RECOVERY_EXHAUSTED") { this.fail(d.message || "AURA Live is unavailable right now. Please continue in chat."); return; }
         throw new Error(d.error || `Live ${res.status}`);
       }
       token = d.token;
@@ -356,6 +364,8 @@ export class AuraLiveSession {
     if (sc.inputTranscription?.text) {
       const t = sc.inputTranscription.text;
       this.guidance.resume();
+      this.heardAt = performance.now();
+      this.replyLatency = undefined;
       const line = this.turns.input(t);
       this.cb.onUserText(line.text, line.fresh);
       if (this.state !== "speaking") this.set("thinking");
@@ -365,7 +375,10 @@ export class AuraLiveSession {
       this.cb.onAuraText(this.turns.output(sc.outputTranscription.text));
     }
     for (const p of sc.modelTurn?.parts ?? []) {
-      if (p.inlineData?.data && (p.inlineData.mimeType ?? "").startsWith("audio/")) this.play(p.inlineData.data);
+      if (p.inlineData?.data && (p.inlineData.mimeType ?? "").startsWith("audio/")) {
+        if (this.heardAt) { this.replyLatency = performance.now() - this.heardAt; this.heardAt = 0; }
+        this.play(p.inlineData.data);
+      }
     }
     if (sc.turnComplete) {
       this.responseActive = false;

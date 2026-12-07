@@ -231,3 +231,118 @@ export const setUserUltra = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
+// ───────── Bug detector, health and owner controls ─────────
+
+const ISSUE_STATUSES = ["open", "regressed", "resolved", "muted"] as const;
+
+export const listBugIssues = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { status?: string }) => ({ status: ISSUE_STATUSES.includes(d?.status as never) ? (d.status as (typeof ISSUE_STATUSES)[number]) : undefined }))
+  .handler(async ({ context, data }) => {
+    assertAdmin(context.claims);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let q = supabaseAdmin.from("aura_bug_issues")
+      .select("id,title,category,severity,status,source,occurrences,user_count,last_route,sample_message,sample_stack,ai_diagnosis,diagnosed_at,first_seen,last_seen,resolved_at")
+      .order("last_seen", { ascending: false }).limit(200);
+    q = data.status ? q.eq("status", data.status) : q.in("status", ["open", "regressed"]);
+    const [{ data: rows, error }, { data: all }] = await Promise.all([
+      q,
+      supabaseAdmin.from("aura_bug_issues").select("status,severity").in("status", ["open", "regressed"]),
+    ]);
+    if (error) throw new Error("Couldn't load issues");
+    const counts = { open: 0, critical: 0, high: 0, medium: 0, low: 0 };
+    for (const r of all ?? []) {
+      counts.open++;
+      if (r.severity in counts) counts[r.severity as "critical" | "high" | "medium" | "low"]++;
+    }
+    return { rows: (rows ?? []).map((r) => ({ ...r, ai_diagnosis: r.ai_diagnosis as import("./bugDiagnose.server").Diagnosis | null })), counts };
+  });
+
+export const updateBugIssue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; status: string }) => {
+    if (typeof d?.id !== "string" || !ISSUE_STATUSES.includes(d.status as never)) throw new Error("Invalid input");
+    return { id: d.id, status: d.status as (typeof ISSUE_STATUSES)[number] };
+  })
+  .handler(async ({ context, data }) => {
+    assertAdmin(context.claims);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("aura_bug_issues")
+      .update({ status: data.status, resolved_at: data.status === "resolved" ? new Date().toISOString() : null }).eq("id", data.id);
+    if (error) throw new Error("Couldn't update issue");
+    return { ok: true };
+  });
+
+export const getBugOccurrences = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => {
+    if (typeof d?.id !== "string") throw new Error("Invalid input");
+    return d;
+  })
+  .handler(async ({ context, data }) => {
+    assertAdmin(context.claims);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: issue } = await supabaseAdmin.from("aura_bug_issues").select("fingerprint").eq("id", data.id).maybeSingle();
+    if (!issue) return [];
+    const { data: rows } = await supabaseAdmin.from("aura_error_logs").select("id,message,route,source,user_email,created_at")
+      .eq("fingerprint", issue.fingerprint).order("created_at", { ascending: false }).limit(15);
+    return rows ?? [];
+  });
+
+export const diagnoseBugIssue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => {
+    if (typeof d?.id !== "string") throw new Error("Invalid input");
+    return d;
+  })
+  .handler(async ({ context, data }) => {
+    assertAdmin(context.claims);
+    const { diagnoseIssue } = await import("./bugDiagnose.server");
+    return diagnoseIssue(data.id);
+  });
+
+export const runBugScanNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    assertAdmin(context.claims);
+    const { runBugScan } = await import("./bugScan.server");
+    return runBugScan();
+  });
+
+export const getHealthStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    assertAdmin(context.claims);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const { data } = await supabaseAdmin.from("aura_health_checks").select("check_id,label,ok,latency_ms,detail,created_at")
+      .gte("created_at", since).order("created_at", { ascending: false }).limit(2000);
+    const by = new Map<string, { id: string; label: string; ok: boolean; latencyMs: number | null; detail: string | null; at: string; runs: number; passed: number; recent: boolean[] }>();
+    for (const r of data ?? []) {
+      const cur = by.get(r.check_id);
+      if (!cur) by.set(r.check_id, { id: r.check_id, label: r.label, ok: r.ok, latencyMs: r.latency_ms, detail: r.detail, at: r.created_at, runs: 1, passed: r.ok ? 1 : 0, recent: [r.ok] });
+      else { cur.runs++; if (r.ok) cur.passed++; if (cur.recent.length < 24) cur.recent.push(r.ok); }
+    }
+    return { checks: [...by.values()].map((c) => ({ ...c, uptime: Math.round((c.passed / c.runs) * 1000) / 10, recent: c.recent.reverse() })), lastRun: data?.[0]?.created_at ?? null };
+  });
+
+export const getAdminSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    assertAdmin(context.claims);
+    const { getAppSettings } = await import("./appSettings.server");
+    return getAppSettings();
+  });
+
+export const saveAdminSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: Record<string, unknown>) => {
+    if (!d || typeof d !== "object") throw new Error("Invalid input");
+    return d;
+  })
+  .handler(async ({ context, data }) => {
+    assertAdmin(context.claims);
+    const { saveAppSettings } = await import("./appSettings.server");
+    return saveAppSettings(data, String((context.claims as { email?: string }).email ?? "admin"));
+  });

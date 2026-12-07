@@ -30,11 +30,11 @@ export const Route = createFileRoute("/api/app-ai")({
           }
           if (body.kind !== "ask") return Response.json({ error: "Unknown request." }, { status: 400 });
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { FREE_LIMITS } = await import("@/lib/usageLimits");
-          const { LIMIT_MESSAGES } = await import("@/lib/usage.server");
-          const { data, error } = await supabaseAdmin.rpc("consume_usage" as never, { _user: user.userId, _kind: "chat", _limit: FREE_LIMITS.chat } as never);
+          const { usageLimit, limitMessage } = await import("@/lib/usage.server");
+          const chatLimit = await usageLimit("chat");
+          const { data, error } = await supabaseAdmin.rpc("consume_usage" as never, { _user: user.userId, _kind: "chat", _limit: chatLimit } as never);
           if (error) return Response.json({ error: "Couldn't check your chat allowance." }, { status: 503 });
-          if (!(data as { ok?: boolean } | null)?.ok) return Response.json({ error: LIMIT_MESSAGES.chat }, { status: 429 });
+          if (!(data as { ok?: boolean } | null)?.ok) return Response.json({ error: limitMessage("chat", chatLimit) }, { status: 429 });
           const { fleetStream } = await import("@/lib/auraFleet.server");
           let out = "";
           for await (const t of fleetStream({

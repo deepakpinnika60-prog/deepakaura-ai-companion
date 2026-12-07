@@ -3,7 +3,8 @@ import { listAdminPayments, reviewAdminPayment } from "@/lib/admin.functions";
 import { submitPaymentRequest } from "@/lib/payment.functions";
 import { useEffect, useState } from "react";
 import { BookOpen, Bot, Brain, Check, Copy, Crown, Globe, Image as ImageIcon, Mail, ShieldCheck, Sparkles, Video, X, Zap } from "lucide-react";
-import { TRIAL, FREE_LIMITS } from "@/lib/usageLimits";
+import { usePublicConfig } from "@/hooks/usePublicConfig";
+import type { PublicConfig } from "@/lib/appSettings";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,17 +35,19 @@ export type PaidModel = keyof typeof AURA_PLANS;
 
 const ICONS = { max: Bot, meet: Video, web: Globe, mail: Mail, brain: Brain, book: BookOpen, image: ImageIcon, zap: Zap } as const;
 
-/** Free vs Ultra, read from the real limits so the popup never disagrees with the server. */
-const COMPARE: [string, string, string][] = [
-  ["MAX tasks", `${TRIAL.max} a day`, "Unlimited"],
-  ["Meetings", `${TRIAL.meeting} a day`, "Unlimited"],
-  ["AURA Live", `${TRIAL.live} sessions a day`, "Unlimited"],
-  ["Chat messages", `${FREE_LIMITS.chat} a day`, "Unlimited"],
-  ["Videos", `${FREE_LIMITS.video} a day`, "More"],
-  ["Images", `${FREE_LIMITS.image} a day`, "Unlimited"],
-  ["File analysis", `${FREE_LIMITS.file} a day`, "Unlimited"],
-  ["Web Operator", "—", "Included"],
-];
+/** Free vs Ultra, read from the owner's live limits so the popup never disagrees with the server. */
+function compareRows(c: PublicConfig): [string, string, string][] {
+  return [
+    ["MAX tasks", `${c.limit_max} a day`, "Unlimited"],
+    ["Meetings", `${c.limit_meeting} a day`, "Unlimited"],
+    ["AURA Live", `${c.limit_live} sessions a day`, "Unlimited"],
+    ["Chat messages", `${c.limit_chat} a day`, "Unlimited"],
+    ["Videos", `${c.limit_video} a day`, "More"],
+    ["Images", `${c.limit_image} a day`, "Unlimited"],
+    ["File analysis", `${c.limit_file} a day`, "Unlimited"],
+    ["Web Operator", "—", "Included"],
+  ];
+}
 
 type PayReq = { id: string; email: string | null; plan: string; amount: number; utr_number: string; status: string; created_at: string };
 
@@ -63,6 +66,7 @@ export function AuraUpgradeModal({
   onApproved?: () => void;
   onSubscribe?: (m: PaidModel) => void;
 }) {
+  const limits = usePublicConfig();
   const [tab, setTab] = useState<PaidModel>(initial);
   const [step, setStep] = useState<"plan" | "pay" | "admin">("plan");
   const [utr, setUtr] = useState("");
@@ -195,7 +199,7 @@ export function AuraUpgradeModal({
                 <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 bg-foreground/[0.03] px-4 py-2 font-hud text-[9px] tracking-[0.25em] text-muted-foreground">
                   <span>FEATURE</span><span className="w-20 text-right">FREE</span><span className="w-20 text-right text-aura">ULTRA</span>
                 </div>
-                {COMPARE.map(([k, free, ultra]) => (
+                {compareRows(limits).map(([k, free, ultra]) => (
                   <div key={k} className="grid grid-cols-[1fr_auto_auto] gap-x-4 border-t border-border/60 px-4 py-2 text-[12.5px]">
                     <span className="text-foreground">{k}</span>
                     <span className="w-20 text-right text-muted-foreground">{free}</span>

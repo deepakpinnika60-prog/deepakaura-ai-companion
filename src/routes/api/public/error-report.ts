@@ -16,7 +16,9 @@ export const Route = createFileRoute("/api/public/error-report")({
         const parsed = Body.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return new Response("bad", { status: 400 });
         const { reportError } = await import("@/lib/errorReport.server");
-        await reportError(parsed.data);
+        // Browsers may not claim server-side sources; those are reserved for AURA's own checks.
+        const source = parsed.data.source && !["health", "server", "provider"].includes(parsed.data.source) ? parsed.data.source : "client";
+        await reportError({ ...parsed.data, source });
         return Response.json({ ok: true });
       },
     },

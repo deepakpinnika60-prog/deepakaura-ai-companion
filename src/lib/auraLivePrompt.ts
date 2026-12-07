@@ -6,15 +6,27 @@ export const LIVE_MODEL = "gemini-3.8-live";
 /** Transcription hints for the user's voice come from the shared voice language policy. */
 export const LIVE_TRANSCRIPTION_LANGS: string[] = VOICE_LANGUAGE_CODES;
 
+/** The only values Google's Live API accepts; an unknown enum makes it reject the whole session setup. */
+export type LiveStartSensitivity = "START_SENSITIVITY_HIGH" | "START_SENSITIVITY_LOW";
+export type LiveEndSensitivity = "END_SENSITIVITY_HIGH" | "END_SENSITIVITY_LOW";
+
 /**
- * Provider voice detection. Balanced start sensitivity so breathing, fans and room noise do not
- * open a user turn (high sensitivity made the model answer audio nobody spoke); a short end
- * pause keeps replies prompt. Barge-in stays instant through the client's local ducking.
+ * Provider voice detection.
+ * - Start LOW: breathing, fans and room noise do not open a user turn (HIGH made the model
+ *   answer audio nobody spoke). Barge-in stays instant through the client's local ducking.
+ * - End LOW + 700 ms: people think mid-sentence, Telugu speakers especially; the default HIGH
+ *   end with 500 ms cut one sentence into fragments and AURA answered half a thought.
+ *   700 ms stays inside normal conversational turn gaps, so replies still feel prompt.
  */
-export const LIVE_ACTIVITY_DETECTION = {
-  startOfSpeechSensitivity: "START_SENSITIVITY_BALANCED",
-  silenceDurationMs: 500,
-} as const;
+export const LIVE_ACTIVITY_DETECTION: {
+  startOfSpeechSensitivity: LiveStartSensitivity;
+  endOfSpeechSensitivity: LiveEndSensitivity;
+  silenceDurationMs: number;
+} = {
+  startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
+  endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
+  silenceDurationMs: 700,
+};
 
 /** Prefix of the automatic camera check-ins sent while AURA guides a task. */
 export const GUIDE_CHECK_TAG = "[AUTO CHECK]";
@@ -100,4 +112,25 @@ export function buildLiveInstruction(o: {
     );
   }
   return lines.join("\n\n");
+}
+
+/**
+ * The exact session setup AURA Live sends to Google. Shared by the token route and the bug
+ * detector's scheduled Live check, so the check tests what real users get.
+ */
+export function buildLiveSetup(o: { instruction: string; voiceName: string; handle?: string }) {
+  return {
+    model: `models/${LIVE_MODEL}`,
+    generationConfig: {
+      responseModalities: ["AUDIO"],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: o.voiceName } } },
+    },
+    systemInstruction: { parts: [{ text: o.instruction }] },
+    tools: LIVE_TOOLS,
+    inputAudioTranscription: { languageCodes: LIVE_TRANSCRIPTION_LANGS },
+    outputAudioTranscription: {},
+    realtimeInputConfig: { automaticActivityDetection: LIVE_ACTIVITY_DETECTION },
+    contextWindowCompression: { slidingWindow: {} },
+    sessionResumption: o.handle ? { handle: o.handle } : {},
+  };
 }

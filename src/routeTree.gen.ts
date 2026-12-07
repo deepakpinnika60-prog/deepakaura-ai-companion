@@ -49,6 +49,7 @@ import { Route as ApiPublicImgRouteImport } from './routes/api/public/img'
 import { Route as ApiPublicInngestRouteImport } from './routes/api/public/inngest'
 import { Route as MaxShareShareIdRouteImport } from './routes/max_.share.$shareId'
 import { Route as ApiOauthGoogleCallbackRouteImport } from './routes/api/oauth/google/callback'
+import { Route as ApiPublicCronBugScanRouteImport } from './routes/api/public/cron/bug-scan'
 import { Route as ApiPublicCronMaxTasksRouteImport } from './routes/api/public/cron/max-tasks'
 import { Route as ApiPublicCronOperatorRoutinesRouteImport } from './routes/api/public/cron/operator-routines'
 import { Route as ApiPublicCronOperatorWatchesRouteImport } from './routes/api/public/cron/operator-watches'
@@ -257,6 +258,11 @@ const ApiOauthGoogleCallbackRoute = ApiOauthGoogleCallbackRouteImport.update({
   path: '/api/oauth/google/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCronBugScanRoute = ApiPublicCronBugScanRouteImport.update({
+  id: '/api/public/cron/bug-scan',
+  path: '/api/public/cron/bug-scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCronMaxTasksRoute = ApiPublicCronMaxTasksRouteImport.update({
   id: '/api/public/cron/max-tasks',
   path: '/api/public/cron/max-tasks',
@@ -340,6 +346,7 @@ export interface FileRoutesByFullPath {
   '/api/public/inngest': typeof ApiPublicInngestRoute
   '/max/share/$shareId': typeof MaxShareShareIdRoute
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/public/cron/bug-scan': typeof ApiPublicCronBugScanRoute
   '/api/public/cron/max-tasks': typeof ApiPublicCronMaxTasksRoute
   '/api/public/cron/operator-routines': typeof ApiPublicCronOperatorRoutinesRoute
   '/api/public/cron/operator-watches': typeof ApiPublicCronOperatorWatchesRoute
@@ -389,6 +396,7 @@ export interface FileRoutesByTo {
   '/api/public/inngest': typeof ApiPublicInngestRoute
   '/max/share/$shareId': typeof MaxShareShareIdRoute
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/public/cron/bug-scan': typeof ApiPublicCronBugScanRoute
   '/api/public/cron/max-tasks': typeof ApiPublicCronMaxTasksRoute
   '/api/public/cron/operator-routines': typeof ApiPublicCronOperatorRoutinesRoute
   '/api/public/cron/operator-watches': typeof ApiPublicCronOperatorWatchesRoute
@@ -439,6 +447,7 @@ export interface FileRoutesById {
   '/api/public/inngest': typeof ApiPublicInngestRoute
   '/max_/share/$shareId': typeof MaxShareShareIdRoute
   '/api/oauth/google/callback': typeof ApiOauthGoogleCallbackRoute
+  '/api/public/cron/bug-scan': typeof ApiPublicCronBugScanRoute
   '/api/public/cron/max-tasks': typeof ApiPublicCronMaxTasksRoute
   '/api/public/cron/operator-routines': typeof ApiPublicCronOperatorRoutinesRoute
   '/api/public/cron/operator-watches': typeof ApiPublicCronOperatorWatchesRoute
@@ -490,6 +499,7 @@ export interface FileRouteTypes {
     | '/api/public/inngest'
     | '/max/share/$shareId'
     | '/api/oauth/google/callback'
+    | '/api/public/cron/bug-scan'
     | '/api/public/cron/max-tasks'
     | '/api/public/cron/operator-routines'
     | '/api/public/cron/operator-watches'
@@ -539,6 +549,7 @@ export interface FileRouteTypes {
     | '/api/public/inngest'
     | '/max/share/$shareId'
     | '/api/oauth/google/callback'
+    | '/api/public/cron/bug-scan'
     | '/api/public/cron/max-tasks'
     | '/api/public/cron/operator-routines'
     | '/api/public/cron/operator-watches'
@@ -588,6 +599,7 @@ export interface FileRouteTypes {
     | '/api/public/inngest'
     | '/max_/share/$shareId'
     | '/api/oauth/google/callback'
+    | '/api/public/cron/bug-scan'
     | '/api/public/cron/max-tasks'
     | '/api/public/cron/operator-routines'
     | '/api/public/cron/operator-watches'
@@ -638,6 +650,7 @@ export interface RootRouteChildren {
   ApiPublicInngestRoute: typeof ApiPublicInngestRoute
   MaxShareShareIdRoute: typeof MaxShareShareIdRoute
   ApiOauthGoogleCallbackRoute: typeof ApiOauthGoogleCallbackRoute
+  ApiPublicCronBugScanRoute: typeof ApiPublicCronBugScanRoute
   ApiPublicCronMaxTasksRoute: typeof ApiPublicCronMaxTasksRoute
   ApiPublicCronOperatorRoutinesRoute: typeof ApiPublicCronOperatorRoutinesRoute
   ApiPublicCronOperatorWatchesRoute: typeof ApiPublicCronOperatorWatchesRoute
@@ -929,6 +942,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOauthGoogleCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/bug-scan': {
+      id: '/api/public/cron/bug-scan'
+      path: '/api/public/cron/bug-scan'
+      fullPath: '/api/public/cron/bug-scan'
+      preLoaderRoute: typeof ApiPublicCronBugScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/max-tasks': {
       id: '/api/public/cron/max-tasks'
       path: '/api/public/cron/max-tasks'
@@ -1022,6 +1042,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicInngestRoute: ApiPublicInngestRoute,
   MaxShareShareIdRoute: MaxShareShareIdRoute,
   ApiOauthGoogleCallbackRoute: ApiOauthGoogleCallbackRoute,
+  ApiPublicCronBugScanRoute: ApiPublicCronBugScanRoute,
   ApiPublicCronMaxTasksRoute: ApiPublicCronMaxTasksRoute,
   ApiPublicCronOperatorRoutinesRoute: ApiPublicCronOperatorRoutinesRoute,
   ApiPublicCronOperatorWatchesRoute: ApiPublicCronOperatorWatchesRoute,

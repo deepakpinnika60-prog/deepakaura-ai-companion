@@ -139,11 +139,11 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         // AURA Lite: server-counted daily message allowance (Ultra/admin pass inside consume_usage). Fails closed.
         if (signedIn && !paidPlan) {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { FREE_LIMITS } = await import("@/lib/usageLimits");
-          const { LIMIT_MESSAGES } = await import("@/lib/usage.server");
-          const { data, error } = await supabaseAdmin.rpc("consume_usage" as never, { _user: signedIn.userId, _kind: "chat", _limit: FREE_LIMITS.chat } as never);
+          const { usageLimit, limitMessage } = await import("@/lib/usage.server");
+          const chatLimit = await usageLimit("chat");
+          const { data, error } = await supabaseAdmin.rpc("consume_usage" as never, { _user: signedIn.userId, _kind: "chat", _limit: chatLimit } as never);
           if (error) return Response.json({ error: "Couldn't check your chat allowance. Try again." }, { status: 503 });
-          if (!(data as { ok?: boolean } | null)?.ok) return Response.json({ error: LIMIT_MESSAGES.chat, limit: "chat" }, { status: 429 });
+          if (!(data as { ok?: boolean } | null)?.ok) return Response.json({ error: limitMessage("chat", chatLimit), limit: "chat" }, { status: 429 });
         }
 
         if (body.thinking !== undefined && typeof body.thinking !== "boolean") return Response.json({ error: "Invalid thinking mode." }, { status: 400 });
@@ -306,8 +306,8 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             if (!codingAvailable(paidPlan ? "ultra" : "lite")) return Response.json({ error: "The dedicated coding credential is not configured for this chat tier." }, { status: 503 });
             if (!computerAvailable()) return Response.json({ error: "The data-analysis computer is not configured." }, { status: 503 });
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            const { FREE_LIMITS } = await import("@/lib/usageLimits");
-            const { data, error } = await supabaseAdmin.rpc("consume_usage" as never, { _user: signedIn.userId, _kind: "file", _limit: FREE_LIMITS.file } as never);
+            const { usageLimit } = await import("@/lib/usage.server");
+            const { data, error } = await supabaseAdmin.rpc("consume_usage" as never, { _user: signedIn.userId, _kind: "file", _limit: await usageLimit("file") } as never);
             if (error) return Response.json({ error: "Couldn't check your file allowance. Try again." }, { status: 503 });
             if (!(data as { ok?: boolean } | null)?.ok) return Response.json({ error: "Today's file allowance is used up." }, { status: 429 });
           }

@@ -63,7 +63,7 @@ export async function consumeGuestChat(request: Request): Promise<boolean> {
     const { data, error } = await supabaseAdmin.rpc("consume_usage" as never, {
       _user: guestId,
       _kind: "guest_chat",
-      _limit: GUEST_DAILY_LIMIT,
+      _limit: (await (await import("@/lib/appSettings.server")).getAppSettings()).limit_guest_chat,
     } as never);
     if (error) return false; // fail closed: anonymous use is never free-for-all
     return !!(data as unknown as { ok?: boolean } | null)?.ok;

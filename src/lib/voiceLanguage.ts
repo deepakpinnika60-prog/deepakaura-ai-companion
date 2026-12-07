@@ -26,7 +26,7 @@ export const VOICE_LANGUAGE_RULE =
 
 /** Silence is silence: no invented words for breathing, fans, TV or other people. */
 export const VOICE_SILENCE_RULE =
-  "SILENCE AND NOISE: only answer words the user actually spoke to you. If the audio is silence, breathing, background noise, TV or other people, or speech too unclear to understand, say nothing and keep listening. Never guess words, never answer a transcript you are unsure of, and never greet or fill silence on your own.";
+  "SILENCE AND NOISE: answer only words the user actually spoke to you. Silence, breathing, background noise, TV or other people talking get no reply: say nothing and keep listening, never greet or fill silence on your own. When the user is clearly talking to you but you could not make out the words, do not invent them and do not stay silent: briefly ask them to say it again, in the language they are using.";
 
 /** Spoken replies: same shape whichever voice path answers. */
 export const VOICE_STYLE_RULE =

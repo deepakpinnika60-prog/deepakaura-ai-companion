@@ -29,8 +29,11 @@ describe("Live language and turn-taking contract", () => {
     expect(LIVE_TRANSCRIPTION_LANGS).toEqual(["en-IN", "te-IN"]);
   });
   it("does not open a turn on breathing or room noise", () => {
-    expect(LIVE_ACTIVITY_DETECTION.startOfSpeechSensitivity).toBe("START_SENSITIVITY_BALANCED");
-    expect(LIVE_ACTIVITY_DETECTION.silenceDurationMs).toBeLessThanOrEqual(500);
+    expect(LIVE_ACTIVITY_DETECTION.startOfSpeechSensitivity).toBe("START_SENSITIVITY_LOW");
+    // Long enough not to split a sentence at a thinking pause, short enough to stay conversational.
+    expect(LIVE_ACTIVITY_DETECTION.endOfSpeechSensitivity).toBe("END_SENSITIVITY_LOW");
+    expect(LIVE_ACTIVITY_DETECTION.silenceDurationMs).toBeGreaterThanOrEqual(600);
+    expect(LIVE_ACTIVITY_DETECTION.silenceDurationMs).toBeLessThanOrEqual(800);
   });
   it("tells the model to stay silent on silence, noise or unclear audio", () => {
     const text = buildLiveInstruction({ personaLabel: "AURA", personality: "", userName: "", memories: [], customInstructions: "", history: [] });
@@ -51,5 +54,22 @@ describe("Live language and turn-taking contract", () => {
   });
   it("ends a spoken turn within half a second of silence", () => {
     expect(LIVE_TIMING.speechSettleMs).toBeLessThanOrEqual(500);
+  });
+});
+
+describe("Live session setup matches Google's published contract", () => {
+  // Regression: an undocumented START_SENSITIVITY_BALANCED value made Google reject every Live
+  // session with HTTP 400, so AURA Live could not connect for anyone.
+  it("uses only documented voice-detection values", async () => {
+    const { buildLiveSetup } = await import("./auraLivePrompt");
+    const aad = buildLiveSetup({ instruction: "x", voiceName: "Charon" }).realtimeInputConfig.automaticActivityDetection;
+    expect(["START_SENSITIVITY_HIGH", "START_SENSITIVITY_LOW"]).toContain(aad.startOfSpeechSensitivity);
+    expect(["END_SENSITIVITY_HIGH", "END_SENSITIVITY_LOW"]).toContain(aad.endOfSpeechSensitivity);
+    expect(Number.isInteger(aad.silenceDurationMs)).toBe(true);
+  });
+  it("only carries a resume handle when one is given", async () => {
+    const { buildLiveSetup } = await import("./auraLivePrompt");
+    expect(buildLiveSetup({ instruction: "x", voiceName: "Charon" }).sessionResumption).toEqual({});
+    expect(buildLiveSetup({ instruction: "x", voiceName: "Charon", handle: "h1" }).sessionResumption).toEqual({ handle: "h1" });
   });
 });

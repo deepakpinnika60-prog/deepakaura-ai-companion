@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import jsPDF from "jspdf";
 import { AuraLogo } from "@/components/AuraMark";
 import { AuraLiveSession, type LiveConfig, type LiveState } from "@/lib/auraLive";
+import { assessVoiceTurn, voiceSignalMessage } from "@/lib/voiceQuality";
 import { liveMediaSource } from "@/lib/liveMedia";
 import { stripConceptAnchor } from "@/lib/heroPictures";
 import { FrameSampler } from "@/lib/auraLiveSignal";
@@ -364,6 +365,8 @@ export function LiveVisionOverlay({
   const [micOn, setMicOn] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [guide, setGuide] = useState<string | null>(null);
+  const guideRef = useRef(false);
+  guideRef.current = !!guide;
   const sourceRef = useRef(source);
   sourceRef.current = source;
   const busy = liveState === "thinking" || liveState === "speaking";
@@ -421,7 +424,13 @@ export function LiveVisionOverlay({
         setHeard(t);
       },
       onAuraText: (t) => setReply(t),
-      onTurn: (u, a) => onTurnRef.current?.(u, a),
+      onTurn: (u, a) => {
+        onTurnRef.current?.(u, a);
+        // Bug detector: language drift, speech heard as another language, replies to silence, slow replies.
+        const latency = s instanceof AuraLiveSession ? s.lastReplyLatencyMs() : undefined;
+        const signals = assessVoiceTurn({ user: u, assistant: a, latencyMs: latency, guiding: guideRef.current });
+        if (signals.length) void import("@/lib/errorAlert").then((m) => signals.forEach((x) => m.sendErrorAlert(voiceSignalMessage(voiceFallback ? "Voice Chat" : "Live", x), "voice-quality")));
+      },
       onError: (m) => setError(m),
       onGuide: (t) => setGuide(t),
     });

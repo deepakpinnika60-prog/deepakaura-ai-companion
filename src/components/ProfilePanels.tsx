@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { addMemory, deleteMemory, listMemories, type Memory } from "@/lib/auraCloud";
 import { MEMORY_CATEGORIES, parseMemory, type MemoryCategory } from "@/lib/memoryEngine";
-import { FREE_LIMITS, istDay } from "@/lib/usageLimits";
+import { istDay } from "@/lib/usageLimits";
+import { usePublicConfig } from "@/hooks/usePublicConfig";
 
 const CAT_LABEL: Record<MemoryCategory | "fact", string> = {
   identity: "About you",
@@ -207,6 +208,7 @@ export function TasksPanel() {
 
 /* ── Usage & limits (Claude "Usage") ── */
 export function UsagePanel({ paid, onUpgrade }: { paid: boolean; onUpgrade?: () => void }) {
+  const limits = usePublicConfig();
   const [used, setUsed] = useState<{ image: number; file: number } | null>(null);
   const [stats, setStats] = useState<{ chats: number; memories: number; files: number } | null>(null);
 
@@ -237,7 +239,7 @@ export function UsagePanel({ paid, onUpgrade }: { paid: boolean; onUpgrade?: () 
       <div className={`${card} divide-y divide-border/30`}>
         {meters.map(({ key, label, Icon }) => {
           const n = used?.[key] ?? 0;
-          const limit = FREE_LIMITS[key];
+          const limit = Math.max(1, limits[`limit_${key}`]);
           const pct = paid ? 100 : Math.min(100, (n / limit) * 100);
           return (
             <div key={key} className="px-4 py-3.5">

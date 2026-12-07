@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { getAdminOverview, listAdminPayments, reviewAdminPayment, listAdminErrors, resolveAdminErrors, testTelegramAlert, getAdminBusiness, registerTelegramWebhook, getAdminDatabase, getAdminMax, setUserUltra } from "@/lib/admin.functions";
+import { getAdminOverview, listAdminPayments, reviewAdminPayment, getAdminBusiness, getAdminDatabase, getAdminMax, setUserUltra } from "@/lib/admin.functions";
+import { BugDetectorPanel } from "@/components/admin/BugDetectorPanel";
+import { HealthPanel } from "@/components/admin/HealthPanel";
+import { ControlsPanel } from "@/components/admin/ControlsPanel";
 
 type Pay = Awaited<ReturnType<typeof listAdminPayments>>[number];
 
@@ -42,47 +45,6 @@ function PaymentsSection() {
                 <button disabled={busy === p.id} onClick={() => act(p.id, true)} className="flex-1 rounded-lg bg-primary py-1.5 text-primary-foreground disabled:opacity-50">✓ Approve</button>
                 <button disabled={busy === p.id} onClick={() => act(p.id, false)} className="flex-1 rounded-lg border border-destructive py-1.5 text-destructive disabled:opacity-50">✕ Reject</button>
               </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-type ErrRes = Awaited<ReturnType<typeof listAdminErrors>>;
-function ErrorsSection() {
-  const list = useServerFn(listAdminErrors);
-  const resolve = useServerFn(resolveAdminErrors);
-  const test = useServerFn(testTelegramAlert);
-  const regHook = useServerFn(registerTelegramWebhook);
-  const [d, setD] = useState<ErrRes | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
-  const [msg, setMsg] = useState("");
-  const load = () => list().then(setD).catch(() => setD({ rows: [], telegram: false }));
-  useEffect(() => { load(); }, []);
-  return (
-    <section className="rounded-2xl border border-destructive/40 p-4">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="font-medium">Error Alerts {d ? `(${d.rows.length})` : ""}</h2>
-        <span className={`text-xs ${d?.telegram ? "text-primary" : "text-muted-foreground"}`}>Telegram: {d?.telegram ? "connected" : "not set"}</span>
-        <div className="ml-auto flex gap-3 text-xs">
-          <button className="underline" onClick={async () => { const r = await test().catch(() => ({ ok: false })); setMsg(r.ok ? "Test sent ✓" : "Telegram not working"); }}>Test alert</button>
-          <button className="underline ml-3" onClick={async () => { const r = await regHook().catch(() => ({ ok: false, description: "failed" })); setMsg(r.ok ? "Approve buttons enabled ✓" : `Webhook failed: ${r.description}`); }}>Enable approve buttons</button>
-          <button className="underline" onClick={async () => { await resolve({ data: {} }); load(); }}>Clear all</button>
-          <button className="underline" onClick={load}>Refresh</button>
-        </div>
-      </div>
-      {msg && <p className="mb-2 text-xs text-muted-foreground">{msg}</p>}
-      {!d ? <p className="text-sm text-muted-foreground">Loading…</p> : d.rows.length === 0 ? <p className="text-sm text-muted-foreground">No errors — all good ✓</p> : (
-        <ul className="space-y-2">
-          {d.rows.map((e) => (
-            <li key={e.id} className="rounded-xl bg-muted/40 p-3 text-sm">
-              <button className="w-full text-left" onClick={() => setOpen(open === e.id ? null : e.id)}>
-                <div className="font-medium text-destructive break-words">{e.message}</div>
-                <div className="mt-1 text-xs text-muted-foreground">{e.route} · {e.user_email ?? "Guest"} · {new Date(e.created_at).toLocaleString()}</div>
-              </button>
-              {open === e.id && e.stack && <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-[10px] text-muted-foreground">{e.stack}</pre>}
-              <button className="mt-2 text-xs underline" onClick={async () => { await resolve({ data: { id: e.id } }); load(); }}>Mark resolved</button>
             </li>
           ))}
         </ul>
@@ -136,7 +98,7 @@ export function AdminPage() {
   const probeMap = new Map<string, { ok?: boolean; latencyMs?: number }>();
   for (const p of d?.probes ?? []) probeMap.set(p.id, p);
 
-  const tabs = ["Overview", "Payments", "Users", "MAX", "AI Fleet", "Database", "Errors"] as const;
+  const tabs = ["Overview", "Bug Detector", "Health", "Controls", "Payments", "Users", "MAX", "AI Fleet", "Database"] as const;
   const [tab, setTab] = useState<(typeof tabs)[number]>("Overview");
   const keysOk = d ? d.keys.filter((k) => k.present).length : 0;
   return (
@@ -167,6 +129,7 @@ export function AdminPage() {
               <Stat label="Own Brain" value={d.brain.online ? "Online" : "Offline"} />
               <Stat label="Probed OK" value={d.probes ? d.probes.filter((p) => p.ok).length : "—"} />
             </div>
+            <HealthPanel compact />
             <BusinessSection />
           </>
         )}
@@ -198,7 +161,9 @@ export function AdminPage() {
           </>
         )}
         {tab === "Database" && <DatabaseSection />}
-        {tab === "Errors" && <ErrorsSection />}
+        {tab === "Bug Detector" && <BugDetectorPanel />}
+        {tab === "Health" && <HealthPanel />}
+        {tab === "Controls" && <ControlsPanel />}
       </main>
     </div>
   );
