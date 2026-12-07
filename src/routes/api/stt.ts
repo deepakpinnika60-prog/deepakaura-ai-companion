@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
+import { spokenDeepgramText, spokenWhisperText } from "@/lib/sttQuality";
 
 /**
  * Speech-to-text: Groq Whisper Large v3 (primary — best for Telugu/Tenglish) → Deepgram Nova-3 (fallback).
- * Response: JSON with `text`, or `{ error }` with non-2xx status.
+ * Response: JSON with `text` (empty for silence/noise), or `{ error }` with non-2xx status.
  */
 export const Route = createFileRoute("/api/stt")({
   server: {
@@ -27,10 +28,10 @@ export const Route = createFileRoute("/api/stt")({
         if (key) {
           const upstream = new FormData();
           upstream.append("model", "whisper-large-v3");
-          upstream.append("response_format", "json");
+          upstream.append("response_format", "verbose_json");
           upstream.append("temperature", "0");
-          // Neutral context (no sample phrases) so Indian speech is not decoded as an unrelated language.
-          upstream.append("prompt", "Conversational speech from India: Telugu, Tenglish (Telugu mixed with English), Indian English, Hindi, Tamil, Kannada or Malayalam.");
+          // Telugu-first context: a wide list of languages pulled noisy audio toward Hindi.
+          upstream.append("prompt", "Conversational speech: Telugu, Tenglish (Telugu mixed with English) or Indian English.");
           upstream.append("file", file, file.name || "recording.webm");
           try {
             const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
@@ -41,9 +42,9 @@ export const Route = createFileRoute("/api/stt")({
               redirect: "manual",
             });
             if (res.ok) {
-              const d = await res.json();
-              const text = String(d?.text ?? "").trim();
-              if (text) return json({ text, provider: "groq" });
+              // Whisper scored the audio: silence/noise returns empty instead of falling through
+              // to another engine that would also guess words.
+              return json({ text: spokenWhisperText(await res.json()), provider: "groq" });
             } else console.warn(`[aura] groq stt failed (${res.status})`);
           } catch (e) {
             console.warn("[aura] groq error", e);
@@ -62,7 +63,7 @@ export const Route = createFileRoute("/api/stt")({
           });
           if (!res.ok) return json({ error: "stt_failed" }, res.status);
           const d = await res.json();
-          return json({ text: d?.results?.channels?.[0]?.alternatives?.[0]?.transcript ?? "", provider: "deepgram" });
+          return json({ text: spokenDeepgramText(d), provider: "deepgram" });
         } catch {
           return json({ error: "stt_unreachable" }, 502);
         }
