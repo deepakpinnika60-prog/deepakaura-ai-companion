@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { resampleFloat32, floatToInt16, bytesToBase64, base64ToInt16 } from "./auraLive";
-import { liveVoiceFor, LIVE_TRANSCRIPTION_LANGS } from "./auraLivePrompt";
+import { liveVoiceFor, LIVE_TRANSCRIPTION_LANGS, LIVE_ACTIVITY_DETECTION, buildLiveInstruction } from "./auraLivePrompt";
+import { VoiceActivity } from "./auraLiveSignal";
 import { LIVE_TIMING } from "./auraLiveControl";
 
 describe("AURA Live audio", () => {
@@ -24,9 +25,29 @@ describe("Live persona selection", () => {
 });
 
 describe("Live language and turn-taking contract", () => {
-  it("hears Telugu and Indian English first and keeps other Indian languages in the pool", () => {
-    expect(LIVE_TRANSCRIPTION_LANGS.slice(0, 2)).toEqual(["en-IN", "te-IN"]);
-    for (const code of ["hi-IN", "ta-IN", "kn-IN", "ml-IN"]) expect(LIVE_TRANSCRIPTION_LANGS).toContain(code);
+  it("decodes only Indian English and Telugu so noise cannot drift into Hindi", () => {
+    expect(LIVE_TRANSCRIPTION_LANGS).toEqual(["en-IN", "te-IN"]);
+  });
+  it("does not open a turn on breathing or room noise", () => {
+    expect(LIVE_ACTIVITY_DETECTION.startOfSpeechSensitivity).toBe("START_SENSITIVITY_BALANCED");
+    expect(LIVE_ACTIVITY_DETECTION.silenceDurationMs).toBeLessThanOrEqual(500);
+  });
+  it("tells the model to stay silent on silence, noise or unclear audio", () => {
+    const text = buildLiveInstruction({ personaLabel: "AURA", personality: "", userName: "", memories: [], customInstructions: "", history: [] });
+    expect(text).toMatch(/SILENCE AND NOISE/);
+    expect(text).toMatch(/say nothing and keep listening/);
+  });
+  it("never treats five seconds of steady fan noise as speech or barge-in", () => {
+    const vad = new VoiceActivity();
+    let voiced = 0, interrupts = 0;
+    for (let t = 0; t < 5000; t += 20) {
+      const rms = 0.012 + Math.sin(t / 37) * 0.002; // steady fan with small ripple
+      const o = vad.observe(rms, t, t > 2000);
+      if (t > 1500 && o.voice) voiced++;
+      if (o.interrupt) interrupts++;
+    }
+    expect(voiced).toBe(0);
+    expect(interrupts).toBe(0);
   });
   it("ends a spoken turn within half a second of silence", () => {
     expect(LIVE_TIMING.speechSettleMs).toBeLessThanOrEqual(500);

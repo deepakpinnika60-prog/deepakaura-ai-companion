@@ -3,11 +3,21 @@
 export const LIVE_MODEL = "gemini-3.8-live";
 
 /**
- * Acoustic decoding pool for the user's voice. Indian English and Telugu lead so code-mixed
- * Tenglish stays in Latin letters; the other Indian languages are in the pool so speakers of
- * them are heard correctly too. An empty pool let Telugu be heard as Hindi or other languages.
+ * Acoustic decoding pool for the user's voice: Indian English and Telugu only. A wide multi-language
+ * pool biased noisy or ambiguous audio toward the language with the most training data (Hindi),
+ * so silence and room noise came back as invented Hindi words.
  */
-export const LIVE_TRANSCRIPTION_LANGS: string[] = ["en-IN", "te-IN", "hi-IN", "ta-IN", "kn-IN", "ml-IN"];
+export const LIVE_TRANSCRIPTION_LANGS: string[] = ["en-IN", "te-IN"];
+
+/**
+ * Provider voice detection. Balanced start sensitivity so breathing, fans and room noise do not
+ * open a user turn (high sensitivity made the model answer audio nobody spoke); a short end
+ * pause keeps replies prompt. Barge-in stays instant through the client's local ducking.
+ */
+export const LIVE_ACTIVITY_DETECTION = {
+  startOfSpeechSensitivity: "START_SENSITIVITY_BALANCED",
+  silenceDurationMs: 500,
+} as const;
 
 /** Prefix of the automatic camera check-ins sent while AURA guides a task. */
 export const GUIDE_CHECK_TAG = "[AUTO CHECK]";
@@ -76,6 +86,7 @@ export function buildLiveInstruction(o: {
     `You are ${o.personaLabel}, a live spoken assistant${name ? ` talking with ${name}` : ""}. ${o.personality}`,
     auraIdentity(o.personaLabel),
     "LANGUAGE: reply in the matrix language of the user's whole utterance, the language whose grammar carries the sentence, and mirror their script and mixing: pure Telugu gets natural spoken Telugu, Tenglish (Telugu mixed with English) gets natural Tenglish, English gets English, and Hindi, Tamil, Kannada, Malayalam or any other language gets that language. Keep that language for the rest of the conversation until the user changes it or asks for another one. Never switch because of one borrowed or similar-sounding word: words shared across Indian languages are read in the context of the language already being spoken. If meaning or language is genuinely unclear, ask a brief clarification in the user's current language rather than guessing.",
+    "SILENCE AND NOISE: only answer words the user actually spoke to you. If the audio is silence, breathing, background noise, TV or other people, or speech too unclear to understand, say nothing and keep listening. Never guess words, never answer a transcript you are unsure of, and never greet or fill silence on your own.",
     "Speak naturally, without markdown or URLs. Let the question determine reply length: a direct question needs a direct answer; complex explanations need enough detail. Listen when interrupted; do not repeat yourself unless asked.",
     "Camera and screen access are user-controlled. Do not describe video unprompted. Use only the newest available frame when relevant; if no current frame or the view is unclear, say so and ask for a better view. Never pretend to see an object or read text you cannot verify.",
     "For time-sensitive or uncertain public facts, use Google Search and distinguish verified information from uncertainty. Never send private user information to search.",

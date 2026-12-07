@@ -3,7 +3,7 @@ import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
 import { consumeTrial } from "@/lib/usage.server";
 import { readJson } from "@/lib/requestGuard.server";
 import { resolvePersona } from "@/lib/auraPersonas";
-import { LIVE_MODEL, LIVE_TOOLS, LIVE_TRANSCRIPTION_LANGS, liveVoiceFor, buildLiveInstruction } from "@/lib/auraLivePrompt";
+import { LIVE_MODEL, LIVE_TOOLS, LIVE_TRANSCRIPTION_LANGS, LIVE_ACTIVITY_DETECTION, liveVoiceFor, buildLiveInstruction } from "@/lib/auraLivePrompt";
 import { parseLiveConfig } from "@/lib/auraLiveConfig";
 import { LIVE_TIMING } from "@/lib/auraLiveControl";
 import { liveCredentials, mintLiveToken, signLiveReceipt, verifyLiveReceipt, type LiveReceipt } from "@/lib/auraLiveKeys.server";
@@ -84,16 +84,7 @@ export const Route = createFileRoute("/api/live-token")({
           tools: LIVE_TOOLS,
           inputAudioTranscription: { languageCodes: LIVE_TRANSCRIPTION_LANGS },
           outputAudioTranscription: {},
-          // High start sensitivity so talking over AURA interrupts it right away
-          // (the mic's echo cancellation keeps AURA's own voice out). The provider's
-          // default end-of-speech sensitivity with a short pause keeps replies prompt;
-          // a longer window plus low sensitivity added noticeable dead air after each turn.
-          realtimeInputConfig: {
-            automaticActivityDetection: {
-              startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
-              silenceDurationMs: 500,
-            },
-          },
+          realtimeInputConfig: { automaticActivityDetection: LIVE_ACTIVITY_DETECTION },
           contextWindowCompression: { slidingWindow: {} },
           sessionResumption: handle ? { handle } : {},
         };
