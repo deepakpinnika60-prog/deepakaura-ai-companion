@@ -1,5 +1,6 @@
 import { compressHistory } from "@/lib/memoryEngine";
 import { languageLock } from "@/lib/replyLanguage";
+import { VOICE_LANGUAGE_RULE, VOICE_STYLE_RULE } from "@/lib/voiceLanguage";
 import { readJson, BODY_LIMITS, capHistory } from "@/lib/requestGuard.server";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ChatMessage, ContentBlock } from "@/lib/omniroute/router.server";
@@ -12,7 +13,10 @@ import { APP_BUILDER_DIRECTIVE, AURA_SELF_KNOWLEDGE, isGameRequest } from "@/lib
 
 const BASE_PROMPT = CHAT_CORE;
 
-const VOICE_PROMPT = `VOICE MODE: reply will be spoken aloud. Answer in ONE crisp spoken sentence (10-15 words max), plain prose — no markdown, emojis, lists or code. Only go longer if the user explicitly asks for detail.`;
+// Voice replies follow the same spoken-style and language policy as AURA Live. The text language lock
+// is skipped for voice: a machine transcript's script (e.g. Telugu decoded as Devanagari) is not
+// evidence of the language the user spoke.
+const VOICE_PROMPT = `VOICE MODE: ${VOICE_STYLE_RULE} ${VOICE_LANGUAGE_RULE}`;
 
 const FILES_PROMPT = `FILES & CREATIVE OUTPUTS (when the user asks to CREATE / MAKE / GENERATE / "chey" a file, document, deck, sheet, chart, song, video or 3D thing): this is NOT a website request — never write HTML for it. Reply with ONE short line, then ONE aura-ui block with COMPLETE, real, detailed content (never placeholders, never "add your text here"). The app builds the real file in the browser with a download button. Formats:
 - NAMES IN FILES: copy every person name exactly as the user wrote it into titles, authors and body (e.g. "Deepak Pinnika", never "Pinniga").
@@ -267,7 +271,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
         }
 
         const fullMessages: ChatMessage[] = [
-          { role: "system", content: composeChatPrompt(core, [...sections, languageLock(lastUserText(history))]) },
+          { role: "system", content: composeChatPrompt(core, [...sections, ...(body.voice ? [] : [languageLock(lastUserText(history))])]) },
           ...history,
         ];
 
@@ -346,7 +350,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             messages: fullMessages,
             tier: hasImage ? "vision" : "text",
             routeKey: hasImage ? "chat:vision" : "chat",
-            maxTokens: body.voice ? 120 : 4096,
+            maxTokens: body.voice ? 600 : 4096,
             continueOnTruncation: !body.voice,
           });
           return new Response(

@@ -42,21 +42,6 @@ const WS_URL =
 
 // ---------- PCM helpers (pure, unit-tested) ----------
 
-/** Linear resample of mono float audio. */
-export function resampleFloat32(input: Float32Array, fromRate: number, toRate: number): Float32Array {
-  if (fromRate === toRate) return input;
-  const ratio = fromRate / toRate;
-  const out = new Float32Array(Math.floor(input.length / ratio));
-  for (let i = 0; i < out.length; i++) {
-    const pos = i * ratio;
-    const i0 = Math.floor(pos);
-    const i1 = Math.min(i0 + 1, input.length - 1);
-    const f = pos - i0;
-    out[i] = input[i0] * (1 - f) + input[i1] * f;
-  }
-  return out;
-}
-
 export function floatToInt16(input: Float32Array): Int16Array {
   const out = new Int16Array(input.length);
   for (let i = 0; i < input.length; i++) {

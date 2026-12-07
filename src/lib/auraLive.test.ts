@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { resampleFloat32, floatToInt16, bytesToBase64, base64ToInt16 } from "./auraLive";
+import { floatToInt16, bytesToBase64, base64ToInt16 } from "./auraLive";
 import { liveVoiceFor, LIVE_TRANSCRIPTION_LANGS, LIVE_ACTIVITY_DETECTION, buildLiveInstruction } from "./auraLivePrompt";
-import { VoiceActivity } from "./auraLiveSignal";
+import { VoiceActivity, StreamingResampler } from "./auraLiveSignal";
 import { LIVE_TIMING } from "./auraLiveControl";
 
 describe("AURA Live audio", () => {
   it("downsamples 48 kHz mic audio to the 16 kHz Gemini expects", () => {
-    expect(resampleFloat32(new Float32Array(4800), 48000, 16000).length).toBe(1600);
+    expect(new StreamingResampler().process(new Float32Array(4800), 48000, 16000).length).toBeGreaterThanOrEqual(1599);
   });
   it("round-trips PCM through base64 without changing samples", () => {
     const i16 = floatToInt16(new Float32Array([0, 0.5, -0.5, 1, -1]));

@@ -14,6 +14,8 @@ export class AuraVoiceFallback {
   private voiced = false;
   private lastVoice = 0;
   private startedAt = 0;
+  /** When the user talked over AURA: the next recording starts already voiced so their words are kept. */
+  private bargedAt = 0;
   private frame = 0;
   private busy = false;
   private activity = new VoiceActivity();
@@ -45,7 +47,7 @@ export class AuraVoiceFallback {
         const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
         const now = performance.now();
         const observation = this.activity.observe(rms, now, this.state === "speaking");
-        if (this.enabled && observation.interrupt) this.interrupt();
+        if (this.enabled && observation.interrupt) { this.bargedAt = now; this.interrupt(); }
         if (this.enabled && !this.busy && this.recorder?.state === "recording") {
           if (observation.voice) { this.voiced = true; this.lastVoice = now; this.set("hearing"); }
           // A request has a bounded recording size; silence alone never sends a paid request.
@@ -59,7 +61,8 @@ export class AuraVoiceFallback {
   }
   private listen() {
     if (this.closed || !this.enabled || !this.stream || this.busy) return;
-    this.chunks = []; this.voiced = false; this.startedAt = performance.now();
+    this.startedAt = performance.now();
+    this.chunks = []; this.voiced = this.startedAt - this.bargedAt < 1000; this.lastVoice = this.voiced ? this.startedAt : 0; this.bargedAt = 0;
     const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find(type => MediaRecorder.isTypeSupported(type));
     const recorder = new MediaRecorder(this.stream, mimeType ? { mimeType } : {});
     this.recorder = recorder;

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
 import { spokenDeepgramText, spokenWhisperText } from "@/lib/sttQuality";
+import { VOICE_DECODER_CONTEXT, deepgramLanguageHints } from "@/lib/voiceLanguage";
 
 /**
  * Speech-to-text: Groq Whisper Large v3 (primary — best for Telugu/Tenglish) → Deepgram Nova-3 (fallback).
@@ -30,8 +31,8 @@ export const Route = createFileRoute("/api/stt")({
           upstream.append("model", "whisper-large-v3");
           upstream.append("response_format", "verbose_json");
           upstream.append("temperature", "0");
-          // Telugu-first context: a wide list of languages pulled noisy audio toward Hindi.
-          upstream.append("prompt", "Conversational speech: Telugu, Tenglish (Telugu mixed with English) or Indian English.");
+          // Same language policy as Live (voiceLanguage.ts).
+          upstream.append("prompt", VOICE_DECODER_CONTEXT);
           upstream.append("file", file, file.name || "recording.webm");
           try {
             const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
@@ -54,7 +55,7 @@ export const Route = createFileRoute("/api/stt")({
         const dg = process.env["DEEPGRAM_API_KEY"]?.trim();
         if (!dg) return json({ error: "stt_not_configured" }, 503);
         try {
-          const res = await fetch("https://api.deepgram.com/v1/listen?model=nova-3&language=multi&smart_format=true&punctuate=true", {
+          const res = await fetch(`https://api.deepgram.com/v1/listen?model=nova-3&language=multi&${deepgramLanguageHints()}&smart_format=true&punctuate=true`, {
             method: "POST",
             headers: { Authorization: `Token ${dg}`, "Content-Type": file.type || "audio/webm" },
             body: await file.arrayBuffer(),

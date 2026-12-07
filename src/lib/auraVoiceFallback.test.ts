@@ -42,4 +42,18 @@ describe("independent audio-only fallback", () => {
     release?.(Response.json({ text: "late speech" })); await pending;
     expect(h.turn).not.toHaveBeenCalled(); expect(h.userText).not.toHaveBeenCalled();
   });
+  it("talking over AURA keeps the user's words: the next recording starts as speech", () => {
+    const h = harness();
+    vi.stubGlobal("MediaRecorder", class { static isTypeSupported() { return true; } state = "inactive"; mimeType = "audio/webm"; ondataavailable = () => {}; onstop = () => {}; onerror = () => {}; start() { this.state = "recording"; } stop() { this.state = "inactive"; } });
+    const inner = h.session as unknown as { stream: object; bargedAt: number; voiced: boolean; listen: () => void };
+    inner.stream = { getTracks: () => [], getAudioTracks: () => [] };
+    inner.bargedAt = performance.now();
+    inner.listen();
+    expect(inner.voiced).toBe(true);
+    inner.bargedAt = 0;
+    (h.session as unknown as { recorder: null }).recorder = null;
+    inner.listen();
+    expect(inner.voiced).toBe(false);
+    h.session.close();
+  });
 });
