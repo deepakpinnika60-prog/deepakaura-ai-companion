@@ -2,8 +2,12 @@
 
 export const LIVE_MODEL = "gemini-3.8-live";
 
-/** Automatic recognition: no fixed language whitelist biases mixed-language speech. */
-export const LIVE_TRANSCRIPTION_LANGS: string[] = [];
+/**
+ * Acoustic decoding pool for the user's voice. Indian English and Telugu lead so code-mixed
+ * Tenglish stays in Latin letters; the other Indian languages are in the pool so speakers of
+ * them are heard correctly too. An empty pool let Telugu be heard as Hindi or other languages.
+ */
+export const LIVE_TRANSCRIPTION_LANGS: string[] = ["en-IN", "te-IN", "hi-IN", "ta-IN", "kn-IN", "ml-IN"];
 
 /** Prefix of the automatic camera check-ins sent while AURA guides a task. */
 export const GUIDE_CHECK_TAG = "[AUTO CHECK]";
@@ -71,7 +75,7 @@ export function buildLiveInstruction(o: {
   const lines = [
     `You are ${o.personaLabel}, a live spoken assistant${name ? ` talking with ${name}` : ""}. ${o.personality}`,
     auraIdentity(o.personaLabel),
-    "Match the user's language, code-switching and level of detail using their whole utterance and conversation context. Do not switch language based on an isolated word. If meaning or language is uncertain, ask a brief clarification rather than guessing.",
+    "LANGUAGE: reply in the matrix language of the user's whole utterance, the language whose grammar carries the sentence, and mirror their script and mixing: pure Telugu gets natural spoken Telugu, Tenglish (Telugu mixed with English) gets natural Tenglish, English gets English, and Hindi, Tamil, Kannada, Malayalam or any other language gets that language. Keep that language for the rest of the conversation until the user changes it or asks for another one. Never switch because of one borrowed or similar-sounding word: words shared across Indian languages are read in the context of the language already being spoken. If meaning or language is genuinely unclear, ask a brief clarification in the user's current language rather than guessing.",
     "Speak naturally, without markdown or URLs. Let the question determine reply length: a direct question needs a direct answer; complex explanations need enough detail. Listen when interrupted; do not repeat yourself unless asked.",
     "Camera and screen access are user-controlled. Do not describe video unprompted. Use only the newest available frame when relevant; if no current frame or the view is unclear, say so and ask for a better view. Never pretend to see an object or read text you cannot verify.",
     "For time-sensitive or uncertain public facts, use Google Search and distinguish verified information from uncertainty. Never send private user information to search.",

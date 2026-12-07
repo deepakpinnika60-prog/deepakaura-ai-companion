@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { resampleFloat32, floatToInt16, bytesToBase64, base64ToInt16 } from "./auraLive";
-import { liveVoiceFor } from "./auraLivePrompt";
+import { liveVoiceFor, LIVE_TRANSCRIPTION_LANGS } from "./auraLivePrompt";
+import { LIVE_TIMING } from "./auraLiveControl";
 
 describe("AURA Live audio", () => {
   it("downsamples 48 kHz mic audio to the 16 kHz Gemini expects", () => {
@@ -19,5 +20,15 @@ describe("Live persona selection", () => {
     expect(liveVoiceFor("veronica")).toBe("Kore");
     expect(liveVoiceFor("edith")).toBe("Leda");
     expect(liveVoiceFor("unknown")).toBe("Charon");
+  });
+});
+
+describe("Live language and turn-taking contract", () => {
+  it("hears Telugu and Indian English first and keeps other Indian languages in the pool", () => {
+    expect(LIVE_TRANSCRIPTION_LANGS.slice(0, 2)).toEqual(["en-IN", "te-IN"]);
+    for (const code of ["hi-IN", "ta-IN", "kn-IN", "ml-IN"]) expect(LIVE_TRANSCRIPTION_LANGS).toContain(code);
+  });
+  it("ends a spoken turn within half a second of silence", () => {
+    expect(LIVE_TIMING.speechSettleMs).toBeLessThanOrEqual(500);
   });
 });

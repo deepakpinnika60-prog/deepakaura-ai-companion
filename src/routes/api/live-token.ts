@@ -85,14 +85,13 @@ export const Route = createFileRoute("/api/live-token")({
           inputAudioTranscription: { languageCodes: LIVE_TRANSCRIPTION_LANGS },
           outputAudioTranscription: {},
           // High start sensitivity so talking over AURA interrupts it right away
-          // (the mic's echo cancellation keeps AURA's own voice out). Low end
-          // sensitivity + a longer pause so a short breath mid-sentence does not
-          // cut the user off and split one sentence into two turns.
+          // (the mic's echo cancellation keeps AURA's own voice out). The provider's
+          // default end-of-speech sensitivity with a short pause keeps replies prompt;
+          // a longer window plus low sensitivity added noticeable dead air after each turn.
           realtimeInputConfig: {
             automaticActivityDetection: {
               startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
-              endOfSpeechSensitivity: "END_SENSITIVITY_LOW",
-              silenceDurationMs: 800,
+              silenceDurationMs: 500,
             },
           },
           contextWindowCompression: { slidingWindow: {} },

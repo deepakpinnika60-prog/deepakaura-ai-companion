@@ -29,6 +29,8 @@ export const Route = createFileRoute("/api/stt")({
           upstream.append("model", "whisper-large-v3");
           upstream.append("response_format", "json");
           upstream.append("temperature", "0");
+          // Neutral context (no sample phrases) so Indian speech is not decoded as an unrelated language.
+          upstream.append("prompt", "Conversational speech from India: Telugu, Tenglish (Telugu mixed with English), Indian English, Hindi, Tamil, Kannada or Malayalam.");
           upstream.append("file", file, file.name || "recording.webm");
           try {
             const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {

@@ -5,7 +5,8 @@ export const LIVE_TIMING = {
   videoIntervalMs: 1000,
   // Let a moving hand settle before requesting visual guidance.
   visualSettleMs: 1000,
-  speechSettleMs: 800,
+  // Pause that ends a spoken turn in the audio-only fallback; matches the Live end-of-speech window.
+  speechSettleMs: 500,
   // A lost tool turn must not trigger an unlimited series of paid check-ins.
   guidanceResponseMs: 15000,
   setupMs: 15000,
