@@ -2221,8 +2221,8 @@ function JarvisPage() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {[
-                    ["AURA Lite", "Lightweight · Basic"],
-                    ["AURA Ultra", "Paid Model 1"],
+                    ["AURA Lite", "Fast everyday assistant"],
+                    ["AURA Ultra", "Advanced reasoning and research"],
                   ].map(([name, desc]) => {
                     const paid = name !== "AURA Lite";
                     const owned = !paid || paidPlans.includes(name);

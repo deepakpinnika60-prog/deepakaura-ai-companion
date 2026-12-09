@@ -17,7 +17,7 @@ export const AURA_PLANS = {
   "AURA Ultra": {
     price: 400,
     plan: "ultra",
-    label: "Paid Model 1",
+    label: "Advanced reasoning and research",
     features: [
       { icon: "max", title: "MAX, unlimited", text: "Give a big task, close the app — get the finished report, charts and files." },
       { icon: "meet", title: "AURA Meetings, unlimited", text: "Joins Google Meet, Zoom or Teams: live notes, @AURA answers, action items." },
