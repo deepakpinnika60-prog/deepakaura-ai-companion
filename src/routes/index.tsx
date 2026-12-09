@@ -28,7 +28,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AuraLogo, AuraWordmark } from "@/components/AuraMark";
 import { AdminPage } from "./admin";
-import { AuraSplash } from "@/components/AuraSplash";
 import { AuraLogin } from "@/components/AuraLogin";
 import { IntelligentBlock, IntelligentPending, hasIntelligent, splitIntelligent } from "@/components/IntelligentUI";
 import { encodeWav } from "@/lib/wav";
@@ -197,7 +196,6 @@ function JarvisPage() {
     return Number.isFinite(v) ? Math.min(3, Math.max(-3, v)) : 0;
   });
   const [showSettings, setShowSettings] = useState(false);
-  const [splashDone, setSplashDone] = useState(false);
   const [user, setUser] = useState<{ name: string; email: string; avatarUrl?: string | null } | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const userRef = useRef(user);
@@ -1798,7 +1796,6 @@ function JarvisPage() {
     else if (state === "listening") stopListeningAndSend();
   };
 
-  if (!splashDone) return <AuraSplash onDone={() => setSplashDone(true)} />;
   if (!pinChecked) return null;
   if (pinEnabled && !pinUnlocked) return <PinLockGate onUnlock={() => setPinUnlocked(true)} />;
   if (!authReady) return null;

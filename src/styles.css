@@ -273,11 +273,6 @@
 .animate-jarvis-blink { animation: jarvis-blink 1s ease-in-out infinite; }
 .animate-jarvis-search-bar { animation: jarvis-search-bar 1.4s ease-in-out infinite; }
 
-@keyframes splash-fade-out {
-  0% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
 /* Cover the injected "Edit with Lovable" badge */
 #lovable-badge,
 #lovable-badge-container,
