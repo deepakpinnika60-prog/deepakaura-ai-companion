@@ -12,7 +12,7 @@ export const AppTestStep = z.discriminatedUnion("action", [
     x: z.number().min(0).max(1440),
     y: z.number().min(0).max(1000),
   }),
-  z.object({ action: z.literal("text"), selector, value: text.min(1) }),
+  z.object({ action: z.literal("text"), selector, value: text }),
   z.object({ action: z.literal("value"), selector, value: text }),
   z.object({ action: z.literal("count"), selector, value: z.number().int().min(0).max(1000) }),
   z.object({ action: z.literal("stored"), key: selector, value: text }),
@@ -48,11 +48,17 @@ export function parseAppTests(value: unknown): AppTestSuiteType | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** Empty-text assertions must check actual emptiness, never String.includes("") which always passes. */
+export function appTextMatches(actual:string|null,expected:string):boolean {
+  if(actual===null)return false;
+  return expected===""?actual.trim()==="":actual.includes(expected);
+}
+
 /** Trusted harness, declarative selectors only: generated tests never run in AURA's origin. */
 export function appTestInspector(channel: string, steps: AppScenarioType["steps"]): string {
   const json = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
   return `<script>(async()=>{
-const channel=${json(channel)},steps=${json(steps)};
+const channel=${json(channel)},steps=${json(steps)},textMatches=${appTextMatches.toString()};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const visible=e=>e&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0;
 const inspect=()=>{const all=Array.from(document.body?.querySelectorAll('*')??[]).filter(e=>!['SCRIPT','STYLE','LINK'].includes(e.tagName));const failures=[];if(!all.some(visible))failures.push('The app rendered no visible content.');if(document.documentElement.scrollWidth>innerWidth+2)failures.push('Horizontal overflow at '+innerWidth+'px.');return failures};
@@ -61,7 +67,7 @@ await sleep(900);
 for(const step of steps){
  const elements=()=>Array.from(document.querySelectorAll(step.selector));
  const element=()=>elements().find(visible);
- const read=()=>{if(step.action==='stored')return localStorage.getItem(step.key)===step.value;if(step.action==='cloud')return aura.data.get(step.key).then(v=>JSON.stringify(v)===JSON.stringify(step.value));if(step.action==='count')return elements().filter(visible).length===step.value;const e=element();return step.action==='text'?!!e&&e.textContent.includes(step.value):!!e&&e.value===step.value};
+ const read=()=>{if(step.action==='stored')return localStorage.getItem(step.key)===step.value;if(step.action==='cloud')return aura.data.get(step.key).then(v=>JSON.stringify(v)===JSON.stringify(step.value));if(step.action==='count')return elements().filter(visible).length===step.value;const e=element();return step.action==='text'?!!e&&textMatches(e.textContent,step.value):!!e&&e.value===step.value};
  if(['text','value','count','stored','cloud'].includes(step.action)){let passed=false;for(let n=0;n<15;n++){if(await read()){passed=true;break}await sleep(100)}if(!passed)throw Error('Expected '+JSON.stringify(step));continue}
  const e=element();if(!e)throw Error('Missing visible control: '+step.selector);
  if(step.action==='fill'){if(!('value' in e))throw Error('Not an input: '+step.selector);e.focus();e.value=step.value;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}

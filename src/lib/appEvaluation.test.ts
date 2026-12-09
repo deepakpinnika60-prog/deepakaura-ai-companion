@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAppTests } from "./appEvaluation";
+import { parseAppTests,appTextMatches } from "./appEvaluation";
 import { APP_SANDBOX, appDocument } from "./auraApps";
 
 describe("bounded app acceptance tests", () => {
@@ -25,5 +25,12 @@ describe("bounded app acceptance tests", () => {
   });
   it("rejects unbounded interaction loops", () => {
     expect(parseAppTests([{ name: "Too many", steps: Array.from({ length: 21 }, () => ({ action: "count", selector: "body", value: 1 })) }])).toBeNull();
+  });
+  it("supports meaningful empty states across games, cleared forms and reset views",()=>{
+    const parsed=parseAppTests([{name:"Reset clears state",steps:[{action:"click",selector:"#reset"},{action:"text",selector:"#result",value:""}],reload:[]}]);
+    expect(parsed).toHaveLength(1);
+    expect(appTextMatches("","")).toBe(true);expect(appTextMatches(" \n","")).toBe(true);
+    expect(appTextMatches("X","")).toBe(false);expect(appTextMatches(null,"")).toBe(false);
+    expect(appTextMatches("Error: invalid amount","invalid amount")).toBe(true);
   });
 });
