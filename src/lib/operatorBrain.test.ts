@@ -1,15 +1,46 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { coderLLM, operatorLLM } from "./operatorBrain.server";
+import { coderLLM, operatorLLM, resetOperatorCooldowns } from "./operatorBrain.server";
 
 const ok = (text: string) =>
-  new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), {
+  new Response(JSON.stringify({ choices: [{ message: { content: text }, finish_reason: "stop" }] }), {
     status: 200,
     headers: { "content-type": "application/json" },
   });
 
 afterEach(() => {
+  resetOperatorCooldowns();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+describe("bounded agent inference", () => {
+  it("never accepts an incomplete agent response as a finished plan", async () => {
+    vi.stubEnv("GROQ_API_KEY", "test-key");
+    const request = vi.fn(async () => Response.json({ choices: [{ message: { content: '{"action":' }, finish_reason: "length" }] }));
+    vi.stubGlobal("fetch", request);
+    await expect(operatorLLM("plan", "Plan", "A public topic")).rejects.toThrow("cut off");
+    expect(request).toHaveBeenCalledOnce();
+  });
+  it("does not bypass a refusal on another model", async () => {
+    vi.stubEnv("GROQ_API_KEY", "test-key"); vi.stubEnv("GEMINI_API_KEY", "other-test-key");
+    const request = vi.fn(async () => Response.json({ choices: [{ message: { content: "", refusal: "declined" }, finish_reason: "stop" }] }));
+    vi.stubGlobal("fetch", request);
+    await expect(operatorLLM("plan", "Plan", "A public topic")).rejects.toThrow("declined");
+    expect(request).toHaveBeenCalledOnce();
+  });
+  it("rejects pre-cancelled calls without spending a provider request", async () => {
+    const ctl = new AbortController(); ctl.abort(new Error("User stopped"));
+    const request = vi.fn(); vi.stubGlobal("fetch", request);
+    await expect(operatorLLM("plan", "Plan", "A topic", { abortSignal: ctl.signal })).rejects.toThrow("User stopped");
+    await expect(coderLLM("Code", "A topic", { signal: { cancelled: true } })).rejects.toThrow("cancelled");
+    expect(request).not.toHaveBeenCalled();
+  });
+  it("enforces the whole-call budget even if a provider ignores cancellation", async () => {
+    vi.stubEnv("GROQ_API_KEY", "test-key");
+    const request = vi.fn(() => new Promise<Response>(() => {})); vi.stubGlobal("fetch", request);
+    await expect(operatorLLM("plan", "Plan", "A topic", { budgetMs: 25 })).rejects.toMatchObject({ name: "TimeoutError" });
+    expect(request).toHaveBeenCalledOnce();
+  });
 });
 
 describe("coding credential", () => {

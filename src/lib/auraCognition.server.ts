@@ -8,6 +8,7 @@
  */
 import type { FleetMsg, Task } from "@/lib/auraFleet.server";
 import { parse } from "acorn";
+import { withAbort } from "./auraAsync";
 
 const PLAYBOOK: Record<Task, string> = {
   creative: "EXPERT MODE: Writer. Rich, natural, human voice; match the requested tone and length; no filler.",
@@ -89,7 +90,7 @@ const collect = async (gen: AsyncGenerator<string>) => {
 
 /**
  * Critic & Verifier. Returns the answer to show: the draft when the critic
- * approves (or fails / times out), otherwise the critic's corrected version.
+ * approves, otherwise the critic's corrected version. An unavailable reviewer is not approval.
  */
 export async function verify(opts: {
   question: string;
@@ -100,14 +101,16 @@ export async function verify(opts: {
   tier?: "lite" | "ultra";
   evidence?: string;
   appBuild?: boolean;
-}): Promise<{ answer: string; corrected: boolean }> {
+}): Promise<{ answer: string; corrected: boolean; review: "approved" | "revised" | "unavailable" }> {
+  opts.signal.throwIfAborted();
   const { fleetStream } = await import("@/lib/auraFleet.server");
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), opts.appBuild ? 110000 : 20000);
-  const onAbort = () => ctl.abort();
+  const onAbort = () => ctl.abort(opts.signal.reason);
   opts.signal.addEventListener("abort", onAbort);
   try {
-    const out = await collect(
+    opts.signal.throwIfAborted();
+    const out = await withAbort(collect(
       fleetStream({
         task: opts.task ?? "general",
         maxTokens: opts.appBuild ? 24000 : opts.task === "code" ? 8192 : 4096,
@@ -129,13 +132,17 @@ export async function verify(opts: {
           },
         ],
       }),
-    );
-    if (!out || /^\W*VERIFIED\W*$/i.test(out) || out.length < Math.min(40, opts.draft.length / 3)) {
-      return { answer: opts.draft, corrected: false };
+    ), ctl.signal);
+    opts.signal.throwIfAborted();
+    if (/^\W*VERIFIED\W*$/i.test(out)) {
+      if (opts.issues.length) return { answer: opts.draft, corrected: false, review: "unavailable" };
+      return { answer: opts.draft, corrected: false, review: "approved" };
     }
-    return { answer: out, corrected: true };
+    if (!out || out.length < Math.min(40, opts.draft.length / 3)) return { answer: opts.draft, corrected: false, review: "unavailable" };
+    return { answer: out, corrected: true, review: "revised" };
   } catch {
-    return { answer: opts.draft, corrected: false };
+    opts.signal.throwIfAborted();
+    return { answer: opts.draft, corrected: false, review: "unavailable" };
   } finally {
     clearTimeout(timer);
     opts.signal.removeEventListener("abort", onAbort);

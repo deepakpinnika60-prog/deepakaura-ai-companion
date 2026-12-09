@@ -126,7 +126,7 @@ export function AdminPage() {
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <Stat label="AI providers" value={d.fleet.length} />
               <Stat label="API keys saved" value={`${keysOk}/${d.keys.length}`} />
-              <Stat label="Own Brain" value={d.brain.online ? "Online" : "Offline"} />
+              <Stat label="Brain mode" value="Cloud" />
               <Stat label="Probed OK" value={d.probes ? d.probes.filter((p) => p.ok).length : "—"} />
             </div>
             <HealthPanel compact />
@@ -139,8 +139,8 @@ export function AdminPage() {
         {d && tab === "AI Fleet" && (
           <>
             <section className="rounded-2xl border border-border p-4">
-              <h2 className="mb-2 font-serif">Own Brain</h2>
-              <p className="text-sm text-muted-foreground">{d.brain.url} · {d.brain.online ? `Online · ${((d.brain.latencyMs ?? 0) / 1000).toFixed(1)}s` : "Offline — Ultra uses the cloud fleet"}</p>
+              <h2 className="mb-2 font-serif">AURA Brain</h2>
+              <p className="text-sm text-muted-foreground">{d.brain.url}</p>
             </section>
             <section className="rounded-2xl border border-border p-4">
               <h2 className="mb-2 font-serif">Provider Fleet ({d.fleet.length})</h2>

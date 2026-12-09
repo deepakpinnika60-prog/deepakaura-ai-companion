@@ -5,10 +5,12 @@
  * never anything that charges users or changes their data.
  */
 import type { Severity } from "@/lib/appSettings";
+import { executeHealthChecks, type HealthCheck } from "./auraHealth";
+import { withAbort } from "./auraAsync";
 
 export type CheckResult = { id: string; label: string; ok: boolean; latencyMs: number; detail: string; severity: Severity };
 
-type Check = { id: string; label: string; severity: Severity; run: (signal: AbortSignal) => Promise<string> };
+type Check = HealthCheck;
 
 const env = (k: string) => process.env[k]?.trim() ?? "";
 
@@ -35,14 +37,19 @@ async function openLiveSocket(token: string, signal: AbortSignal): Promise<strin
   else ws = new WebSocket(`wss://${LIVE_WS}?${query}`);
   return new Promise<string>((resolve) => {
     let done = false;
-    const finish = (v: string) => { if (done) return; done = true; clearTimeout(timer); try { ws.close(1000); } catch { /* closed */ } resolve(v); };
+    const onAbort = () => finish("timed out");
+    const finish = (v: string) => { if (done) return; done = true; clearTimeout(timer); signal.removeEventListener("abort", onAbort); try { ws.close(1000); } catch { /* closed */ } resolve(v); };
     const timer = setTimeout(() => finish("no setup reply within 10 s"), 10_000);
-    signal.addEventListener("abort", () => finish("timed out"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    if (signal.aborted) { finish("timed out"); return; }
     const send = () => { try { ws.send(JSON.stringify({ setup: {} })); } catch { finish("could not send setup"); } };
     if (upgraded || ws.readyState === 1) send(); else ws.addEventListener("open", send);
     ws.addEventListener("message", async (e: MessageEvent) => {
       const raw = typeof e.data === "string" ? e.data : e.data instanceof ArrayBuffer ? new TextDecoder().decode(e.data) : await new Response(e.data as Blob).text();
-      if (raw.includes("setupComplete")) finish("ok");
+      try {
+        const payload: unknown = JSON.parse(raw);
+        if (payload && typeof payload === "object" && "setupComplete" in payload) finish("ok");
+      } catch { finish("invalid setup response"); }
     });
     ws.addEventListener("close", (e: CloseEvent) => finish(`closed ${e.code}${e.reason ? ` — ${e.reason.slice(0, 120)}` : ""}`));
     ws.addEventListener("error", () => finish("socket error"));
@@ -54,16 +61,12 @@ const CHECKS: Check[] = [
     id: "live-setup", label: "AURA Live connection setup", severity: "critical",
     run: async (signal) => {
       const { buildLiveInstruction, buildLiveSetup, liveVoiceFor } = await import("@/lib/auraLivePrompt");
-      const { liveCredentials, mintLiveToken } = await import("@/lib/auraLiveKeys.server");
+      const { liveCredentials } = await import("@/lib/auraLiveKeys.server");
+      const { probeLiveReadiness } = await import("./auraLiveHealth.server");
       const credentials = liveCredentials(process.env, "ultra");
       if (!credentials.length) skip("Gemini Live key");
       const instruction = buildLiveInstruction({ personaLabel: "AURA", personality: "", userName: "", memories: [], customInstructions: "", history: [] });
-      const r = await mintLiveToken(credentials, buildLiveSetup({ instruction, voiceName: liveVoiceFor("aura") }), signal);
-      if (!r.token) throw new Error(r.fatal ? "Google rejected AURA Live's session setup — Live cannot connect for anyone" : `every Live key is at its limit (${r.failed.join(", ")})`);
-      // A token can be issued while the socket itself is refused (e.g. 1011 quota), so open it too.
-      const opened = await openLiveSocket(r.token, signal);
-      if (opened !== "ok") throw new Error(`Live voice socket refused on ${r.slot}: ${opened}`);
-      return `voice session opened on ${r.slot}`;
+      return probeLiveReadiness(credentials, buildLiveSetup({ instruction, voiceName: liveVoiceFor("aura") }), signal, openLiveSocket);
     },
   },
   ...(["lite", "ultra"] as const).map((tier): Check => ({
@@ -71,9 +74,11 @@ const CHECKS: Check[] = [
     run: async (signal) => {
       const { fleetStream } = await import("@/lib/auraFleet.server");
       let model = "";
+      let answer = "";
       for await (const piece of fleetStream({ messages: [{ role: "user", content: "Reply with the single word OK." }], maxTokens: 8, signal, tier, onModel: (m) => { model = `${m.provider}/${m.model}`; } })) {
-        if (piece.trim()) return `answered via ${model || "fleet"}`;
+        answer += piece;
       }
+      if (answer.trim()) return `completed via ${model || "fleet"}`;
       throw new Error("no answer from any provider");
     },
   })),
@@ -159,34 +164,26 @@ export const checkMessage = (label: string) => `Health check failed: ${label}`;
 
 export async function runBugScan(): Promise<{ runId: string; results: CheckResult[] }> {
   const runId = crypto.randomUUID();
-  const results = await Promise.all(CHECKS.map(async (c): Promise<CheckResult | null> => {
-    const t0 = Date.now();
-    try {
-      const detail = await c.run(AbortSignal.timeout(15_000));
-      return { id: c.id, label: c.label, ok: true, latencyMs: Date.now() - t0, detail, severity: c.severity };
-    } catch (e) {
-      if ((e as { skipped?: boolean }).skipped) return null;
-      const detail = e instanceof Error ? (e.name === "TimeoutError" ? "no response within 15 s" : e.message) : "failed";
-      return { id: c.id, label: c.label, ok: false, latencyMs: Date.now() - t0, detail: detail.slice(0, 300), severity: c.severity };
-    }
-  }));
-  const done = results.filter((r): r is CheckResult => !!r);
+  const signal = AbortSignal.timeout(55_000);
+  const done = await executeHealthChecks(CHECKS, signal);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  await supabaseAdmin.from("aura_health_checks").insert(done.map((r) => ({ run_id: runId, check_id: r.id, label: r.label, ok: r.ok, latency_ms: r.latencyMs, detail: r.detail })));
-  await supabaseAdmin.from("aura_health_checks").delete().lt("created_at", new Date(Date.now() - 14 * 864e5).toISOString());
+  const { error } = await withAbort(Promise.resolve(supabaseAdmin.from("aura_health_checks").insert(done.map((r) => ({ run_id: runId, check_id: r.id, label: r.label, ok: r.ok, latency_ms: r.latencyMs, detail: r.detail })))), signal);
+  if (error) throw new Error("Health results could not be saved; scan is not recorded as successful");
+  await withAbort(Promise.resolve(supabaseAdmin.from("aura_health_checks").delete().lt("created_at", new Date(Date.now() - 14 * 864e5).toISOString())), signal);
 
   const { reportError } = await import("@/lib/errorReport.server");
   const { classifyError } = await import("@/lib/bugDetector");
   const passed: string[] = [];
-  for (const r of done) {
+  await Promise.all(done.map(async (r) => {
     const message = checkMessage(r.label);
-    if (!r.ok) await reportError({ message, stack: r.detail, route: `health:${r.id}`, source: "health", severity: r.severity });
+    if (!r.ok) await withAbort(reportError({ message, stack: r.detail, route: `health:${r.id}`, source: "health", severity: r.severity }), signal);
     else passed.push(classifyError({ message, source: "health", route: `health:${r.id}`, severity: r.severity }).fingerprint);
-  }
+  }));
   // A check that passes again closes its issue on its own; a later failure reopens it as "came back".
   if (passed.length) {
-    await supabaseAdmin.from("aura_bug_issues").update({ status: "resolved", resolved_at: new Date().toISOString() })
-      .in("fingerprint", passed).in("status", ["open", "regressed"]);
+    const { error: updateError } = await withAbort(Promise.resolve(supabaseAdmin.from("aura_bug_issues").update({ status: "resolved", resolved_at: new Date().toISOString() })
+      .in("fingerprint", passed).in("status", ["open", "regressed"])), signal);
+    if (updateError) throw new Error("Health results saved, but issue status updates failed");
   }
   return { runId, results: done };
 }

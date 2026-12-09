@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { streamChatResponse } from "./chatStream.server";
 import type { FleetMsg } from "./auraFleet.server";
 
-const mocks=vi.hoisted(()=>({draft:"",correction:"",failure:"",calls:[] as {tier?:string;messages:FleetMsg[]}[],review:vi.fn(),panel:vi.fn(async()=>[])}));
+const mocks=vi.hoisted(()=>({draft:"",correction:"",failure:"",reviewUnavailable:false,calls:[] as {tier?:string;messages:FleetMsg[]}[],review:vi.fn(),panel:vi.fn(async()=>[])}));
 vi.mock("./auraFleet.server",()=>({
   classifyTask:(msgs:FleetMsg[])=>String(msgs.at(-1)?.content).includes("code")?"code":"reasoning",
   fleetMashup:mocks.panel,
@@ -10,11 +10,23 @@ vi.mock("./auraFleet.server",()=>({
 }));
 vi.mock("./auraCognition.server",async importOriginal=>{
   const original=await importOriginal<typeof import("./auraCognition.server")>();
-  return {...original,verify:async(opts:{draft:string;tier?:string;evidence?:string})=>{mocks.review(opts);return {answer:mocks.correction||opts.draft,corrected:!!mocks.correction};}};
+  return {...original,verify:async(opts:{draft:string;tier?:string;evidence?:string})=>{mocks.review(opts);return {answer:mocks.correction||opts.draft,corrected:!!mocks.correction,review:mocks.reviewUnavailable?"unavailable":mocks.correction?"revised":"approved"};}};
 });
-afterEach(()=>{mocks.calls=[];mocks.draft="";mocks.correction="";mocks.failure="";mocks.review.mockClear();mocks.panel.mockClear();});
+afterEach(()=>{mocks.calls=[];mocks.draft="";mocks.correction="";mocks.failure="";mocks.reviewUnavailable=false;mocks.review.mockClear();mocks.panel.mockClear();});
 const response=(question:string,thinking=false)=>streamChatResponse({messages:[{role:"user",content:question}],sources:[],maxTokens:4096,tier:"lite",thinking,signal:new AbortController().signal,fallback:async()=>"fallback",prepare:async()=>({context:"[1] Real evidence"})});
 describe("chat pipeline preflight",()=>{
+  it("keeps search thumbnails out of explicitly text-only answers",async()=>{
+    mocks.draft="A grounded text answer.";
+    const image="https://images.example.org/search-photo.jpg";
+    const text=await streamChatResponse({messages:[{role:"user",content:"Compare transport reliability, without pictures"}],sources:[],maxTokens:100,tier:"lite",signal:new AbortController().signal,fallback:async()=>"fallback",prepare:async()=>({context:"evidence",sources:[{title:"Source",url:"https://example.org/source",snippet:"reference",pictures:[{url:image,description:"Transport"}]}]})}).text();
+    expect(text).not.toContain(`![`); expect(text).not.toContain("aura-pics");
+    expect(mocks.calls.some(call=>call.messages.some(m=>typeof m.content==="string"&&m.content.includes(image)))).toBe(false);
+  });
+  it("does not emit an unreviewed draft or done when the reviewer is unavailable",async()=>{
+    mocks.draft="```js\nconst x = 16;\n```";mocks.reviewUnavailable=true;
+    const text=await response("write code",true).text();
+    expect(text).toContain('"type":"error"');expect(text).not.toContain('"type":"delta"');expect(text).not.toContain('"type":"done"');
+  });
   it("repairs a text-only build request before showing it",async()=>{
     mocks.draft="A calculator adds numbers.";mocks.correction="```html calculator.html\n<html><button>8</button></html>\n```";
     const text=await response("build a calculator with code").text();

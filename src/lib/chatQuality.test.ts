@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { responseDepth, agentPlan, needsPanel, checkMath, suggestedFollowups } from "./chatQuality";
 import { rankSources, researchChat } from "./chatAgent.server";
 import { memoryGraph, recallMemoryGraph, safeMemory } from "./memoryGraph";
@@ -39,7 +39,7 @@ describe("unified quality foundations", () => {
       search:async q=>{calls.push(q);await new Promise<void>(resolve=>releases.push(resolve));return [{title:"Solar evidence",url:`https://example.org/${calls.length}`,snippet:"energy"}];},
       evaluate:async()=>{throw new Error("Deep path must not run another planner");},
     });
-    expect(calls).toHaveLength(2);releases.forEach(release=>release());
+    await vi.waitFor(() => expect(calls).toHaveLength(2));releases.forEach(release=>release());
     expect((await job).length).toBeGreaterThan(0);
   });
   it("filters unsafe sources and ranks explicit primary institutions", () => {

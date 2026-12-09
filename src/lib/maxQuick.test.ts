@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { needsCritique, quickGoal, quickPlan } from "./maxCore";
+import { needsCritique, quickGoal, quickPlan, parsePlan } from "./maxCore";
 
 describe("MAX takes time that matches the task", () => {
+  it("does not interpret negative tool constraints as a research/file request", () => {
+    expect(quickGoal("Explain recursion with a simple everyday analogy in four sentences. No web research or files.")).toBe(true);
+    expect(quickGoal("Write a greeting. Without internet or files.")).toBe(true);
+    expect(quickGoal("Compare phone prices. No web research.")).toBe(false);
+  });
+  it("prevents a planner or fallback from overriding excluded web research", () => {
+    const goal = "Compare the supplied numbers without web research";
+    expect(parsePlan('[{"role":"researcher","title":"Look up","brief":"Search"}]', goal).some(step => step.role === "researcher")).toBe(false);
+    expect(parsePlan("invalid", goal).some(step => step.role === "researcher")).toBe(false);
+  });
   it("treats short self-contained asks as quick", () => {
     expect(quickGoal("Explain recursion with a simple example")).toBe(true);
     expect(quickGoal("Write a birthday wish for my sister in Telugu")).toBe(true);

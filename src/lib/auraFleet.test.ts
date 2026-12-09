@@ -196,7 +196,7 @@ describe("inference contract and terminal behavior", () => {
     vi.stubEnv("GEMINI_API_KEY", "gemini-test"); vi.stubEnv("GROQ_API_KEY", "groq-test");
     const request = vi.fn(async (url: string) => url.includes("googleapis") ? new Response("quota", { status: 429 }) : event("backup"));
     vi.stubGlobal("fetch", request); await collect("reasoning");
-    request.mockImplementation(async () => new Response(JSON.stringify({ choices: [{ message: { content: "review" } }] })));
+    request.mockImplementation(async () => new Response(JSON.stringify({ choices: [{ message: { content: "review" }, finish_reason: "stop" }] })));
     await fleetMashup("A public question", new AbortController().signal);
     expect(request.mock.calls.filter(([url]) => url.includes("googleapis"))).toHaveLength(1);
   });

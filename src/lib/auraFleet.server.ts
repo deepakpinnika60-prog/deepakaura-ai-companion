@@ -10,6 +10,7 @@ import { taskSampling } from "@/lib/chatFoundations";
 import { wantsLivePage } from "@/lib/chatIntent";
 import { InferenceContractError, inferenceCooldownKey, readInferenceEvents, validateInferenceInput } from "@/lib/auraInference";
 import { isTextComposition } from "@/lib/auraRequestPolicy";
+import { completionState } from "./auraCompletion";
 
 export type FleetMsg = { role: string; content: unknown };
 export type Task = "telugu" | "vision" | "code" | "reasoning" | "general" | "document" | "creative" | "data";
@@ -367,6 +368,7 @@ export async function fleetMashup(query: string, signal: AbortSignal, tier: "lit
         return null;
       }
       const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      if (completionState(j) === "truncated") return null;
       const out = (j.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
       return out ? { lens: l.lens, provider: id, text: out.slice(0, 1800) } : null;
     } catch {

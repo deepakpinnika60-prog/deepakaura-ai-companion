@@ -7,6 +7,12 @@ export function isTextComposition(query: string): boolean {
   return TEXT_ACTION.test(text) && TEXT_OUTPUT.test(text);
 }
 
+/** Explicit read-only tool consent applies across chat and background research. */
+export function excludesWebResearch(query: string): boolean {
+  const text = query.toLowerCase();
+  return /\b(?:no|without)\s+(?:(?:any|external|online)\s+)?(?:web\s+(?:research|search(?:es)?)|internet|browsing|research)\b|\b(?:do not|don't|dont|skip|avoid|disable)\s+(?:(?:use|do|perform|run)\s+)?(?:(?:the|any)\s+)?(?:web|internet|browsing|research)\b|\b(?:web|internet|research|search)\s*(?:vaddu|vaddhu|oddu)\b|(?:వెబ్|ఇంటర్నెట్|శోధన|రీసెర్చ్)\s*(?:వద్దు|లేకుండా)|बिना\s*(?:इंटरनेट|वेब|खोज)/u.test(text);
+}
+
 /** Honor explicit media exclusion before optional automatic illustration/retrieval. */
 export function excludesAnswerPictures(query: string): boolean {
   const text = query.toLowerCase();

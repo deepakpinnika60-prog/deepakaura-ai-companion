@@ -9,7 +9,12 @@
  * Never uses the Lovable AI Gateway.
  */
 
+import { completionState } from "./auraCompletion";
+import { InferenceContractError } from "./auraInference";
+import { withAbort } from "./auraAsync";
+
 type Rung = { id: string; url: string; key: () => string | undefined; model: string; extra?: Record<string, unknown> };
+type BrainOptions = { maxWaitMs?: number; signal?: { cancelled: boolean }; abortSignal?: AbortSignal; maxTokens?: number; budgetMs?: number };
 
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 const GROQ = "https://api.groq.com/openai/v1/chat/completions";
@@ -50,6 +55,7 @@ const CODER_LADDER: Rung[] = [
 
 /** model id → time (ms) until which it is cooling down. Per Worker isolate, best effort. */
 const coolUntil = new Map<string, number>();
+export function resetOperatorCooldowns() { coolUntil.clear(); }
 
 /** Reads how long a throttled model asked us to wait. Exported for tests. */
 export function cooldownMs(status: number, retryAfter: string | null, body: string): number {
@@ -73,30 +79,34 @@ export const stripThinking = (s: string) => s.replace(/<think>[\s\S]*?<\/think>/
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function callRung(r: Rung, system: string, user: string, json: boolean, timeoutMs: number, maxTokens?: number): Promise<string> {
+async function callRung(r: Rung, system: string, user: string, json: boolean, timeoutMs: number, maxTokens: number | undefined, external: AbortSignal): Promise<string> {
+  external.throwIfAborted();
   const key = r.key();
   if (!key) throw Object.assign(new Error("no key"), { cool: 24 * 3600_000 });
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  const signal = AbortSignal.any([external, ctl.signal]);
   try {
-    const res = await fetch(r.url, {
-      method: "POST", signal: ctl.signal,
+    const res = await withAbort(fetch(r.url, {
+      method: "POST", signal, redirect: "manual",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
       body: JSON.stringify({
         model: r.model, max_tokens: maxTokens ?? (json ? 900 : 1800),
         messages: [{ role: "system", content: system }, { role: "user", content: user }],
         ...(json ? { response_format: { type: "json_object" } } : {}), ...r.extra,
       }),
-    });
+    }), signal);
     if (!res.ok) {
       const body = (await res.text()).slice(0, 600);
       throw Object.assign(new Error(`${res.status} ${body.slice(0, 120)}`), { cool: cooldownMs(res.status, res.headers.get("retry-after"), body) });
     }
-    const p = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const p = (await withAbort(res.json(), signal)) as { choices?: { message?: { content?: string } }[] };
+    if (completionState(p) === "truncated") throw new InferenceContractError("truncated", "The agent's answer was cut off; it is not complete.");
     const out = stripThinking(String(p.choices?.[0]?.message?.content ?? ""));
     if (!out) throw Object.assign(new Error("empty reply"), { cool: 10_000 });
     return out;
   } catch (e) {
+    external.throwIfAborted();
     if (ctl.signal.aborted) throw Object.assign(new Error(`timeout ${timeoutMs}ms`), { cool: 30_000 });
     throw e;
   } finally {
@@ -114,39 +124,50 @@ async function runLadder(
   user: string,
   json: boolean,
   timeoutMs: number,
-  opts: { maxWaitMs?: number; signal?: { cancelled: boolean }; maxTokens?: number },
+  opts: BrainOptions & { abortSignal: AbortSignal },
 ): Promise<string | null> {
   let waited = 0;
   const maxWait = opts.maxWaitMs ?? 30_000;
   for (let round = 0; round < 3; round++) {
     for (const r of ladder) {
       if (opts.signal?.cancelled) throw new Error("cancelled");
+      opts.abortSignal.throwIfAborted();
+      if (!r.key()) continue;
       if ((coolUntil.get(r.id) ?? 0) > Date.now()) continue;
       try {
-        const out = await callRung(r, system, user, json, timeoutMs, opts.maxTokens);
+        const out = await callRung(r, system, user, json, timeoutMs, opts.maxTokens, opts.abortSignal);
         coolUntil.delete(r.id);
         return out;
       } catch (e) {
+        opts.abortSignal.throwIfAborted();
+        if (opts.signal?.cancelled) throw new Error("cancelled");
+        if (e instanceof InferenceContractError && (e.code === "refusal" || e.code === "truncated")) throw e;
         const cool = Number((e as { cool?: number }).cool ?? 20_000);
         coolUntil.set(r.id, Date.now() + cool);
         console.warn(`[operator-brain] ${r.id} busy (${e instanceof Error ? e.message.slice(0, 90) : "error"}); cooling ${Math.round(cool / 1000)}s`);
       }
     }
     const soonest = Math.min(...ladder.map((r) => coolUntil.get(r.id) ?? 0)) - Date.now();
-    if (soonest > 0 && soonest < 3600_000 && waited + soonest <= maxWait) { waited += soonest; await sleep(soonest); continue; }
+    if (soonest > 0 && soonest < 3600_000 && waited + soonest <= maxWait) { waited += soonest; await withAbort(sleep(soonest), opts.abortSignal); continue; }
     break;
   }
   return null;
 }
 
-export async function operatorLLM(kind: "plan" | "compose", system: string, user: string, opts: { maxWaitMs?: number; signal?: { cancelled: boolean }; maxTokens?: number } = {}): Promise<string> {
+export async function operatorLLM(kind: "plan" | "compose", system: string, user: string, opts: BrainOptions = {}): Promise<string> {
+  if (opts.signal?.cancelled) throw new Error("cancelled");
+  const abortSignal = opts.abortSignal ? AbortSignal.any([opts.abortSignal, AbortSignal.timeout(opts.budgetMs ?? 60_000)]) : AbortSignal.timeout(opts.budgetMs ?? 60_000);
+  abortSignal.throwIfAborted();
   const ladder = kind === "plan" ? PLAN_LADDER : COMPOSE_LADDER;
   const timeoutMs = kind === "plan" ? 20_000 : 40_000;
-  const out = await runLadder(ladder, system, user, kind === "plan", timeoutMs, opts);
+  const out = await runLadder(ladder, system, user, kind === "plan", timeoutMs, { ...opts, abortSignal });
   if (out !== null) return out;
   // Last resort: the shared OmniRoute chain (other providers the owner may add later).
   const { routeChatCompletion } = await import("@/lib/omniroute/router.server");
-  const r = await routeChatCompletion({ tier: kind === "plan" ? "utility" : "text", routeKey: `operator-${kind}`, messages: [{ role: "system", content: system }, { role: "user", content: user }], timeoutMs });
+  abortSignal.throwIfAborted();
+  if (opts.signal?.cancelled) throw new Error("cancelled");
+  const r = await routeChatCompletion({ signal: abortSignal, tier: kind === "plan" ? "utility" : "text", routeKey: `operator-${kind}`, messages: [{ role: "system", content: system }, { role: "user", content: user }], timeoutMs });
+  if (r.truncated) throw new InferenceContractError("truncated", "The agent's answer was cut off; it is not complete.");
   return stripThinking(r.content);
 }
 
@@ -155,9 +176,12 @@ export async function operatorLLM(kind: "plan" | "compose", system: string, user
  * and the OmniRoute chain are never spent on code — if the coding credential is missing or
  * every coder model is cooling down, the step fails with that reason instead.
  */
-export async function coderLLM(system: string, user: string, opts: { maxWaitMs?: number; signal?: { cancelled: boolean }; maxTokens?: number } = {}): Promise<string> {
+export async function coderLLM(system: string, user: string, opts: BrainOptions = {}): Promise<string> {
+  if (opts.signal?.cancelled) throw new Error("cancelled");
+  const abortSignal = opts.abortSignal ? AbortSignal.any([opts.abortSignal, AbortSignal.timeout(opts.budgetMs ?? 100_000)]) : AbortSignal.timeout(opts.budgetMs ?? 100_000);
+  abortSignal.throwIfAborted();
   if (!process.env.GEMINI_CODER_API_KEY) throw new Error(CODER_UNAVAILABLE);
-  const out = await runLadder(CODER_LADDER, system, user, false, 60_000, opts);
+  const out = await runLadder(CODER_LADDER, system, user, false, 60_000, { ...opts, abortSignal });
   if (out === null) throw new Error(CODER_UNAVAILABLE);
   return out;
 }
@@ -193,9 +217,11 @@ export async function visionLook(shot: string, system: string, user: string): Pr
         continue;
       }
       const p = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      if (completionState(p) === "truncated") throw new InferenceContractError("truncated", "The vision answer was incomplete.");
       const out = stripThinking(String(p.choices?.[0]?.message?.content ?? ""));
       if (out) { coolUntil.delete(id); return out; }
-    } catch {
+    } catch (error) {
+      if (error instanceof InferenceContractError && (error.code === "refusal" || error.code === "truncated")) throw error;
       coolUntil.set(id, Date.now() + 20_000);
     } finally {
       clearTimeout(timer);

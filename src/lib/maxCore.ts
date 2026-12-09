@@ -1,4 +1,5 @@
 /** MAX: pure planning/step logic shared by the engine, the page and tests (no I/O here). */
+import { excludesWebResearch } from "./auraRequestPolicy";
 export type MaxRole = "lead" | "researcher" | "app" | "analyst" | "coder" | "writer" | "reviewer";
 export type MaxStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 export type MaxStep = { id: string; role: MaxRole; title: string; brief: string; status: "pending" | "done" | "failed"; attempts: number; output?: string; query?: string; code?: string; app?: string };
@@ -45,8 +46,12 @@ export function parsePlan(raw: string, goal: string, opts: { computer?: boolean;
     // An app step needs one of the user's connected apps; otherwise it becomes web research.
     .map((x) => (x.role === "app" && !x.app ? { ...x, role: "researcher" as MaxRole } : x))
     .slice(0, MAX_WORK_STEPS);
+  if (excludesWebResearch(goal)) {
+    // A model cannot re-enable a web tool that the user explicitly excluded.
+    for (const step of work) if (step.role === "researcher") step.role = "analyst";
+  }
   const steps: { role: MaxRole; title: string; brief: string; query?: string; app?: string }[] = work.length ? work : [
-    { role: "researcher" as MaxRole, title: "Research the goal", brief: goal, query: "" },
+    ...(excludesWebResearch(goal) ? [] : [{ role: "researcher" as MaxRole, title: "Research the goal", brief: goal, query: "" }]),
     { role: "writer" as MaxRole, title: "Draft the deliverable", brief: `Write the complete deliverable for: ${goal}` },
   ];
   // Attached files are only readable on the computer, so make sure one step opens them first.
@@ -399,7 +404,9 @@ const NEEDS_WORK = /\b(price|prices|cost|latest|today|current|news|compare|compa
 export function quickGoal(goal: string, opts: { inputs?: boolean } = {}): boolean {
   const g = goal.trim();
   if (opts.inputs || /^\[/.test(g) || g.length > 160 || g.split(/\s+/).length > 28) return false;
-  return !NEEDS_WORK.test(g);
+  // Negative tool constraints are not a positive request for research/files.
+  const ask = g.replace(/(?:^|[.!?;]\s*)\s*(?:no|without|do not|don't|dont|skip|avoid)\s+[^.!?;]*/gi, "").trim();
+  return !NEEDS_WORK.test(ask);
 }
 
 /** Plan for a quick goal: one writer answer, then the usual final review. */

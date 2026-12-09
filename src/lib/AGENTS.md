@@ -37,4 +37,4 @@
 - Health checks live in bugScan.server.ts (30-min managed schedule + admin "Check now"); a passing check auto-resolves its issue. Checks must stay cheap key/status calls that never charge users or change their data.
 - Owner limits and switches come from aura_settings via getAppSettings (appSettings.server.ts) with shipped defaults on failure; server enforcement and the screens that show limits (usePublicConfig) must both read it so they never disagree.
 - Live free sessions are charged only after a usable token is minted, so provider failures never consume a user's daily allowance.
-- Fleet uses auraInference SSE/input contracts, terminal refusals/truncation and shared credential-scoped cooldowns; transport errors never mean completion. Optional pictures/research share auraRequestPolicy so composition/media exclusions avoid unnecessary calls.
+- Fleet SSE/JSON contracts stop refusals and incomplete work; research uses a two-search, request-local LangGraph with explicit evidence gaps; reviewer outages never mean approval. Optional media follows auraRequestPolicy.

@@ -40,17 +40,7 @@ export const getAdminOverview = createServerFn({ method: "POST" })
       console.error("[admin] fleet", e);
     }
 
-    const base = (process.env.AURA_BRAIN_URL || "").replace(/\/+$/, "");
-    let brain = { url: base ? "configured" : "not set", online: false, latencyMs: null as number | null };
-    if (base) {
-      const t0 = Date.now();
-      try {
-        const r = await fetch(`${base}/health`, { signal: AbortSignal.timeout(5000) });
-        brain = { url: "configured", online: r.ok, latencyMs: Date.now() - t0 };
-      } catch {
-        /* offline */
-      }
-    }
+    const brain = { url: "Hosted providers only", online: false, latencyMs: null as number | null };
     return { keys, fleet, probes, brain, checkedAt: new Date().toISOString() };
   });
 

@@ -10,6 +10,7 @@ import type { SearchResult } from "@/lib/websearch.server";
 import { answerDirective, checkMath, needsPanel, suggestedFollowups } from "@/lib/chatQuality";
 import { wantsLivePage, livePageIssues, needsAnswerReview, CANVAS_DIRECTIVE } from "@/lib/chatIntent";
 import { missingPictureMarkdown, conceptAnchor, stripConceptAnchor } from "@/lib/heroPictures";
+import { withAbort } from "./auraAsync";
 export { wantsLivePage } from "@/lib/chatIntent";
 
 export function streamChatResponse(opts: {
@@ -26,7 +27,7 @@ export function streamChatResponse(opts: {
 }): Response {
   const enc = new TextEncoder();
   const cancel = new AbortController();
-  const signal = AbortSignal.any([opts.signal, cancel.signal]);
+  const signal = AbortSignal.any([opts.signal, cancel.signal, AbortSignal.timeout(opts.appBuild ? 240_000 : opts.thinking ? 180_000 : 120_000)]);
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (o: unknown) => { signal.throwIfAborted(); controller.enqueue(enc.encode(JSON.stringify(o) + "\n")); };
@@ -36,13 +37,13 @@ export function streamChatResponse(opts: {
         send({ type: "status", text: opts.thinking ? "Deep reasoning…" : "Thinking…" });
         // Retrieval starts immediately while the model's local instructions load.
         // No speculative model call, extra search or cross-request promise cache.
-        const [prepared, shieldModule, fleetModule, cognitionModule, personaModule] = await Promise.all([
+        const [prepared, shieldModule, fleetModule, cognitionModule, personaModule] = await withAbort(Promise.all([
           opts.prepare?.(send, signal),
           import("@/lib/auraShield.server"),
           import("@/lib/auraFleet.server"),
           import("@/lib/auraCognition.server"),
           import("@/lib/bujjiCore.server"),
-        ]);
+        ]), signal);
         if (prepared?.reply) { send({ type: "delta", text: prepared.reply }); send({ type: "done" }); return; }
         if (prepared?.sources?.length) send({ type: "sources", sources: prepared.sources });
         const { wikiPictures, usablePicture } = await import("@/lib/wikiPictures.server");
@@ -60,7 +61,8 @@ export function streamChatResponse(opts: {
         };
         // Concept pictures (hero + section diagrams + list cards) are searched per sub-topic, in parallel with the gallery.
         const [concept, wiki] = visual ? await Promise.all([conceptPictures(askText, planVisuals, signal).catch(() => []), wikiPictures(askText, 4, signal)]) : [[], []];
-        const pictures = [...concept.map(({ url, description }) => ({ url, description })), ...wiki, ...scraped].filter((p, i, all) => all.findIndex(o => o.url === p.url) === i).slice(0, 9);
+        // Search thumbnails must obey the same explicit media exclusions as Wikipedia/illustration planning.
+        const pictures = visual ? [...concept.map(({ url, description }) => ({ url, description })), ...wiki, ...scraped].filter((p, i, all) => all.findIndex(o => o.url === p.url) === i).slice(0, 9) : [];
         const conceptPics = concept.map(c => c.concept);
         // Concept pictures the model skipped are placed by the page under the matching section (block anchoring).
         const extraPictures = (answer: string) => conceptPics.length ? conceptAnchor(answer, conceptPics) : missingPictureMarkdown(answer, pictures);
@@ -113,6 +115,7 @@ export function streamChatResponse(opts: {
               send({ type: "status", text: task === "code" ? "Checking generated code…" : "Checking the answer…" });
               const checked = await verify({ question, draft, issues, signal, tier: opts.tier, task, evidence: appContract || prepared?.context || "", ...(opts.appBuild ? { appBuild: true } : {}) });
               answer = checked.answer;
+              if (checked.review === "unavailable") throw new Error("The answer review did not finish. Please retry; no unreviewed draft was shown.");
             }
             const remaining = task === "code" ? [...checkCode(answer), ...livePageIssues(question, answer)] : checkMath(answer);
             if (remaining.length) throw new Error(task === "code" ? "The generated code did not pass syntax checks. Please retry; no broken preview was opened." : "The answer did not pass arithmetic checks. Please retry.");
@@ -135,14 +138,16 @@ export function streamChatResponse(opts: {
           if (extra) send({ type: "delta", text: extra });
         }
         if (!emitted) {
-          const full = await opts.fallback();
+          const full = await withAbort(opts.fallback(), signal);
+          if (!full.trim()) throw new Error("The AI service returned an empty answer.");
           send({ type: "delta", text: full + (task === "code" || !full.trim() ? "" : extraPictures(full)) });
         }
         send({ type: "followups", questions: suggestedFollowups(question, task) });
         send({ type: "done" });
       } catch (err) {
-        if (!cancel.signal.aborted && !(err instanceof DOMException && err.name === "AbortError")) {
-          send({ type: "error", error: err instanceof Error ? err.message : "AI request failed" });
+        if (!cancel.signal.aborted && !opts.signal.aborted) {
+          // The execution deadline is already aborted: enqueue its terminal error without using send().
+          controller.enqueue(enc.encode(JSON.stringify({ type: "error", error: signal.aborted ? "The answer did not finish in time. Please retry." : err instanceof Error ? err.message : "AI request failed" }) + "\n"));
         }
       } finally {
         if (!cancel.signal.aborted) controller.close();

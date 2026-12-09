@@ -34,6 +34,9 @@ import { lockModel } from "./modelLockout.server";
 import { fitToContextWindow } from "./context.server";
 import { extractUsage, recordUsage, recordUsageFailure, type Usage } from "./usage.server";
 import type { ChatMessage, ContentBlock } from "./formats.server";
+import { completionState } from "../auraCompletion";
+import { InferenceContractError, validateInferenceInput } from "../auraInference";
+import { withAbort } from "../auraAsync";
 
 export type { ChatMessage, ContentBlock };
 
@@ -153,6 +156,7 @@ function combineSignals(
   }, timeoutMs);
   const onAbort = () => controller.abort();
   external?.addEventListener("abort", onAbort);
+  if (external?.aborted) controller.abort(external.reason);
   return {
     signal: controller.signal,
     cleanup: () => {
@@ -164,6 +168,8 @@ function combineSignals(
 }
 
 export async function routeChatCompletion(options: RouteOptions): Promise<RouteResult> {
+  options.signal?.throwIfAborted();
+  validateInferenceInput(options.messages, options.maxTokens ?? 1024);
   const routeKey = options.routeKey ?? "chat";
   const { primary, deferred } = ensureChain(routeKey);
   const chain = [...primary, ...deferred];
@@ -202,10 +208,11 @@ export async function routeChatCompletion(options: RouteOptions): Promise<RouteR
             unsupportedParams: model.unsupportedParams,
             maxTokens: options.maxTokens,
           });
-          const res = await fetch(url, { ...init, signal });
+          const res = await withAbort(fetch(url, { ...init, signal, redirect: "manual" }), signal);
 
           if (res.ok) {
-            const payload = await res.json();
+            const payload = await withAbort(res.json(), signal);
+            completionState(payload, provider.format === "gemini" || provider.format === "claude" ? provider.format : "openai");
             let content = extractContent(provider, payload);
             let truncated = isTruncated(provider, payload);
 
@@ -224,18 +231,24 @@ export async function routeChatCompletion(options: RouteOptions): Promise<RouteR
                   { role: "assistant", content },
                   { role: "user", content: "Continue exactly where you stopped. Do not repeat anything already written." },
                 ], { unsupportedParams: model.unsupportedParams, maxTokens: options.maxTokens });
-                const r2 = await fetch(cont.url, { ...cont.init, signal });
+                const r2 = await withAbort(fetch(cont.url, { ...cont.init, signal, redirect: "manual" }), signal);
                 if (r2.ok) {
-                  const p2 = await r2.json();
+                  const p2 = await withAbort(r2.json(), signal);
+                  completionState(p2, provider.format === "gemini" || provider.format === "claude" ? provider.format : "openai");
                   const more = extractContent(provider, p2);
                   if (more.trim()) {
                     content = content + more;
                     truncated = isTruncated(provider, p2);
                   }
                 }
-              } catch { /* keep first part */ }
+              } catch (error) {
+                options.signal?.throwIfAborted();
+                if (error instanceof InferenceContractError && error.code === "refusal") throw error;
+                // Keep the first part only with the explicit truncated flag still set.
+              }
             }
             const latencyMs = Date.now() - startedAt;
+            if (truncated) throw new InferenceContractError("truncated", "The AI answer was cut off and did not complete.");
 
             const usage = extractUsage(provider.format, payload);
             markKeySuccess(provider, apiKey);
@@ -306,7 +319,7 @@ export async function routeChatCompletion(options: RouteOptions): Promise<RouteR
           }
           nextProvider = true;
         } catch (err) {
-          if (err instanceof OmniRouteError) throw err;
+          if (err instanceof OmniRouteError || (err instanceof InferenceContractError && (err.code === "refusal" || err.code === "truncated"))) throw err;
           if (options.signal?.aborted) throw err;
           const message = timedOut()
             ? `timeout after ${timeoutMs}ms`
@@ -352,6 +365,8 @@ export async function checkProviders(timeoutMs = 8000) {
 
         const latencyMs = Date.now() - startedAt;
         if (res.ok) {
+          const payload = await withAbort(res.json(), signal);
+          if (!extractContent(provider, payload).trim() || completionState(payload, provider.format === "gemini" || provider.format === "claude" ? provider.format : "openai") === "truncated") throw new Error("Provider probe did not complete an answer");
           recordSuccess(provider.id, latencyMs);
           return { provider: provider.id, label: provider.label, ok: true, latencyMs };
         }

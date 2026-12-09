@@ -9,6 +9,8 @@ import {
 } from "@/lib/maxCore";
 import { isSelfRow, LESSON_TAG, MAX_LESSONS, MAX_SKILLS, parseReflection, parseSkill, pickSkills, proposalRow, REFLECT_PROMPT, selfContext, SKILL_PREFIX, skillRow } from "@/lib/maxSelf";
 import { employeeOf, employeePlan, employeeReport, guardHandoffs, QUEUE_PROMPT, splitHandoffs, withVerifyStep } from "@/lib/maxEmployees";
+import { taskReportState } from "./auraTaskCompletion";
+import { excludesWebResearch } from "./auraRequestPolicy";
 
 const LEASE_MS = 4 * 60_000;
 
@@ -132,6 +134,7 @@ async function research(step: MaxStep, goal: string, ctx: string, userId: string
     return runAppStep(userId, step.app, step.brief, goal);
   }
   const { runRoutine } = await import("@/lib/operatorRoutine.server");
+  if (excludesWebResearch(`${goal}\n${ctx.includes("USER'S NEW INSTRUCTIONS") ? steerOnly(ctx) : ""}`)) throw new Error("Web research was excluded by the user; no web tool was called.");
   const { webSearch } = await import("@/lib/websearch.server");
   const q = step.query || searchQuery(step.title, goal);
   // Two independent sources: the reading agent, plus raw search highlights the writer can cite.
@@ -192,6 +195,7 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
   try {
     if (row.steps_done >= MAX_TICKS) throw new Error("MAX stopped this task after its step limit.");
     const { ctx, inputs } = await taskContext(row);
+    const standalone = !row.parent_id && !inputs.length && !employeeOf(row.goal) && quickGoal(row.goal);
     if (!plan.length && !row.parent_id && !employeeOf(row.goal) && quickGoal(row.goal, { inputs: inputs.length > 0 })) {
       // A short, simple ask: answer straight away instead of planning a research project.
       plan = quickPlan(row.goal, { computer, inputs: false });
@@ -252,9 +256,14 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
           } else {
             const multi = step.role === "reviewer" && plan.filter((s) => s.role === "writer" && s.status === "done").length > 1;
             const emp = step.role === "reviewer" ? employeeOf(row.goal) : null;
+            if (standalone && !(plan.some(s => s.role === "researcher" || s.role === "app"))) {
+              const general = "This is a self-contained explanation or writing task. Use general knowledge when notes are empty, preserving the user's requested length and language. Do not invent research, citations or source links: no web lookup occurred. Return only the requested answer.";
+              output = await compose(general, `GOAL: ${row.goal}\nYOUR STEP: ${step.title}\nNOTES:\n${teamNotes(plan, i)}`);
+            } else {
             output = await compose((ROLE_PROMPT[step.role] ?? ROLE_PROMPT.writer) + (emp ? employeeReport(emp) : "") + (multi ? "\nThis is a BIG project with several finished Writer sections — they are attached after your text automatically, so do NOT repeat them. Write only: the headline answer, a short executive summary tying the sections together, a 'Corrections' list for anything in a section the notes don't support (or 'None'), the Sources line and the NEXT line." : ""),
               `GOAL: ${row.goal}${ctx}\nTODAY: ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full" })}\nYOUR STEP: ${step.title} — ${step.brief}\nNOTES:\n${teamNotes(plan, i)}${artifacts.length ? `\nFILES MADE ON MAX'S COMPUTER (shown to the user under Files — mention them by name, don't paste their contents): ${artifacts.map((a) => a.name).join(", ")}` : ""}`);
           }
+            }
           if (!output) throw new Error("empty answer");
           if (step.role === "reviewer") { const sp = splitSuggestions(output); output = sp.report; suggestions = sp.suggestions; }
           plan = settleStep(plan, i, { output: output.slice(0, 12000) });
@@ -262,8 +271,10 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
           log = appendLog(log, step.role, `Finished: ${step.title}`);
           if (step.role === "reviewer") {
             status = "done"; result = pickFinal(output, plan).slice(0, 16000);
+            const completion = taskReportState(plan, result);
+            status = completion.status; error = completion.error;
             // Approval items may only email addresses the user or a source actually gave — never invented ones.
-            if (employeeOf(row.goal)) {
+            if (status === "done" && employeeOf(row.goal)) {
               if (!splitHandoffs(result).actions.length) {
                 // The reviewer sometimes forgets the queue; one short extra call fills it from the report.
                 const lines = await compose(QUEUE_PROMPT, `GOAL: ${row.goal}\nREPORT:\n${result.slice(0, 9000)}`).catch(() => "");
@@ -315,7 +326,12 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
     status = "failed";
     error = e instanceof Error ? e.message.slice(0, 200) : "MAX task failed";
   }
+  if (status === "done") {
+    const completion = taskReportState(plan, result);
+    status = completion.status; error = completion.error;
+  }
   if (status === "done") log = appendLog(log, "reviewer", "Final report delivered.");
+  else if (status === "failed" && result) log = appendLog(log, "reviewer", "Partial report kept — some required steps did not complete.");
 
   // A pause the user pressed during this step keeps its far-future lease.
   const { data: leaseRow } = await sb.from("max_tasks").select("lease_until").eq("id", id).maybeSingle();
@@ -324,7 +340,7 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
   const { data: saved } = await sb.from("max_tasks").update({
     plan: plan as never, log: log as never, artifacts: artifacts as never, status, result, error,
     ...(suggestions ? { suggestions: suggestions as never } : {}),
-    steps_done: row.steps_done + 1, lease_until: keepPause ? leaseRow!.lease_until : null, updated_at: new Date().toISOString(),
+    steps_done: row.steps_done + 1, lease_until: keepPause ? leaseRow?.lease_until ?? null : null, updated_at: new Date().toISOString(),
   }).eq("id", id).in("status", ["queued", "running"]).select("id");
   // Only the write that actually finished the task sends the alert, so it never arrives twice.
   if (status === "done" && result && saved?.length) {

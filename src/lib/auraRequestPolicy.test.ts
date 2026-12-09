@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { excludesAnswerPictures, isTextComposition } from "./auraRequestPolicy";
+import { excludesAnswerPictures, excludesWebResearch, isTextComposition } from "./auraRequestPolicy";
 import { wantsWebPictures } from "./chatPictures";
 import { researchNeeded } from "./chatAgent.server";
 import { classifyTask } from "./auraFleet.server";
 
 describe("explicit output policy across routing, research and pictures", () => {
+  it.each(["Explain a concept. No web research.", "Compare these facts without internet", "Search vaddu, explain chey", "వెబ్ వద్దు, వివరించు", "बिना इंटरनेट समझाओ"])("honors explicit web exclusion: %s", query => {
+    expect(excludesWebResearch(query)).toBe(true); expect(researchNeeded(query, true)).toBe(false);
+  });
   it.each(["Write a birthday message for my sister", "Draft a rescheduling email", "Compose a two-sentence greeting", "Na friend kosam encouragement message rayi", "రెండు వాక్యాల సందేశం రాయి", "दोस्त के लिए संदेश लिखो", "Escribe un mensaje en dos sentences", "اكتب رسالة قصيرة"])("original composition does not start optional retrieval: %s", query => {
     expect(isTextComposition(query)).toBe(true);
     expect(wantsWebPictures(query)).toBe(false);
