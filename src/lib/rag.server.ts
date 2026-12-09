@@ -5,6 +5,7 @@
  */
 
 export const EMBEDDING_DIMS = 1536;
+export const EMBEDDING_VERSION = "gemini-embedding-001:1536:retrieval-v1";
 import { normalizeEmbedding } from "./auraRetrieval";
 
 /** Mime types / extensions we can safely extract text from in the Worker runtime. */
@@ -61,7 +62,7 @@ export class EmbeddingUnavailableError extends Error {}
  * Embeds a batch of strings directly with the user's own Google Gemini key
  * (never the Lovable gateway). Returns vectors in input order.
  */
-export async function embedTexts(inputs: string[], taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY" = "RETRIEVAL_DOCUMENT"): Promise<number[][]> {
+export async function embedTexts(inputs: string[], taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY" = "RETRIEVAL_DOCUMENT", signal?:AbortSignal): Promise<number[][]> {
   const key = process.env["GEMINI_API_KEY"]?.trim();
   if (!key) throw new EmbeddingUnavailableError("GEMINI_API_KEY missing");
   if (!inputs.length) return [];
@@ -81,7 +82,7 @@ export async function embedTexts(inputs: string[], taskType: "RETRIEVAL_DOCUMENT
             outputDimensionality: EMBEDDING_DIMS,
           })),
         }),
-        signal: AbortSignal.timeout(15_000),
+        signal: signal ? AbortSignal.any([signal,AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
         redirect: "manual",
       },
     );
@@ -122,6 +123,24 @@ export async function embedTextsLoose(inputs: string[]): Promise<(number[] | nul
 
 type Sb = import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>;
 
+/** Bounded owner-scoped recovery; compare the original content/version so edits cannot get stale vectors. */
+export async function repairKnowledgeEmbeddings(sb:Sb,userId:string,limit=16,signal?:AbortSignal) {
+  const {data:rows,error}=await sb.from("knowledge_chunks").select("id,content,embedding_version").eq("user_id",userId)
+    .or(`embedding_version.is.null,embedding_version.neq.${EMBEDDING_VERSION}`).order("created_at").order("id").limit(Math.min(32,Math.max(1,limit)));
+  if(error) throw new Error("Could not read document index.");
+  if(!rows?.length) return {updated:0,remaining:false};
+  const vectors=await embedTexts(rows.map(row=>row.content),"RETRIEVAL_DOCUMENT",signal);
+  let updated=0;
+  await Promise.all(rows.map(async(row,index)=>{
+    const vector=vectors[index];if(!vector) throw new Error("Incomplete embedding batch");
+    let update=sb.from("knowledge_chunks").update({embedding:JSON.stringify(vector),embedding_version:EMBEDDING_VERSION})
+      .eq("user_id",userId).eq("id",row.id).eq("content",row.content);
+    update=row.embedding_version===null?update.is("embedding_version",null):update.eq("embedding_version",row.embedding_version);
+    const {data,error:writeError}=await update.select("id");if(writeError)throw new Error("Could not update document index.");updated+=data?.length??0;
+  }));
+  return {updated,remaining:rows.length>=Math.min(32,Math.max(1,limit))};
+}
+
 /**
  * Hybrid deep retrieval over ONE user's documents: exact words + meaning, fused, then each
  * top piece is widened with its neighbours so answers see the full passage.
@@ -144,15 +163,15 @@ export async function deepRetrieve(sb: Sb, userId: string, query: string, k = 6,
   const meaning = (async (): Promise<Hit[]> => {
     const vector = await embedQuery(q);
     if (!vector) return [];
-    if (service) {
-      const { data } = await sb.rpc("match_knowledge_chunks_for", { p_user: userId, query_embedding: JSON.stringify(vector), match_count: 12, similarity_threshold: 0.25 });
-      return (data ?? []).map((r) => ({ id: r.id, source: r.source_name, index: r.chunk_index, content: r.content }));
-    }
-    const { data } = await sb.rpc("match_knowledge_chunks", { query_embedding: JSON.stringify(vector), match_count: 12, similarity_threshold: 0.25 });
-    return (data ?? []).map((r) => ({ id: r.id, source: r.source_name, index: -1, content: r.content }));
+    const { data } = await sb.rpc("match_aura_knowledge", { p_user:userId,p_embedding:JSON.stringify(vector),p_version:EMBEDDING_VERSION,p_count:12 });
+    return (data ?? []).map((r) => ({ id: r.id, source: r.source_name, index: r.chunk_index, content: r.content }));
   })().catch(() => [] as Hit[]);
 
-  const top = fuseHits([await keyword, await meaning], k);
+  const candidates = fuseHits([await keyword, await meaning], 16);
+  const {neuralRerank}=await import("./auraRerank.server");
+  // Background work uses Ultra; signed-in library defaults to Lite, never the coding credential.
+  const ranked=await neuralRerank({query:q,documents:candidates,text:row=>`${row.source}\n${row.content}`,tier:service?"ultra":"lite",signal:AbortSignal.timeout(4500)});
+  const top=ranked.documents.slice(0,k);
   if (!top.length) return [];
   // Meaning hits from the older search have no position; look it up so neighbours can be found.
   const unknown = top.filter((h) => h.index < 0).map((h) => h.id);

@@ -6,6 +6,8 @@ import { visualSearchQuery, wantsWebPictures } from "@/lib/chatPictures";
 import { isTextComposition, excludesWebResearch } from "@/lib/auraRequestPolicy";
 import { runResearchGraph, RESEARCH_SEARCH_LIMIT, type ResearchStage } from "./auraResearchGraph.server";
 import { rankEvidenceSources } from "./auraRetrieval";
+import { neuralRerank } from "./auraRerank.server";
+import type { ResearchCheckpointType } from "./auraResearchCheckpoint";
 
 export const SEARCH_LIMIT = RESEARCH_SEARCH_LIMIT;
 export function researchNeeded(query: string, enabled: boolean) {
@@ -28,7 +30,7 @@ export async function searchChatSources(query: string, signal: AbortSignal): Pro
   signal.throwIfAborted();
   return hits.length ? hits.map(h => ({ title: h.title, url: h.url, snippet: (h.raw ?? h.snippet).slice(0, 2400), ...(h.pictures ? { pictures: h.pictures } : {}) })) : webSearch(query, 4);
 }
-type ResearchOptions = { query: string; tier: "lite" | "ultra"; signal: AbortSignal; status: (text: string) => void; onSources?: (sources: SearchResult[]) => void; initialSources?: Promise<SearchResult[]>; deep?: boolean; onStage?: (stage: ResearchStage) => void };
+export type ResearchOptions = { query: string; tier: "lite" | "ultra"; signal: AbortSignal; status: (text: string) => void; onSources?: (sources: SearchResult[]) => void; initialSources?: Promise<SearchResult[]>; deep?: boolean; onStage?: (stage: ResearchStage) => void; resume?: ResearchCheckpointType; checkpoint?: (state:ResearchCheckpointType)=>Promise<void> };
 type ResearchDependencies = { search: (q: string, signal: AbortSignal) => Promise<SearchResult[]>; evaluate: (messages: FleetMsg[], signal: AbortSignal) => Promise<string> };
 export async function researchChatEvidence(opts: ResearchOptions, dependencies?: ResearchDependencies) {
   const search = dependencies?.search ?? searchChatSources;
@@ -42,7 +44,10 @@ export async function researchChatEvidence(opts: ResearchOptions, dependencies?:
     ...(opts.deep ? { deep: true } : {}),
     ...(opts.initialSources ? { initialSources: opts.initialSources } : {}),
     ...(opts.onSources ? { onSources: opts.onSources } : {}),
+    ...(opts.resume ? { resume:opts.resume } : {}),
+    ...(opts.checkpoint ? { checkpoint:opts.checkpoint } : {}),
     rank: sources => rankSources(sources, opts.query),
+    ...(!dependencies ? { rerank: async (sources:SearchResult[],signal:AbortSignal) => (await neuralRerank({query:opts.query,documents:sources,text:row=>`${row.title}\n${row.snippet}`,tier:opts.tier,signal})).documents } : {}),
     onStage: stage => {
       opts.status(stage.node === "retrieve" ? "Researching sources…" : stage.node === "assess" ? "Checking evidence gaps…" : "Synthesizing answer…");
       opts.onStage?.(stage);

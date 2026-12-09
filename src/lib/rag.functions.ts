@@ -23,7 +23,7 @@ export const ingestKnowledgeFile = createServerFn({ method: "POST" })
     return input;
   })
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
+    const { supabase } = context;
     const { isTextLike, chunkText, embedTextsLoose } = await import("@/lib/rag.server");
 
     const { data: file, error: fileErr } = await supabase
@@ -52,23 +52,10 @@ export const ingestKnowledgeFile = createServerFn({ method: "POST" })
     // Pieces whose meaning-vector failed are still stored: exact-word search finds them.
     const vectors = await embedTextsLoose(chunks);
 
-    // Re-ingestion replaces previous chunks for the same file.
-    await supabase.from("knowledge_chunks").delete().eq("file_id", file.id);
-
-    const rows = chunks.map((content, i) => ({
-      user_id: userId,
-      file_id: file.id,
-      source_name: file.name,
-      chunk_index: i,
-      content,
-      embedding: vectors[i] ? JSON.stringify(vectors[i]) : null,
-    }));
-
-    for (let i = 0; i < rows.length; i += 100) {
-      const { error } = await supabase.from("knowledge_chunks").insert(rows.slice(i, i + 100));
-      if (error) return { ok: false, reason: "store_failed", chunks: i };
-    }
-    return { ok: true, reason: "ingested", chunks: rows.length };
+    const rows = chunks.map((content,i)=>({content,embedding:vectors[i]?JSON.stringify(vectors[i]):null}));
+    const {data:stored,error}=await supabase.rpc("replace_aura_knowledge",{p_file:file.id,p_name:file.name.slice(0,200),p_chunks:rows});
+    if(error) return {ok:false,reason:"store_failed",chunks:0};
+    return {ok:true,reason:"ingested",chunks:stored};
   });
 
 /** Save a document's extracted text (from chat upload) into permanent knowledge. */
@@ -79,26 +66,15 @@ export const ingestKnowledgeText = createServerFn({ method: "POST" })
     text: String(input?.text ?? "").slice(0, 3_000_000),
   }))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
+    const { supabase } = context;
     const { chunkText, embedTextsLoose } = await import("@/lib/rag.server");
     const chunks = chunkText(data.text);
     if (!chunks.length) return { ok: false, chunks: 0 };
     const vectors = await embedTextsLoose(chunks);
-    // Re-uploading the same document replaces its old chunks.
-    await supabase.from("knowledge_chunks").delete().is("file_id", null).eq("source_name", data.name);
-    const rows = chunks.map((content, i) => ({
-      user_id: userId,
-      file_id: null,
-      source_name: data.name,
-      chunk_index: i,
-      content,
-      embedding: vectors[i] ? JSON.stringify(vectors[i]) : null,
-    }));
-    for (let i = 0; i < rows.length; i += 100) {
-      const { error } = await supabase.from("knowledge_chunks").insert(rows.slice(i, i + 100));
-      if (error) return { ok: false, chunks: i };
-    }
-    return { ok: true, chunks: rows.length };
+    const rows=chunks.map((content,i)=>({content,embedding:vectors[i]?JSON.stringify(vectors[i]):null}));
+    const {data:stored,error}=await supabase.rpc("replace_aura_knowledge",{p_name:data.name,p_chunks:rows});
+    if(error) return {ok:false,chunks:0};
+    return {ok:true,chunks:stored};
   });
 
 /** Top-k relevant knowledge for a query, scoped to the signed-in user. */
@@ -124,8 +100,20 @@ export const retrieveKnowledge = createServerFn({ method: "POST" })
 export const knowledgeStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { count } = await context.supabase
+    const { count,error } = await context.supabase
       .from("knowledge_chunks")
       .select("id", { count: "exact", head: true });
-    return { chunks: count ?? 0 };
+    if(error)throw new Error("Could not read document index.");
+    const {EMBEDDING_VERSION}=await import("./rag.server");
+    const {count:pending,error:pendingError}=await context.supabase.from("knowledge_chunks").select("id",{count:"exact",head:true})
+      .or(`embedding_version.is.null,embedding_version.neq.${EMBEDDING_VERSION}`);
+    if(pendingError)throw new Error("Could not read document index status.");
+    return { chunks: count ?? 0,pending:pending??0 };
+  });
+
+/** Owners can explicitly recover old/missing vectors without re-uploading or deleting text. */
+export const repairKnowledgeIndex = createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .handler(async({context})=>{
+    const {repairKnowledgeEmbeddings}=await import("./rag.server");
+    return repairKnowledgeEmbeddings(context.supabase,context.userId,32);
   });

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runResearchGraph, type ResearchGraphOptions, type ResearchStage } from "./auraResearchGraph.server";
 import { rankSources } from "./chatAgent.server";
+import { parseResearchCheckpoint, type ResearchCheckpointType } from "./auraResearchCheckpoint";
 
 afterEach(() => vi.restoreAllMocks());
 const first = { title: "Evidence", url: "https://evidence.org/a", snippet: "solar study" };
@@ -88,5 +89,40 @@ describe("bounded read-only research graph", () => {
   it("does not certify deep research when final evidence review fails", async () => {
     const result = await runResearchGraph(options({ deep: true, assess: async () => { throw new Error("quota"); } }));
     expect(result.outcome).toBe("unavailable"); expect(result.sources).toHaveLength(1);
+  });
+  it("saves lookup reservations before any request and resumes assessment without repeating searches",async()=>{
+    let saved:ResearchCheckpointType|undefined;
+    const checkpoint=vi.fn(async(state:ResearchCheckpointType)=>{saved=state;});
+    const search=vi.fn(async()=>{expect(saved?.searches).toBe(1);expect(saved?.queries).toEqual(["solar evidence"]);return [first];});
+    const firstRun=await runResearchGraph(options({search,checkpoint}));
+    if(!saved)throw new Error("Missing checkpoint");
+    const repeatSearch=vi.fn(),assess=vi.fn();
+    const resumed=await runResearchGraph(options({search:repeatSearch,assess,resume:saved}));
+    expect(resumed).toEqual(firstRun);expect(repeatSearch).not.toHaveBeenCalled();expect(assess).not.toHaveBeenCalled();
+  });
+  it("resumes a failed assessment using stored evidence and the original spent budget",async()=>{
+    const resume=parseResearchCheckpoint({version:1,next:"assess",query:"solar evidence",queries:["solar evidence"],searches:1,sources:[first],outcome:"unavailable",gaps:[]});
+    const search=vi.fn(),assess=vi.fn(async()=>'{"search":null,"gaps":[]}');
+    const result=await runResearchGraph(options({resume,search,assess}));
+    expect(result.outcome).toBe("assessed");expect(result.searches).toBe(1);expect(search).not.toHaveBeenCalled();expect(assess).toHaveBeenCalledOnce();
+  });
+  it("will not hallucinate missing results from a crashed in-flight lookup",async()=>{
+    const resume=parseResearchCheckpoint({version:1,next:"assess",query:"solar evidence",queries:["solar evidence"],searches:1,sources:[],outcome:"not_assessed",gaps:[]});
+    const search=vi.fn(),assess=vi.fn();
+    const result=await runResearchGraph(options({resume,search,assess}));
+    expect(result.sources).toEqual([]);expect(result.outcome).toBe("insufficient");expect(search).not.toHaveBeenCalled();expect(assess).not.toHaveBeenCalled();
+  });
+  it("fails closed when persistence fails instead of spending an unsaved lookup",async()=>{
+    const search=vi.fn();
+    await expect(runResearchGraph(options({search,checkpoint:async()=>{throw new Error("Lease lost");}}))).rejects.toThrow("Lease lost");
+    expect(search).not.toHaveBeenCalled();
+  });
+  it.each([0,3])("rejects a persisted budget inconsistent with its query history (%s)",async searches=>{
+    await expect(runResearchGraph(options({resume:{version:1,next:"retrieve",query:"solar evidence",queries:["solar evidence"],searches,sources:[],outcome:"not_assessed",gaps:[]}}))).rejects.toThrow();
+  });
+  it("assesses the actual neural-ranked evidence without inventing source objects",async()=>{
+    const assess=vi.fn(async(_sources:import("./auraResearchGraph.server").EvidenceSource[])=>'{"search":null,"gaps":[]}');
+    const result=await runResearchGraph(options({search:async()=>[first,second],rerank:async()=>[second,first],assess}));
+    expect(assess.mock.calls[0]?.[0]).toEqual([second,first]);expect(result.sources).toEqual([second,first]);
   });
 });

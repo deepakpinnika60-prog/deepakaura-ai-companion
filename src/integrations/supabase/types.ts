@@ -551,6 +551,58 @@ export type Database = {
         }
         Relationships: []
       }
+      aura_research_tasks: {
+        Row: {
+          checkpoint: Json | null
+          created_at: string
+          deep: boolean
+          id: string
+          lease_token: string | null
+          lease_until: string | null
+          query: string
+          query_hash: string
+          revision: number
+          skill_version: string
+          status: string
+          tier: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          checkpoint?: Json | null
+          created_at?: string
+          deep?: boolean
+          id?: string
+          lease_token?: string | null
+          lease_until?: string | null
+          query: string
+          query_hash: string
+          revision?: number
+          skill_version?: string
+          status?: string
+          tier: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          checkpoint?: Json | null
+          created_at?: string
+          deep?: boolean
+          id?: string
+          lease_token?: string | null
+          lease_until?: string | null
+          query?: string
+          query_hash?: string
+          revision?: number
+          skill_version?: string
+          status?: string
+          tier?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       aura_scheduled_tasks: {
         Row: {
           body: string
@@ -644,6 +696,42 @@ export type Database = {
         }
         Relationships: []
       }
+      aura_task_events: {
+        Row: {
+          created_at: string
+          event: NonNullable<Json>
+          id: number
+          revision: number
+          task_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event: NonNullable<Json>
+          id?: never
+          revision: number
+          task_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event?: NonNullable<Json>
+          id?: never
+          revision?: number
+          task_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aura_task_events_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "aura_research_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       conversations: {
         Row: {
           created_at: string
@@ -675,6 +763,7 @@ export type Database = {
           content: string
           created_at: string
           embedding: string | null
+          embedding_version: string | null
           file_id: string | null
           id: string
           source_name: string
@@ -687,6 +776,7 @@ export type Database = {
           content: string
           created_at?: string
           embedding?: string | null
+          embedding_version?: string | null
           file_id?: string | null
           id?: string
           source_name: string
@@ -698,6 +788,7 @@ export type Database = {
           content?: string
           created_at?: string
           embedding?: string | null
+          embedding_version?: string | null
           file_id?: string | null
           id?: string
           source_name?: string
@@ -1360,9 +1451,46 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      checkpoint_aura_research: {
+        Args: {
+          p_checkpoint: Json
+          p_event: Json
+          p_id: string
+          p_revision: number
+          p_status: string
+          p_token: string
+          p_user: string
+        }
+        Returns: number
+      }
       claim_aura_live_recovery: {
         Args: { _revision: number; _session: string }
         Returns: boolean
+      }
+      claim_aura_research: {
+        Args: { p_id: string; p_token: string; p_user: string }
+        Returns: {
+          checkpoint: Json | null
+          created_at: string
+          deep: boolean
+          id: string
+          lease_token: string | null
+          lease_until: string | null
+          query: string
+          query_hash: string
+          revision: number
+          skill_version: string
+          status: string
+          tier: string
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "aura_research_tasks"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       consume_usage: {
         Args: { _kind: string; _limit: number; _user: string }
@@ -1374,6 +1502,21 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      match_aura_knowledge: {
+        Args: {
+          p_count?: number
+          p_embedding: string
+          p_user: string
+          p_version: string
+        }
+        Returns: {
+          chunk_index: number
+          content: string
+          id: string
+          similarity: number
+          source_name: string
+        }[]
       }
       match_knowledge_chunks: {
         Args: {
@@ -1418,6 +1561,10 @@ export type Database = {
         }
         Returns: Json
       }
+      replace_aura_knowledge: {
+        Args: { p_chunks?: Json; p_file?: string; p_name?: string }
+        Returns: number
+      }
       review_payment: {
         Args: { _approve: boolean; _id: string }
         Returns: undefined
@@ -1431,6 +1578,37 @@ export type Database = {
           rank: number
           source_name: string
         }[]
+      }
+      start_aura_research: {
+        Args: {
+          p_deep: boolean
+          p_hash: string
+          p_query: string
+          p_tier: string
+          p_user: string
+        }
+        Returns: {
+          checkpoint: Json | null
+          created_at: string
+          deep: boolean
+          id: string
+          lease_token: string | null
+          lease_until: string | null
+          query: string
+          query_hash: string
+          revision: number
+          skill_version: string
+          status: string
+          tier: string
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "aura_research_tasks"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
     }
     Enums: {

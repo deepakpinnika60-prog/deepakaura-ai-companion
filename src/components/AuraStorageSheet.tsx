@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ingestKnowledgeFile } from "@/lib/rag.functions";
+import { ingestKnowledgeFile,knowledgeStats,repairKnowledgeIndex } from "@/lib/rag.functions";
+import { Button } from "@/components/ui/button";
 
 import {
   Sheet,
@@ -10,7 +11,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { toast } from "sonner";
-import { Upload, Trash2, Download, FileText, ImageIcon, Loader2, X, HardDrive } from "lucide-react";
+import { Upload, Trash2, Download, FileText, ImageIcon, Loader2, X, HardDrive,RefreshCw } from "lucide-react";
 import {
   listFiles,
   uploadFile,
@@ -43,12 +44,19 @@ export function StoragePanel({ active = true }: { active?: boolean }) {
   const [tab, setTab] = useState<Tab>("all");
   const inputRef = useRef<HTMLInputElement>(null);
   const ingest = useServerFn(ingestKnowledgeFile);
+  const stats=useServerFn(knowledgeStats);
+  const repair=useServerFn(repairKnowledgeIndex);
+  const [index,setIndex]=useState<{chunks:number;pending:number}|null>(null);
+  const [repairing,setRepairing]=useState(false);
+  const activeRef=useRef(active);
+  useEffect(()=>{activeRef.current=active;return()=>{activeRef.current=false};},[active]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
       const rows = await listFiles();
       setFiles(rows);
+      setIndex(await stats());
       const imgs = rows.filter((f) => f.kind === "image").slice(0, 40);
       const entries = await Promise.all(
         imgs.map(async (f) => [f.id, (await fileUrl(f.path)) ?? ""] as const),
@@ -59,7 +67,22 @@ export function StoragePanel({ active = true }: { active?: boolean }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [stats]);
+
+  const repairIndex=async()=>{
+    if(repairing)return;
+    setRepairing(true);
+    try {
+      let remaining=true;
+      while(remaining&&activeRef.current) {
+        const result=await repair();remaining=result.remaining;
+        setIndex(await stats());
+        if(remaining&&result.updated===0)throw new Error("Document index changed. Please try again.");
+      }
+      if(!remaining)toast.success("Document search updated.");
+    } catch(error){toast.error(error instanceof Error?error.message:"Couldn't update document search.");}
+    finally{setRepairing(false);}
+  };
 
   useEffect(() => {
     if (active) void refresh();
@@ -148,6 +171,13 @@ export function StoragePanel({ active = true }: { active?: boolean }) {
         </button>
         <input ref={inputRef} type="file" multiple hidden onChange={(e) => void onPick(e.target.files)} />
       </div>
+
+      {index&&<div className="flex items-center justify-between gap-3 px-2 text-xs text-muted-foreground">
+        <span>{index.chunks} indexed passages{index.pending?` · ${index.pending} awaiting update`:""}</span>
+        <Button variant="ghost" size="icon" aria-label="Update document search" title="Update document search" disabled={repairing||!index.pending} onClick={()=>void repairIndex()}>
+          {repairing?<Loader2 className="h-4 w-4 animate-spin"/>:<RefreshCw className="h-4 w-4"/>}
+        </Button>
+      </div>}
 
       {/* Tabs */}
       <div className="flex rounded-full bg-muted/30 p-0.5">
