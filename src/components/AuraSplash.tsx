@@ -66,7 +66,7 @@ function ensureSplashContainer() {
     // Wait a tick so StrictMode's first-mount/unmount cycle doesn't cause a stutter.
     window.setTimeout(play, 50);
     // Hard cutoff: the asset is ~5s; if ended/error never fire, force onward.
-    window.setTimeout(notifyFinished, 6000);
+    window.setTimeout(notifyFinished, 3000);
   }
 }
 
@@ -75,6 +75,10 @@ export function AuraSplash({ onDone }: AuraSplashProps) {
   onDoneRef.current = onDone;
 
   useEffect(() => {
+    // Show the intro once per browser session; reloads open straight away.
+    let seen = false;
+    try { seen = sessionStorage.getItem("aura.splashSeen") === "1"; sessionStorage.setItem("aura.splashSeen", "1"); } catch { /* storage blocked */ }
+    if (seen) splashFinished = true;
     if (splashFinished) {
       onDoneRef.current();
       return;

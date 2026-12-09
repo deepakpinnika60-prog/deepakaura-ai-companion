@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AppsRouteImport } from './routes/apps'
 import { Route as DesktopRouteImport } from './routes/desktop'
+import { Route as DocsRouteImport } from './routes/docs'
 import { Route as DownloadRouteImport } from './routes/download'
 import { Route as MaxRouteImport } from './routes/max'
 import { Route as MeetingsRouteImport } from './routes/meetings'
@@ -76,6 +77,11 @@ const AppsRoute = AppsRouteImport.update({
 const DesktopRoute = DesktopRouteImport.update({
   id: '/desktop',
   path: '/desktop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsRoute = DocsRouteImport.update({
+  id: '/docs',
+  path: '/docs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DownloadRoute = DownloadRouteImport.update({
@@ -310,6 +316,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/apps': typeof AppsRoute
   '/desktop': typeof DesktopRoute
+  '/docs': typeof DocsRoute
   '/download': typeof DownloadRoute
   '/max': typeof MaxRoute
   '/meetings': typeof MeetingsRoute
@@ -360,6 +367,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/apps': typeof AppsRoute
   '/desktop': typeof DesktopRoute
+  '/docs': typeof DocsRoute
   '/download': typeof DownloadRoute
   '/max': typeof MaxRoute
   '/meetings': typeof MeetingsRoute
@@ -411,6 +419,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/apps': typeof AppsRoute
   '/desktop': typeof DesktopRoute
+  '/docs': typeof DocsRoute
   '/download': typeof DownloadRoute
   '/max': typeof MaxRoute
   '/meetings': typeof MeetingsRoute
@@ -463,6 +472,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/apps'
     | '/desktop'
+    | '/docs'
     | '/download'
     | '/max'
     | '/meetings'
@@ -513,6 +523,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/apps'
     | '/desktop'
+    | '/docs'
     | '/download'
     | '/max'
     | '/meetings'
@@ -563,6 +574,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/apps'
     | '/desktop'
+    | '/docs'
     | '/download'
     | '/max'
     | '/meetings'
@@ -614,6 +626,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AppsRoute: typeof AppsRoute
   DesktopRoute: typeof DesktopRoute
+  DocsRoute: typeof DocsRoute
   DownloadRoute: typeof DownloadRoute
   MaxRoute: typeof MaxRoute
   MeetingsRoute: typeof MeetingsRoute
@@ -688,6 +701,13 @@ declare module '@tanstack/react-router' {
       path: '/desktop'
       fullPath: '/desktop'
       preLoaderRoute: typeof DesktopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs': {
+      id: '/docs'
+      path: '/docs'
+      fullPath: '/docs'
+      preLoaderRoute: typeof DocsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/download': {
@@ -1006,6 +1026,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AppsRoute: AppsRoute,
   DesktopRoute: DesktopRoute,
+  DocsRoute: DocsRoute,
   DownloadRoute: DownloadRoute,
   MaxRoute: MaxRoute,
   MeetingsRoute: MeetingsRoute,
