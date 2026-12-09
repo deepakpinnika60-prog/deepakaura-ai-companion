@@ -9,6 +9,8 @@ import { AuraUpgradeModal } from "@/components/AuraUpgradeModal";
 import { toast } from "sonner";
 import { authHeaders } from "@/lib/authHeaders";
 import { supabase } from "@/integrations/supabase/client";
+import { AuraMeetingCapture } from "@/lib/auraMeetingCapture";
+import { mergeMeetingLoad } from "@/lib/auraMeetingState";
 
 export const Route = createFileRoute("/meetings")({
   head: () => ({
@@ -47,13 +49,17 @@ function JoinClock({ since }: { since: number }) {
 function MeetingsPage() {
   const [uid, setUid] = useState<string | null>(null);
   const [list, setList] = useState<Meeting[]>([]);
+  const removed = useRef(new Set<string>());
   const [openId, setOpenId] = useState<string | null>(null);
   const [link, setLink] = useState("");
   useEffect(() => { const value = new URL(window.location.href).searchParams.get("meeting"); if (value) setLink(value); }, []);
   const [busy, setBusy] = useState("");
   const [listening, setListening] = useState(false);
   const [question, setQuestion] = useState("");
-  const rec = useRef<any>(null);
+  const rec = useRef<AuraMeetingCapture | null>(null);
+  const roomTranscript = useRef<{ id: string; text: string } | null>(null);
+  const roomStarting = useRef(false);
+  useEffect(() => () => { rec.current?.close(); rec.current = null; }, []);
   const [upcoming, setUpcoming] = useState<{ title: string; start: string; link: string; people: number }[]>([]);
   const [needCal, setNeedCal] = useState(false);
   const [tab, setTab] = useState<"overview" | "actions" | "ask" | "transcript">("overview");
@@ -72,16 +78,15 @@ function MeetingsPage() {
       if (!rows) return; const cloud = rows.map((r) => r.data as unknown as Meeting);
       // Rows just read from the cloud are already saved; mark them so a live bot meeting isn't written back over newer transcript lines.
       for (const m of cloud) synced.current[m.id] = JSON.stringify(m);
-      const ids = new Set(cloud.map((m) => m.id)); const merged = [...cloud, ...local.filter((m) => !ids.has(m.id))].sort((a, b) => b.ts - a.ts);
-      setList(merged); localStorage.setItem(store(id), JSON.stringify(merged));
+      setList(current => { const merged = mergeMeetingLoad(local, current, cloud, removed.current); localStorage.setItem(store(id), JSON.stringify(merged)); return merged; });
     });
     void api({ action: "upcoming" }).then((d) => setUpcoming(d.events ?? [])).catch((e) => { if (e.data?.needsGoogle) setNeedCal(true); });
   }); }, []);
   // Sync every change to the cloud so meetings show on every device. A live bot meeting is
   // saved once; after that the server adds transcript lines, so the page must not overwrite them.
   const synced = useRef<Record<string, string>>({});
-  useEffect(() => { if (!uid) return; const t = setTimeout(() => { for (const m of list) { const j = JSON.stringify(m); if (synced.current[m.id] !== j && !(isLiveBotMeeting(m) && synced.current[m.id])) { synced.current[m.id] = j; void supabase.from("aura_meetings").upsert({ id: m.id, user_id: uid, data: m as any, updated_at: new Date().toISOString() }); } } }, 1500); return () => clearTimeout(t); }, [list, uid]);
-  const remove = (id: string) => { save(list.filter((x) => x.id !== id)); void supabase.from("aura_meetings").delete().eq("id", id); };
+  useEffect(() => { if (!uid) return; const t = setTimeout(() => { for (const original of list) { if (rec.current && roomTranscript.current?.id === original.id) continue; const m = roomTranscript.current?.id === original.id ? { ...original, transcript: roomTranscript.current.text } : original; const j = JSON.stringify(m); if (synced.current[m.id] !== j && !(isLiveBotMeeting(m) && synced.current[m.id])) { void supabase.from("aura_meetings").upsert({ id: m.id, user_id: uid, data: m as any, updated_at: new Date().toISOString() }).then(({ error }) => { if (error) toast.error("Meeting saved on this device; cloud sync failed."); else synced.current[m.id] = j; }); } } }, 1500); return () => clearTimeout(t); }, [list, uid]);
+  const remove = (id: string) => { removed.current.add(id); if (roomTranscript.current?.id === id) { rec.current?.close(); rec.current = null; setListening(false); roomTranscript.current = null; } save(list.filter((x) => x.id !== id)); void supabase.from("aura_meetings").delete().eq("id", id); };
   const save = (next: Meeting[]) => { setList(next); if (uid) localStorage.setItem(store(uid), JSON.stringify(next.slice(0, 50))); };
   const patch = (id: string, p: Partial<Meeting>) => setList((cur) => { const n = cur.map((m) => m.id === id ? { ...m, ...p } : m); if (uid) localStorage.setItem(store(uid), JSON.stringify(n)); return n; });
   const open = list.find((m) => m.id === openId) ?? null;
@@ -113,19 +118,45 @@ function MeetingsPage() {
     return () => { stop = true; clearTimeout(t); };
   }, [open?.id, open?.botId, open?.notes]);
 
-  const startRoom = (existing?: Meeting) => {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) { toast.error("This browser can't listen. Try Chrome."); return; }
-    const m = existing ?? create({ title: "In-room meeting" });
-    const r = new SR(); r.continuous = true; r.interimResults = false; r.lang = navigator.language || "en-IN";
-    r.onresult = (e: any) => {
-      let add = ""; for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) add += e.results[i][0].transcript.trim() + "\n";
-      if (add) setList((cur) => { const n = cur.map((x) => x.id === m.id ? { ...x, transcript: x.transcript + `[${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}] ${add}` } : x); if (uid) localStorage.setItem(store(uid), JSON.stringify(n)); return n; });
-    };
-    r.onend = () => { if (rec.current === r) try { r.start(); } catch { setListening(false); } };
-    r.start(); rec.current = r; setListening(true);
+  const startRoom = async (existing?: Meeting) => {
+    if (!uid) { toast.error("Sign in before recording a meeting."); return; }
+    if (roomStarting.current || listening || busy === "notes") return;
+    roomStarting.current = true; setBusy("room");
+    let meeting = existing;
+    const capture = new AuraMeetingCapture(text => {
+      if (!meeting || rec.current !== capture) return;
+      const line = `[${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}] ${text}\n`;
+      const current = roomTranscript.current;
+      if (!current || current.id !== meeting.id) return;
+      current.text += line;
+      patch(meeting.id, { transcript: current.text });
+    }, error => { setListening(false); toast.error(error.message); });
+    rec.current?.close(); rec.current = capture;
+    try {
+      await capture.start();
+      if (rec.current !== capture) return;
+      meeting = existing ?? create({ title: "In-room meeting" });
+      roomTranscript.current = { id: meeting.id, text: meeting.transcript };
+      setTab("transcript"); setListening(true);
+    } catch (error) { if (rec.current === capture) rec.current = null; toast.error(error instanceof Error ? error.message : "Microphone access failed"); }
+    finally { roomStarting.current = false; setBusy(""); }
   };
-  const stopRoom = () => { const r = rec.current; rec.current = null; r?.stop(); setListening(false); };
+  const stopRoom = async () => {
+    const capture = rec.current;
+    setListening(false);
+    try {
+      await capture?.stop();
+      if (rec.current === capture) rec.current = null;
+      const current = roomTranscript.current;
+      const meeting = current ? list.find(row => row.id === current.id) : null;
+      if (uid && current && meeting) {
+        const saved = { ...meeting, transcript: current.text };
+        const { error } = await supabase.from("aura_meetings").upsert({ id: saved.id, user_id: uid, data: saved as any, updated_at: new Date().toISOString() });
+        if (error) throw new Error("Meeting saved on this device; cloud sync failed. Try again before leaving.");
+        synced.current[saved.id] = JSON.stringify(saved);
+      }
+    } finally { if (rec.current === capture) rec.current = null; }
+  };
 
   const askAura = async () => {
     if (!open || !question.trim()) return;
@@ -136,9 +167,10 @@ function MeetingsPage() {
 
   const finish = async () => {
     if (!open) return;
-    stopRoom(); setBusy("notes");
+    setBusy("notes");
     try {
-      let transcript = open.transcript;
+      await stopRoom();
+      let transcript = roomTranscript.current?.id === open.id ? roomTranscript.current.text : open.transcript;
       if (open.botId) {
         await api({ action: "leave", botId: open.botId });
         toast("AURA left the call — waiting for the transcript…");
@@ -214,11 +246,11 @@ function MeetingsPage() {
             {busy === "join" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bot className="h-4 w-4" />}{busy === "join" ? "Sending" : "Send"}
           </Button>
         </div>
-        <button type="button" onClick={() => startRoom()} className="meet-room mt-3 flex w-full items-center gap-3 rounded-xl border border-border px-3 py-3 text-left transition hover:border-meeting-blue/60">
+        <Button type="button" variant="ghost" disabled={busy === "room" || listening || busy === "notes"} onClick={() => void startRoom()} className="meet-room mt-3 flex h-auto w-full items-center gap-3 whitespace-normal rounded-lg border border-border px-3 py-3 text-left transition hover:border-meeting-blue/60">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-meeting-blue/10 text-meeting-blue"><Mic className="h-4 w-4" /></span>
           <span className="min-w-0 flex-1"><span className="block text-sm">Record in the room</span><span className="block text-xs text-muted-foreground">In person or on speaker — this device listens.</span></span>
           <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-        </button>
+        </Button>
       </section>
 
       <section>
@@ -281,9 +313,9 @@ function MeetingsPage() {
           {open.botId
             ? <span className="flex items-center gap-1.5 rounded-full border border-border px-3 py-2 text-xs text-muted-foreground"><Bot className="h-4 w-4 text-aura" />{statusLabel[open.botStatus ?? "joining_call"] ?? open.botStatus}{JOINING_STATES.includes(open.botStatus ?? "joining_call") && <JoinClock since={open.ts} />}</span>
             : listening
-              ? <Button variant="ghost" type="button" onClick={stopRoom} className={`${pill} border-destructive/60 text-destructive`}><MicOff className="h-4 w-4" />Pause</Button>
-              : <Button variant="ghost" type="button" onClick={() => startRoom(open)} className={`${pill} border-aura/60 text-aura`}><Mic className="h-4 w-4" />Listen</Button>}
-          <Button type="button" disabled={busy === "notes"} onClick={() => void finish()} className="meet-finish ml-auto hidden rounded-full px-5 sm:flex">
+              ? <Button variant="ghost" type="button" onClick={() => void stopRoom().catch(error => toast.error(error.message))} className={`${pill} border-destructive/60 text-destructive`}><MicOff className="h-4 w-4" />Pause</Button>
+              : <Button variant="ghost" type="button" disabled={busy === "room" || busy === "notes"} onClick={() => void startRoom(open)} className={`${pill} border-aura/60 text-aura`}><Mic className="h-4 w-4" />Listen</Button>}
+          <Button type="button" disabled={busy === "notes" || busy === "room"} onClick={() => void finish()} className="meet-finish ml-auto hidden rounded-full px-5 sm:flex">
             {busy === "notes" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}End & write notes
           </Button>
         </div>)}
@@ -345,12 +377,12 @@ function MeetingsPage() {
           <label className="ml-auto flex items-center gap-1 rounded-full border border-border px-2.5 py-1"><Search className="h-3.5 w-3.5 text-muted-foreground" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search" className="w-24 bg-transparent text-xs outline-none" /></label></div>
           {open.notes || find ? (
             <div className="mt-3 max-h-[60vh] space-y-3 overflow-y-auto text-sm">{lines.length === 0 ? <p className="text-muted-foreground">Nothing here yet.</p> : lines.map((l, i) => { const m = /^(\[[^\]]+\]\s*)?([^:]{1,40}):\s(.*)$/.exec(l); return m ? <div key={i} className="flex gap-2.5"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-aura/15 text-xs font-medium text-aura">{m[2].trim().slice(0, 1).toUpperCase()}</span><div className="min-w-0"><p className="text-xs"><span className="font-medium text-aura">{m[2]}</span>{m[1] && <span className="ml-2 text-muted-foreground">{m[1].replace(/[[\]]/g, "").trim()}</span>}</p><p className="break-words">{mark(m[3])}</p></div></div> : <p key={i} className="break-words">{mark(l)}</p>; })}</div>
-          ) : <textarea value={open.transcript} onChange={(e) => patch(open.id, { transcript: e.target.value })} placeholder="The transcript appears here live. You can also paste one." className="mt-3 h-64 w-full resize-y rounded-xl border border-border bg-background p-3 text-sm outline-none focus:border-aura" />}
+          ) : <textarea aria-label="Meeting transcript" readOnly={listening} value={open.transcript} onChange={(e) => { patch(open.id, { transcript: e.target.value }); if (roomTranscript.current?.id === open.id) roomTranscript.current.text = e.target.value; }} placeholder="The transcript appears here live. You can also paste one." className="mt-3 h-64 w-full resize-y rounded-xl border border-border bg-background p-3 text-sm outline-none focus:border-aura" />}
         </section>)}
 
       {!open.notes && (
         <div className="meet-dock fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/95 p-3 backdrop-blur sm:hidden" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
-          <Button type="button" disabled={busy === "notes"} onClick={() => void finish()} className="h-12 w-full rounded-xl text-sm">
+          <Button type="button" disabled={busy === "notes" || busy === "room"} onClick={() => void finish()} className="h-12 w-full rounded-xl text-sm">
             {busy === "notes" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}End & write notes
           </Button>
         </div>)}
@@ -361,7 +393,7 @@ function MeetingsPage() {
     <div className="meetings-workspace flex h-[100dvh] flex-col overflow-hidden bg-background text-foreground">
       <AuraUpgradeModal open={upgrade !== null} initial="AURA Ultra" reason={upgrade || undefined} onOpenChange={(v) => { if (!v) setUpgrade(null); }} />
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/70 px-3 sm:h-16 sm:px-6">
-        {open ? <Button variant="ghost" size="icon" type="button" aria-label="Back" className="lg:hidden" onClick={() => { stopRoom(); setOpenId(null); }}><ArrowLeft className="h-4 w-4" /></Button> : null}
+        {open ? <Button variant="ghost" size="icon" type="button" aria-label="Back" className="lg:hidden" onClick={() => { void stopRoom().catch(error => toast.error(error.message)); setOpenId(null); }}><ArrowLeft className="h-4 w-4" /></Button> : null}
         <Button asChild variant="ghost" size="icon" className={open ? "hidden lg:inline-flex" : ""}><Link to="/" aria-label="Home"><ArrowLeft className="h-4 w-4" /></Link></Button>
         <span className="font-serif text-lg sm:text-xl">AURA <span className="text-aura">/</span> Meetings</span>
         <button type="button" onClick={() => setUpgrade("")} className="ml-auto flex items-center gap-1.5 rounded-full border border-aura/35 px-3 py-1.5 text-[11px] transition hover:border-aura"><Sparkles className="h-3.5 w-3.5 text-aura" />Ultra</button>

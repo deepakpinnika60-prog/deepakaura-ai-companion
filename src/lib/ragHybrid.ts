@@ -4,6 +4,8 @@
  * Exact words find names, invoice numbers and IDs that meaning search misses.
  */
 
+import { reciprocalRankFusion } from "./auraRetrieval";
+
 const STOP = new Set(("the a an and or of to in on for with is are was were be been it this that these those what which who whom how why when where " +
   "do does did can could should would will my me i you your we our they their them from by at as about into than then there here please tell give " +
   "show find get all any some more most much many also just only not no yes ok chey cheyi cheppu enti emiti ela").split(" "));
@@ -19,16 +21,8 @@ export type Hit = { id: string; source: string; index: number; content: string }
 
 /** Reciprocal-rank fusion: a piece found by both searches ranks above one found by only one. */
 export function fuseHits(lists: Hit[][], k = 6): Hit[] {
-  const score = new Map<string, { hit: Hit; s: number }>();
-  for (const list of lists) {
-    list.forEach((h, rank) => {
-      const cur = score.get(h.id);
-      const add = 1 / (60 + rank);
-      if (cur) { cur.s += add; if (cur.hit.index < 0 && h.index >= 0) cur.hit = h; }
-      else score.set(h.id, { hit: h, s: add });
-    });
-  }
-  return [...score.values()].sort((a, b) => b.s - a.s).slice(0, k).map((v) => v.hit);
+  const fused = reciprocalRankFusion(lists, hit => hit.id, k);
+  return fused.map(hit => hit.index >= 0 ? hit : lists.flat().find(other => other.id === hit.id && other.index >= 0) ?? hit);
 }
 
 /** Joins a hit with the pieces right before and after it (same document), in reading order. */

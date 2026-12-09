@@ -27,7 +27,7 @@ describe("five chat foundations", () => {
       search, evaluate: async () => { order.push("evaluate"); return '{"search":"Tata Motors NSE price today"}'; },
     });
     expect(search).toHaveBeenCalledTimes(1);
-    expect(order).toEqual(["sources", "evaluate", "sources"]);
+    expect(order).toEqual(["sources", "evaluate", "sources", "evaluate"]);
     expect(sources).toEqual([first, second]);
   });
 

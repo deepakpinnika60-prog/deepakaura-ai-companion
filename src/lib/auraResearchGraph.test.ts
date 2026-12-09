@@ -19,12 +19,12 @@ describe("bounded read-only research graph", () => {
     expect(await runResearchGraph(options({ query: " \n ", search, assess }))).toMatchObject({ searches: 0, outcome: "insufficient" });
     expect(search).not.toHaveBeenCalled(); expect(assess).not.toHaveBeenCalled();
   });
-  it("runs one bounded targeted follow-up and never certifies it without assessment", async () => {
+  it("reassesses the bounded targeted follow-up and retains unresolved gaps", async () => {
     const search = vi.fn().mockResolvedValueOnce([first]).mockResolvedValueOnce([second]);
     const assess = vi.fn(async () => '{"search":"solar counter evidence","gaps":["Independent replication"]}');
     const result = await runResearchGraph(options({ search, assess }));
-    expect(search).toHaveBeenCalledTimes(2); expect(assess).toHaveBeenCalledOnce();
-    expect(result.sources).toEqual([first, second]); expect(result.outcome).toBe("not_assessed");
+    expect(search).toHaveBeenCalledTimes(2); expect(assess).toHaveBeenCalledTimes(2);
+    expect(result.sources).toEqual([first, second]); expect(result.outcome).toBe("insufficient");
     expect(result.gaps).toEqual(["Independent replication"]);
   });
   it("does not reissue a query after case/spacing/Unicode-equivalent repetition", async () => {
@@ -39,13 +39,13 @@ describe("bounded read-only research graph", () => {
   it("keeps source ordering deterministic when parallel lookups complete in reverse", async () => {
     const releases: Array<() => void> = [];
     const search = vi.fn(async () => { const i = releases.length; await new Promise<void>(resolve => releases.push(resolve)); return [i === 0 ? first : second]; });
-    const assess = vi.fn();
+    const assess = vi.fn(async () => '{"search":null,"gaps":[]}');
     const job = runResearchGraph(options({ deep: true, search, assess }));
     await vi.waitFor(() => expect(releases).toHaveLength(2));
     releases[1]?.(); releases[0]?.();
     const result = await job;
-    expect(result.sources).toEqual([first, second]); expect(result.searches).toBe(2); expect(result.outcome).toBe("not_assessed");
-    expect(assess).not.toHaveBeenCalled();
+    expect(result.sources).toEqual([first, second]); expect(result.searches).toBe(2); expect(result.outcome).toBe("assessed");
+    expect(assess).toHaveBeenCalledOnce();
   });
   it("counts the initial shared lookup in its two-search allowance", async () => {
     const search = vi.fn(async () => [second]);
@@ -77,5 +77,16 @@ describe("bounded read-only research graph", () => {
   it("never turns an offline lookup into a completed research claim", async () => {
     const result = await runResearchGraph(options({ search: async () => { throw new Error("offline"); } }));
     expect(result.outcome).toBe("insufficient"); expect(result.sources).toEqual([]);
+  });
+  it("can close gaps only after assessing the actual follow-up evidence", async () => {
+    const search = vi.fn().mockResolvedValueOnce([first]).mockResolvedValueOnce([second]);
+    const assess = vi.fn().mockResolvedValueOnce('{"search":"independent replication","gaps":["Replication"]}').mockResolvedValueOnce('{"search":null,"gaps":[]}');
+    const result = await runResearchGraph(options({ search, assess }));
+    expect(assess.mock.calls[1]?.[0]).toEqual([first, second]);
+    expect(result.outcome).toBe("assessed"); expect(result.gaps).toEqual([]); expect(result.searches).toBe(2);
+  });
+  it("does not certify deep research when final evidence review fails", async () => {
+    const result = await runResearchGraph(options({ deep: true, assess: async () => { throw new Error("quota"); } }));
+    expect(result.outcome).toBe("unavailable"); expect(result.sources).toHaveLength(1);
   });
 });

@@ -37,7 +37,7 @@ describe("unified quality foundations", () => {
     const releases: Array<() => void> = [], calls: string[] = [];
     const job=researchChat({query:"solar energy evidence",tier:"lite",deep:true,signal:new AbortController().signal,status:()=>{}},{
       search:async q=>{calls.push(q);await new Promise<void>(resolve=>releases.push(resolve));return [{title:"Solar evidence",url:`https://example.org/${calls.length}`,snippet:"energy"}];},
-      evaluate:async()=>{throw new Error("Deep path must not run another planner");},
+      evaluate:async()=>'{"search":null,"gaps":[]}',
     });
     await vi.waitFor(() => expect(calls).toHaveLength(2));releases.forEach(release=>release());
     expect((await job).length).toBeGreaterThan(0);

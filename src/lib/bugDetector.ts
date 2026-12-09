@@ -44,7 +44,7 @@ export function hash(text: string): string {
 }
 
 function routeKey(route?: string): string {
-  return (route ?? "").split("?")[0]!.replace(/\/[0-9a-f-]{8,}(?=\/|$)/gi, "/<id>").slice(0, 80);
+  return ((route ?? "").split("?")[0] ?? "").replace(/\/[0-9a-f-]{8,}(?=\/|$)/gi, "/<id>").slice(0, 80);
 }
 
 function categoryFor(source: string, message: string): BugCategory {
@@ -65,13 +65,15 @@ export function classifyError(d: { message: string; source?: string; route?: str
   const category = categoryFor(source, message);
   const explained = explainError(message);
   // Network drops and old-tab chunk errors are the user's connection or a publish, not a bug.
-  const benign = /Network error|Failed to fetch dynamically imported module|hydrat/i.test(message) && category !== "health";
-  const expected = isNoise(message) || (category !== "health" && category !== "voice" && explained.level === "info" && !d.severity) || benign;
+  const protectedSignal = ["health", "voice", "provider", "crash"].includes(category) || /hydrat/i.test(message) || !!d.severity;
+  const benign = /Network error|Failed to fetch dynamically imported module/i.test(message) && !protectedSignal;
+  const expected = !protectedSignal && (isNoise(message) || explained.level === "info" || benign);
   let severity: Severity = d.severity ?? LEVEL[explained.level];
   if (!d.severity) {
     if (category === "crash") severity = "high";
     if (source === "page-crash") severity = "critical";
     if (category === "voice") severity = "medium";
+    if (category === "provider" && /\b(401|403|429)\b|quota|credential/i.test(message)) severity = "high";
   }
   const norm = normalizeMessage(message);
   const fingerprint = `${category}:${hash(`${category}|${routeKey(d.route)}|${norm}`)}`;

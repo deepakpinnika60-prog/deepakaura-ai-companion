@@ -5,6 +5,7 @@ import { wantsLivePage } from "@/lib/chatIntent";
 import { visualSearchQuery, wantsWebPictures } from "@/lib/chatPictures";
 import { isTextComposition, excludesWebResearch } from "@/lib/auraRequestPolicy";
 import { runResearchGraph, RESEARCH_SEARCH_LIMIT, type ResearchStage } from "./auraResearchGraph.server";
+import { rankEvidenceSources } from "./auraRetrieval";
 
 export const SEARCH_LIMIT = RESEARCH_SEARCH_LIMIT;
 export function researchNeeded(query: string, enabled: boolean) {
@@ -20,18 +21,7 @@ export function mergeSources(previous: SearchResult[], next: SearchResult[]) {
   return [...previous, ...next.filter(s => { if (seen.has(s.url)) return false; seen.add(s.url); return true; })].slice(0, 8);
 }
 export function rankSources(sources: SearchResult[], query: string): SearchResult[] {
-  const words = query.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
-  const seen = new Set<string>();
-  return [...sources].map((source, index) => {
-    if (!source || typeof source.url !== "string" || typeof source.title !== "string" || typeof source.snippet !== "string") return { source, score: -Infinity };
-    let host = "";
-    try { const url = new URL(source.url); if (!/^https?:$/.test(url.protocol)) return { source, score: -Infinity }; host = url.hostname; } catch { return { source, score: -Infinity }; }
-    const overlap = words.filter(w => `${source.title} ${source.snippet}`.toLowerCase().includes(w)).length;
-    return { source, score: overlap + (/\.gov(?:\.|$)|\.edu(?:\.|$)/.test(host) ? 3 : 0) - index * 0.01 };
-  }).sort((a,b) => b.score-a.score).filter(({source,score}) => {
-    if (!Number.isFinite(score) || seen.has(source.url)) return false;
-    seen.add(source.url); return true;
-  }).map(x => x.source).slice(0,8);
+  return rankEvidenceSources(sources, query);
 }
 export async function searchChatSources(query: string, signal: AbortSignal): Promise<SearchResult[]> {
   const hits = await tavilySearch(visualSearchQuery(query), 4, signal, wantsWebPictures(query));

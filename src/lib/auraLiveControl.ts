@@ -1,12 +1,13 @@
 /** Runtime contracts, independent of task wording, language and provider text. */
 import { liveFailureKind } from "./auraLiveRecovery";
+import { LIVE_ACTIVITY_DETECTION } from "./auraLivePrompt";
 export const LIVE_TIMING = {
   // Gemini video input is sampled at at most one frame per second.
   videoIntervalMs: 1000,
   // Let a moving hand settle before requesting visual guidance.
   visualSettleMs: 1000,
   // Pause that ends a spoken turn in the audio-only fallback; matches the Live end-of-speech window.
-  speechSettleMs: 500,
+  speechSettleMs: LIVE_ACTIVITY_DETECTION.silenceDurationMs,
   // A lost tool turn must not trigger an unlimited series of paid check-ins.
   guidanceResponseMs: 15000,
   setupMs: 15000,

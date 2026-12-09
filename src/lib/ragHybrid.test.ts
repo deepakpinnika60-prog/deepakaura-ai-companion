@@ -14,6 +14,12 @@ describe("deep retrieval", () => {
     const c = { id: "c", source: "d", index: 2, content: "C" };
     expect(fuseHits([[a, b], [c, b]], 3)[0]?.id).toBe("b");
   });
+  it("deduplicates one channel and preserves positional metadata from the other", () => {
+    const a = { id: "a", source: "doc", index: -1, content: "A" };
+    const b = { id: "b", source: "doc", index: 1, content: "B" };
+    expect(fuseHits([[a,a,a,b],[b]],2).map(hit => hit.id)).toEqual(["b","a"]);
+    expect(fuseHits([[a],[{ ...a,index: 4 }]],1)[0]?.index).toBe(4);
+  });
   it("stitches the pieces before and after a hit in order", () => {
     const hit = { id: "h", source: "doc", index: 5, content: "middle" };
     const out = expandPassage(hit, [

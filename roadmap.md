@@ -1,4 +1,6 @@
 # Tasks
+- [x] Current request: audited hosted-model/application boundaries; added BM25/RRF/diversity, task-typed normalized embeddings, final research assessment, protected admin roles, diagnostic privacy and robust sampled performance health. 699 tests passed, 2 existing skipped; real chat/admin/meeting flows verified. Remaining release gates below are not complete.
+- [x] Replaced browser-language-only room captions with authenticated multilingual STT; silence/cancel/drain/order tests passed, real English audio HTTP 200, cloud write HTTP 201 and saved UI readback verified. Fixed cloud-load/recording races.
 - [x] Foundation re-verification: 657 tests pass, 2 existing tests skipped; real authenticated research/English/Tenglish chat and saved readback verified; recent detector findings inspected.
 - [x] Agentic research brain: integrated bounded LangGraph retrieve/assess/finalize workflow with cancellation, deadlines, evidence gaps and reserved two-search budget; no fabricated verification.
 - [x] Hosted compute only: removed GPU tunnel/chat/probe dependency; existing-provider calls enforce cancellation and completion. Owner explicitly rejected GPU provisioning/training.
@@ -11,7 +13,7 @@
 - [x] Live Telugu regression: invalid voice-detection setting made Google reject every Live session; Voice Chat fallback was deleting low-confidence Telugu words; fixed with contract + regression tests.
 - [ ] Live real conversation: all three Gemini keys refuse Live sockets with quota exceeded (1011); needs Google billing/quota before Live can talk. Bug Detector reports it as critical until it passes.
 - [x] Bug Detector + Health + Controls in admin panel; 30-min scheduled checks; restored missing MAX/Web Operator schedules on this backend.
-- [ ] Meetings live captions use the browser language only (one language per session); Telugu-English mixing there is not handled.
+- [ ] Meetings Telugu-English acoustic certification: multilingual service replaces browser language restriction; real English audio and controlled mixed-script tests pass, but independent recorded Telugu/Tenglish speakers and physical-device/noise benchmarks are still needed.
 - [x] Live hardening: tier-aware three-key token/socket failover, signed one-use reconnect authorization, bounded retries, real audio-only Voice Chat fallback, media cleanup and adversarial regressions.
 - [x] Live verification: signed-in real fallback speech exchange, sixth-session 429, forged-handle/replayed-receipt 409, phone UI and End checked; readiness evidence in .lovable/reviews/aura-live-readiness.md.
 - [x] Live voice: generalized visual guidance, event-driven turns, bounded recovery and defensive input/protocol parsing; 44 tests passed, controlled signed-in phone/desktop camera/mute/captions/end verified.

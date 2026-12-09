@@ -21,6 +21,16 @@ describe("bug detector grouping", () => {
 });
 
 describe("bug detector severity and expected behaviour", () => {
+  it("reports provider quotas and bad credentials even when user-facing codes match expected limits", () => {
+    for (const code of [401,403,429]) {
+      const result = classifyError({ message: `Provider rejected ${code}`, source: "provider" });
+      expect(result.expected).toBe(false); expect(result.severity).toBe("high");
+    }
+  });
+  it("does not hide hydration crashes or explicitly severe network failures", () => {
+    expect(classifyError({ message: "Hydration failed", source: "window" }).expected).toBe(false);
+    expect(classifyError({ message: "Network error", source: "network", severity: "critical" }).expected).toBe(false);
+  });
   it("treats sign-in, daily limits and user input as expected, not bugs", () => {
     expect(classifyError({ message: "Request failed 401: POST /api/stt", source: "request" }).expected).toBe(true);
     expect(classifyError({ message: "Request failed 429: POST /api/jarvis-chat", source: "request" }).expected).toBe(true);

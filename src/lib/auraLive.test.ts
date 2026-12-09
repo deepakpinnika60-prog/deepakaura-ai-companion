@@ -52,8 +52,9 @@ describe("Live language and turn-taking contract", () => {
     expect(voiced).toBe(0);
     expect(interrupts).toBe(0);
   });
-  it("ends a spoken turn within half a second of silence", () => {
-    expect(LIVE_TIMING.speechSettleMs).toBeLessThanOrEqual(500);
+  it("uses the same 700 ms sentence-pause contract for Live and fallback recording", () => {
+    expect(LIVE_TIMING.speechSettleMs).toBe(700);
+    expect(LIVE_TIMING.speechSettleMs).toBe(LIVE_ACTIVITY_DETECTION.silenceDurationMs);
   });
 });
 

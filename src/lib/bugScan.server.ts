@@ -7,6 +7,7 @@
 import type { Severity } from "@/lib/appSettings";
 import { executeHealthChecks, type HealthCheck } from "./auraHealth";
 import { withAbort } from "./auraAsync";
+import { healthSnapshot, redactDiagnostic } from "./auraDiagnostics";
 
 export type CheckResult = { id: string; label: string; ok: boolean; latencyMs: number; detail: string; severity: Severity };
 
@@ -83,7 +84,7 @@ const CHECKS: Check[] = [
     },
   })),
   {
-    id: "stt", label: "Voice typing and Voice Chat (speech to text)", severity: "high",
+    id: "stt", label: "Speech-to-text service access", severity: "high",
     run: async (signal) => {
       if (env("GROQ_API_KEY")) return httpOk("https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${env("GROQ_API_KEY")}` } }, signal);
       if (env("DEEPGRAM_API_KEY")) return httpOk("https://api.deepgram.com/v1/projects", { headers: { Authorization: `Token ${env("DEEPGRAM_API_KEY")}` } }, signal);
@@ -91,7 +92,7 @@ const CHECKS: Check[] = [
     },
   },
   {
-    id: "tts", label: "Spoken replies (text to speech)", severity: "medium",
+    id: "tts", label: "Text-to-speech service access", severity: "medium",
     run: async (signal) => {
       if (env("ELEVENLABS_API_KEY")) return httpOk("https://api.elevenlabs.io/v1/models", { headers: { "xi-api-key": env("ELEVENLABS_API_KEY") } }, signal);
       if (env("DEEPGRAM_API_KEY")) return httpOk("https://api.deepgram.com/v1/projects", { headers: { Authorization: `Token ${env("DEEPGRAM_API_KEY")}` } }, signal);
@@ -106,8 +107,9 @@ const CHECKS: Check[] = [
       if (!res.ok) throw new Error(`Resend HTTP ${res.status}`);
       const d = (await res.json().catch(() => ({}))) as { data?: { name?: string; status?: string }[] };
       const domain = d.data?.find((x) => x.name === "auramax.space");
-      if (domain && domain.status !== "verified") throw new Error(`sending domain is ${domain.status}`);
-      return domain ? "domain verified" : "key valid";
+      if (!domain) throw new Error("The configured sending domain is missing from this email account");
+      if (domain.status !== "verified") throw new Error(`sending domain is ${domain.status}`);
+      return "domain verified (delivery not tested)";
     },
   },
   ...([["/", "Home chat"], ["/meetings", "Meetings"], ["/max", "MAX"]] as const).map(([path, name]): Check => ({
@@ -162,10 +164,11 @@ export const CHECK_IDS = CHECKS.map((c) => ({ id: c.id, label: c.label }));
 /** Stable issue text per check, so the same failing check updates one issue. */
 export const checkMessage = (label: string) => `Health check failed: ${label}`;
 
-export async function runBugScan(): Promise<{ runId: string; results: CheckResult[] }> {
+export async function runBugScan(): Promise<{ runId: string; results: CheckResult[]; notChecked: number }> {
   const runId = crypto.randomUUID();
   const signal = AbortSignal.timeout(55_000);
-  const done = await executeHealthChecks(CHECKS, signal);
+  const done = (await executeHealthChecks(CHECKS, signal)).map(result => ({ ...result, detail: redactDiagnostic(result.detail) }));
+  if (!done.length) throw new Error("No checks completed; scan has no evidence");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { error } = await withAbort(Promise.resolve(supabaseAdmin.from("aura_health_checks").insert(done.map((r) => ({ run_id: runId, check_id: r.id, label: r.label, ok: r.ok, latency_ms: r.latencyMs, detail: r.detail })))), signal);
   if (error) throw new Error("Health results could not be saved; scan is not recorded as successful");
@@ -176,7 +179,10 @@ export async function runBugScan(): Promise<{ runId: string; results: CheckResul
   const passed: string[] = [];
   await Promise.all(done.map(async (r) => {
     const message = checkMessage(r.label);
-    if (!r.ok) await withAbort(reportError({ message, stack: r.detail, route: `health:${r.id}`, source: "health", severity: r.severity }), signal);
+    if (!r.ok) {
+      const saved = await withAbort(reportError({ message, stack: r.detail, route: `health:${r.id}`, source: "health", severity: r.severity }), signal);
+      if (!saved) throw new Error("A failing check could not be recorded in Bug Detector");
+    }
     else passed.push(classifyError({ message, source: "health", route: `health:${r.id}`, severity: r.severity }).fingerprint);
   }));
   // A check that passes again closes its issue on its own; a later failure reopens it as "came back".
@@ -185,5 +191,22 @@ export async function runBugScan(): Promise<{ runId: string; results: CheckResul
       .in("fingerprint", passed).in("status", ["open", "regressed"])), signal);
     if (updateError) throw new Error("Health results saved, but issue status updates failed");
   }
-  return { runId, results: done };
+  const { data: history, error: historyError } = await withAbort(Promise.resolve(supabaseAdmin.from("aura_health_checks").select("check_id,label,ok,latency_ms,detail,created_at")
+    .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString()).order("created_at", { ascending: false }).limit(2000)), signal);
+  if (historyError) throw new Error("Performance history could not be checked");
+  const snapshot = healthSnapshot(CHECK_IDS, history ?? []);
+  const recovered: string[] = [];
+  await Promise.all(snapshot.checks.map(async check => {
+    const message = `Sustained slow health check: ${check.label}`;
+    const route = `performance:${check.id}`;
+    if (check.slow) {
+      const saved = await withAbort(reportError({ message, stack: `Three consecutive checks exceed the historical baseline; baseline ${check.baselineMs} ms, latest ${check.latencyMs} ms, sampled P95 ${check.p95Ms} ms`, route, source: "health", severity: "medium" }), signal);
+      if (!saved) throw new Error("Performance issue could not be recorded");
+    } else if (check.recovered) recovered.push(classifyError({ message, route, source: "health", severity: "medium" }).fingerprint);
+  }));
+  if (recovered.length) {
+    const { error: recoveryError } = await withAbort(Promise.resolve(supabaseAdmin.from("aura_bug_issues").update({ status: "resolved", resolved_at: new Date().toISOString() }).in("fingerprint", recovered).in("status", ["open", "regressed"])), signal);
+    if (recoveryError) throw new Error("Performance recovery could not be saved");
+  }
+  return { runId, results: done, notChecked: CHECKS.length - done.length };
 }

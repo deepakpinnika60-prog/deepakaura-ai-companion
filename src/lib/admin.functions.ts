@@ -1,12 +1,13 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createMiddleware, createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const ADMIN_EMAILS = ["justdeepak000@gmail.com"];
-
-function assertAdmin(claims: unknown) {
-  const email = String((claims as { email?: string })?.email ?? "").toLowerCase();
-  if (!ADMIN_EMAILS.includes(email)) throw new Error("Forbidden");
-}
+const requireAuraAdmin = createMiddleware({ type: "function" })
+  .middleware([requireSupabaseAuth])
+  .server(async ({ context, next }) => {
+    const { assertAuraAdmin } = await import("./auraAdmin.server");
+    await assertAuraAdmin(context);
+    return next();
+  });
 
 const KEYS: Array<[string, string]> = [
   ["Gemini", "GEMINI_API_KEY"],
@@ -21,10 +22,9 @@ const KEYS: Array<[string, string]> = [
 ];
 
 export const getAdminOverview = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .inputValidator((d: { probe?: boolean }) => d ?? {})
   .handler(async ({ context, data }) => {
-    assertAdmin(context.claims);
     const keys = KEYS.map(([label, env]) => ({ label, env, present: !!process.env[env] }));
 
     let fleet: Array<{ id: string; label: string; textModel?: string; models: number }> = [];
@@ -45,9 +45,8 @@ export const getAdminOverview = createServerFn({ method: "POST" })
   });
 
 export const listAdminPayments = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .handler(async ({ context }) => {
-    assertAdmin(context.claims);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin.from("aura_payment_requests")
       .select("id,email,plan,amount,utr_number,status,created_at")
@@ -56,10 +55,9 @@ export const listAdminPayments = createServerFn({ method: "POST" })
   });
 
 export const reviewAdminPayment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .inputValidator((d: { id: string; approve: boolean }) => d)
   .handler(async ({ context, data }) => {
-    assertAdmin(context.claims);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: r } = await supabaseAdmin.from("aura_payment_requests").select("*").eq("id", data.id).eq("status", "pending").maybeSingle();
     if (!r) throw new Error("Not pending");
@@ -73,9 +71,8 @@ export const reviewAdminPayment = createServerFn({ method: "POST" })
   });
 
 export const registerTelegramWebhook = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .handler(async ({ context }) => {
-    assertAdmin(context.claims);
     const { telegramApi, telegramWebhookSecret } = await import("./telegram.server");
     const secret = await telegramWebhookSecret();
     if (!secret) return { ok: false, description: "Telegram not configured" };
@@ -88,9 +85,8 @@ export const registerTelegramWebhook = createServerFn({ method: "POST" })
   });
 
 export const listAdminErrors = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .handler(async ({ context }) => {
-    assertAdmin(context.claims);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin.from("aura_error_logs")
       .select("id,message,stack,route,user_email,source,created_at")
@@ -99,10 +95,9 @@ export const listAdminErrors = createServerFn({ method: "POST" })
   });
 
 export const resolveAdminErrors = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .inputValidator((d: { id?: string }) => d ?? {})
   .handler(async ({ context, data }) => {
-    assertAdmin(context.claims);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const q = supabaseAdmin.from("aura_error_logs").update({ resolved: true });
     await (data.id ? q.eq("id", data.id) : q.eq("resolved", false));
@@ -110,17 +105,15 @@ export const resolveAdminErrors = createServerFn({ method: "POST" })
   });
 
 export const testTelegramAlert = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .handler(async ({ context }) => {
-    assertAdmin(context.claims);
     const { sendTelegram } = await import("@/lib/telegram.server");
     return { ok: await sendTelegram("✅ AURA test alert — error alerts are working!") };
   });
 
 export const getAdminBusiness = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .handler(async ({ context }) => {
-    assertAdmin(context.claims);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
     const [{ data: usersRes }, { data: usage }, { data: subs }, { data: pays }] = await Promise.all([
@@ -165,10 +158,9 @@ type DbTable = (typeof DB_TABLES)[number];
 const HIDDEN = /secret|token|password|key_|_key|refresh|access/i;
 
 export const getAdminDatabase = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .inputValidator((d: { table?: string }) => d ?? {})
   .handler(async ({ context, data }) => {
-    assertAdmin(context.claims);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const counts = await Promise.all(DB_TABLES.map(async (t) => {
       const { count } = await supabaseAdmin.from(t).select("*", { count: "exact", head: true });
@@ -198,9 +190,8 @@ export const getAdminDatabase = createServerFn({ method: "POST" })
   });
 
 export const getAdminMax = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .handler(async ({ context }) => {
-    assertAdmin(context.claims);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin.from("max_tasks").select("id,user_id,goal,status,error,steps_done,updated_at").order("updated_at", { ascending: false }).limit(60);
     const { data: u } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
@@ -209,10 +200,9 @@ export const getAdminMax = createServerFn({ method: "POST" })
   });
 
 export const setUserUltra = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .inputValidator((d: { userId: string; grant: boolean }) => d)
   .handler(async ({ context, data }) => {
-    assertAdmin(context.claims);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (data.grant) {
       await supabaseAdmin.from("aura_subscriptions").upsert({ user_id: data.userId, plan: "ultra", status: "active", current_period_end: new Date(Date.now() + 30 * 864e5).toISOString() }, { onConflict: "user_id,plan" });
@@ -227,10 +217,9 @@ export const setUserUltra = createServerFn({ method: "POST" })
 const ISSUE_STATUSES = ["open", "regressed", "resolved", "muted"] as const;
 
 export const listBugIssues = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .inputValidator((d: { status?: string }) => ({ status: ISSUE_STATUSES.includes(d?.status as never) ? (d.status as (typeof ISSUE_STATUSES)[number]) : undefined }))
   .handler(async ({ context, data }) => {
-    assertAdmin(context.claims);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin.from("aura_bug_issues")
       .select("id,title,category,severity,status,source,occurrences,user_count,last_route,sample_message,sample_stack,ai_diagnosis,diagnosed_at,first_seen,last_seen,resolved_at")
@@ -250,13 +239,12 @@ export const listBugIssues = createServerFn({ method: "POST" })
   });
 
 export const updateBugIssue = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .inputValidator((d: { id: string; status: string }) => {
     if (typeof d?.id !== "string" || !ISSUE_STATUSES.includes(d.status as never)) throw new Error("Invalid input");
     return { id: d.id, status: d.status as (typeof ISSUE_STATUSES)[number] };
   })
   .handler(async ({ context, data }) => {
-    assertAdmin(context.claims);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("aura_bug_issues")
       .update({ status: data.status, resolved_at: data.status === "resolved" ? new Date().toISOString() : null }).eq("id", data.id);
@@ -265,13 +253,12 @@ export const updateBugIssue = createServerFn({ method: "POST" })
   });
 
 export const getBugOccurrences = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .inputValidator((d: { id: string }) => {
     if (typeof d?.id !== "string") throw new Error("Invalid input");
     return d;
   })
   .handler(async ({ context, data }) => {
-    assertAdmin(context.claims);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: issue } = await supabaseAdmin.from("aura_bug_issues").select("fingerprint").eq("id", data.id).maybeSingle();
     if (!issue) return [];
@@ -281,58 +268,49 @@ export const getBugOccurrences = createServerFn({ method: "POST" })
   });
 
 export const diagnoseBugIssue = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .inputValidator((d: { id: string }) => {
     if (typeof d?.id !== "string") throw new Error("Invalid input");
     return d;
   })
   .handler(async ({ context, data }) => {
-    assertAdmin(context.claims);
     const { diagnoseIssue } = await import("./bugDiagnose.server");
     return diagnoseIssue(data.id);
   });
 
 export const runBugScanNow = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .handler(async ({ context }) => {
-    assertAdmin(context.claims);
     const { runBugScan } = await import("./bugScan.server");
     return runBugScan();
   });
 
 export const getHealthStatus = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .handler(async ({ context }) => {
-    assertAdmin(context.claims);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const since = new Date(Date.now() - 24 * 3600_000).toISOString();
-    const { data } = await supabaseAdmin.from("aura_health_checks").select("check_id,label,ok,latency_ms,detail,created_at")
+    const { data, error } = await supabaseAdmin.from("aura_health_checks").select("check_id,label,ok,latency_ms,detail,created_at")
       .gte("created_at", since).order("created_at", { ascending: false }).limit(2000);
-    const by = new Map<string, { id: string; label: string; ok: boolean; latencyMs: number | null; detail: string | null; at: string; runs: number; passed: number; recent: boolean[] }>();
-    for (const r of data ?? []) {
-      const cur = by.get(r.check_id);
-      if (!cur) by.set(r.check_id, { id: r.check_id, label: r.label, ok: r.ok, latencyMs: r.latency_ms, detail: r.detail, at: r.created_at, runs: 1, passed: r.ok ? 1 : 0, recent: [r.ok] });
-      else { cur.runs++; if (r.ok) cur.passed++; if (cur.recent.length < 24) cur.recent.push(r.ok); }
-    }
-    return { checks: [...by.values()].map((c) => ({ ...c, uptime: Math.round((c.passed / c.runs) * 1000) / 10, recent: c.recent.reverse() })), lastRun: data?.[0]?.created_at ?? null };
+    if (error) throw new Error("Health history could not be loaded");
+    const [{ CHECK_IDS }, { healthSnapshot }] = await Promise.all([import("./bugScan.server"), import("./auraDiagnostics")]);
+    return healthSnapshot(CHECK_IDS, data ?? []);
   });
 
 export const getAdminSettings = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .handler(async ({ context }) => {
-    assertAdmin(context.claims);
     const { getAppSettings } = await import("./appSettings.server");
     return getAppSettings();
   });
 
 export const saveAdminSettings = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuraAdmin])
   .inputValidator((d: Record<string, unknown>) => {
     if (!d || typeof d !== "object") throw new Error("Invalid input");
     return d;
   })
   .handler(async ({ context, data }) => {
-    assertAdmin(context.claims);
     const { saveAppSettings } = await import("./appSettings.server");
     return saveAppSettings(data, String((context.claims as { email?: string }).email ?? "admin"));
   });

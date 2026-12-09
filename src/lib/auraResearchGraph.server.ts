@@ -81,7 +81,7 @@ export async function runResearchGraph(opts: ResearchGraphOptions): Promise<Rese
     })
     .addNode("finalize", (state) => { stage("finalize", state); return state; })
     .addEdge(START, "retrieve")
-    .addConditionalEdges("retrieve", state => opts.deep || state.searches >= RESEARCH_SEARCH_LIMIT ? "finalize" : "assess")
+    .addEdge("retrieve", "assess")
     .addConditionalEdges("assess", state => state.outcome === "insufficient" && state.sources.length > 0 && !state.queries.includes(keyOf(state.query)) && state.searches < RESEARCH_SEARCH_LIMIT ? "retrieve" : "finalize")
     .addEdge("finalize", END)
     .compile();

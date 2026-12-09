@@ -1,6 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { listBugIssues, updateBugIssue, diagnoseBugIssue, getBugOccurrences, runBugScanNow, testTelegramAlert, registerTelegramWebhook } from "@/lib/admin.functions";
+import { Button } from "@/components/ui/button";
 
 type Data = Awaited<ReturnType<typeof listBugIssues>>;
 type Issue = Data["rows"][number];
@@ -43,8 +44,8 @@ export function BugDetectorPanel() {
   useEffect(() => { load(); }, []);
 
   const setStatus = async (id: string, status: string) => {
-    await update({ data: { id, status } });
-    load();
+    try { await update({ data: { id, status } }); load(); }
+    catch (e) { setErr(e instanceof Error ? e.message : "Couldn't update issue"); }
   };
   const runScan = async () => {
     setScanning(true);
@@ -52,7 +53,7 @@ export function BugDetectorPanel() {
     try {
       const r = await scan();
       const failed = r.results.filter((x) => !x.ok);
-      setMsg(failed.length ? `Scan found ${failed.length} problem(s): ${failed.map((x) => x.label).join(", ")}` : `All ${r.results.length} checks passed ✓`);
+      setMsg((failed.length ? `Scan found ${failed.length} problem(s): ${failed.map((x) => x.label).join(", ")}` : `${r.results.length} completed checks passed`) + (r.notChecked ? ` · ${r.notChecked} not checked` : ""));
       load();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Scan failed");
@@ -65,13 +66,13 @@ export function BugDetectorPanel() {
 
   return (
     <section className="space-y-3">
-      <div className="rounded-2xl border border-border p-4">
+      <div className="border-b border-border py-4">
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-0">
             <h2 className="font-serif text-lg">Bug Detector</h2>
-            <p className="text-xs text-muted-foreground">Groups every crash, failed request, voice problem and failed health check into one issue — so nothing is missed and nothing floods you.</p>
+            <p className="text-xs text-muted-foreground">Crashes · requests · voice signals · service checks</p>
           </div>
-          <button onClick={runScan} disabled={scanning} className="ml-auto rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-foreground disabled:opacity-50">{scanning ? "Scanning…" : "Run full scan now"}</button>
+          <Button onClick={runScan} disabled={scanning} size="sm" className="ml-auto">{scanning ? "Scanning…" : "Run full scan now"}</Button>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
           <Count label="Active" value={d?.counts.open} />
@@ -154,8 +155,9 @@ function IssueCard({ issue: r, onStatus, onDiagnosed }: { issue: Issue; onStatus
       {open && (
         <div className="mt-3 space-y-3 border-t border-border pt-3">
           {dx ? (
-            <div className="rounded-lg bg-primary/10 p-3 text-xs">
+            <div className="border-l-2 border-primary pl-3 text-xs">
               <div className="mb-1 font-medium text-primary">AI diagnosis · confidence {dx.confidence}</div>
+              {r.diagnosed_at && Date.parse(r.last_seen) > Date.parse(r.diagnosed_at) && <p className="mb-2 text-destructive">New occurrences since this diagnosis</p>}
               <p className="text-foreground">{dx.summary}</p>
               {dx.likelyCause && <p className="mt-2"><span className="text-muted-foreground">Likely cause: </span>{dx.likelyCause}</p>}
               {dx.userImpact && <p className="mt-1"><span className="text-muted-foreground">Who is affected: </span>{dx.userImpact}</p>}
@@ -164,10 +166,10 @@ function IssueCard({ issue: r, onStatus, onDiagnosed }: { issue: Issue; onStatus
           ) : null}
           {err && <p className="text-xs text-destructive">{err}</p>}
           <div className="flex flex-wrap gap-2 text-xs">
-            <button onClick={runDiagnosis} disabled={busy} className="rounded-lg border border-primary/50 px-3 py-1.5 text-primary disabled:opacity-50">{busy ? "Diagnosing…" : dx ? "Diagnose again" : "Diagnose with AI"}</button>
-            {r.status !== "resolved" && <button onClick={() => onStatus(r.id, "resolved")} className="rounded-lg bg-primary px-3 py-1.5 text-primary-foreground">Mark fixed</button>}
-            {r.status !== "muted" && <button onClick={() => onStatus(r.id, "muted")} className="rounded-lg border border-border px-3 py-1.5">Mute</button>}
-            {(r.status === "resolved" || r.status === "muted") && <button onClick={() => onStatus(r.id, "open")} className="rounded-lg border border-border px-3 py-1.5">Reopen</button>}
+            <Button onClick={runDiagnosis} disabled={busy} variant="outline" size="sm">{busy ? "Diagnosing…" : dx ? "Diagnose again" : "Diagnose with AI"}</Button>
+            {r.status !== "resolved" && <Button onClick={() => onStatus(r.id, "resolved")} size="sm">Mark fixed</Button>}
+            {r.status !== "muted" && <Button onClick={() => onStatus(r.id, "muted")} variant="outline" size="sm">Mute</Button>}
+            {(r.status === "resolved" || r.status === "muted") && <Button onClick={() => onStatus(r.id, "open")} variant="outline" size="sm">Reopen</Button>}
           </div>
           {r.sample_message && <p className="break-words font-mono text-[11px] text-muted-foreground">{r.sample_message}</p>}
           {r.sample_stack && <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-background p-2 text-[10px] text-muted-foreground">{r.sample_stack}</pre>}

@@ -2,6 +2,7 @@
 // (bug detector). Telegram alerts go out for new issues, issues that came back after being
 // resolved, and high/critical issues at most every 30 minutes — never one alert per occurrence.
 import type { Severity } from "@/lib/appSettings";
+import { redactDiagnostic } from "./auraDiagnostics";
 
 export type ErrorReport = {
   message: string;
@@ -17,6 +18,7 @@ export type RecordResult = { id: string; is_new: boolean; regressed: boolean; al
 
 export async function reportError(d: ErrorReport): Promise<RecordResult | null> {
   try {
+    d = { ...d, message: redactDiagnostic(String(d.message || "Unknown error")), ...(d.stack ? { stack: redactDiagnostic(d.stack) } : {}), ...(d.route ? { route: redactDiagnostic(d.route).split("?")[0] ?? "" } : {}) };
     const message = String(d.message || "Unknown error").slice(0, 500);
     const { classifyError } = await import("@/lib/bugDetector");
     const c = classifyError({ message, source: d.source, route: d.route, severity: d.severity });

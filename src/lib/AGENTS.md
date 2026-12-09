@@ -38,3 +38,10 @@
 - Owner limits and switches come from aura_settings via getAppSettings (appSettings.server.ts) with shipped defaults on failure; server enforcement and the screens that show limits (usePublicConfig) must both read it so they never disagree.
 - Live free sessions are charged only after a usable token is minted, so provider failures never consume a user's daily allowance.
 - Fleet SSE/JSON contracts stop refusals and incomplete work; research uses a two-search, request-local LangGraph with explicit evidence gaps; reviewer outages never mean approval. Optional media follows auraRequestPolicy.
+- Retrieval uses Unicode-preserving corpus BM25, deduplicated reciprocal-rank fusion and relevance-first diversity; hosted Gemini vectors are task-typed, dimension-checked and unit-normalized. Retrieval ranks and sampled success are not calibrated truth probabilities.
+- Every research retrieval batch, including deep/follow-up searches, reaches evidence assessment before finalization; the two-search limit and request deadline remain unchanged.
+- Diagnostic samples are credential-redacted before storage/alerts and email-redacted before AI review; diagnoses require complete typed evidence and a conditional last_seen save so concurrent new evidence is not silently overwritten.
+- Health registry entries with missing/old evidence are never green; robust median/MAD latency incidents require three slow checks with eight baseline samples, and recovery requires three measured healthy checks.
+- In-room Meetings use authenticated multilingual STT, continuous audio-only capture and a bounded ordered queue; final audio and transcription drain before notes, silence sends nothing, unmount cancels late writes, and recording acquires no camera.
+- Meeting cloud hydration preserves concurrent edits/recordings and deletions; pause explicitly saves the drained transcript and marks synced only after successful writes, avoiding silent local-only success.
+- Admin functions share requireAuraAdmin after authenticated middleware; protected has_role rows grant delegated administration and the existing owner verified-email access remains compatible, never user metadata.

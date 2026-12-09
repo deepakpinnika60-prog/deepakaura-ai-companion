@@ -1,13 +1,11 @@
 /**
  * RAG helpers (server-only): text extraction, cleaning, chunking and embeddings.
  *
- * Embeddings go through the Lovable AI Gateway (OpenAI-compatible /embeddings)
- * with LOVABLE_API_KEY, or a direct OpenAI key when OPENAI_API_KEY is set.
- * The chat completion itself is untouched — it still flows through OmniRoute.
+ * Embeddings use the existing hosted Gemini credential; exact-word retrieval survives outages.
  */
 
 export const EMBEDDING_DIMS = 1536;
-const EMBEDDING_MODEL = "openai/text-embedding-3-small";
+import { normalizeEmbedding } from "./auraRetrieval";
 
 /** Mime types / extensions we can safely extract text from in the Worker runtime. */
 const TEXT_MIME = /^(text\/|application\/(json|xml|x-yaml|yaml|javascript|typescript|sql|csv))/i;
@@ -63,7 +61,7 @@ export class EmbeddingUnavailableError extends Error {}
  * Embeds a batch of strings directly with the user's own Google Gemini key
  * (never the Lovable gateway). Returns vectors in input order.
  */
-export async function embedTexts(inputs: string[]): Promise<number[][]> {
+export async function embedTexts(inputs: string[], taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY" = "RETRIEVAL_DOCUMENT"): Promise<number[][]> {
   const key = process.env["GEMINI_API_KEY"]?.trim();
   if (!key) throw new EmbeddingUnavailableError("GEMINI_API_KEY missing");
   if (!inputs.length) return [];
@@ -78,18 +76,21 @@ export async function embedTexts(inputs: string[]): Promise<number[][]> {
         body: JSON.stringify({
           requests: batch.map((text) => ({
             model: "models/gemini-embedding-001",
+            taskType,
             content: { parts: [{ text }] },
             outputDimensionality: EMBEDDING_DIMS,
           })),
         }),
+        signal: AbortSignal.timeout(15_000),
+        redirect: "manual",
       },
     );
     if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      throw new Error(`Embedding failed (${res.status}): ${detail.slice(0, 200)}`);
+      throw new EmbeddingUnavailableError(`Embedding failed (${res.status})`);
     }
     const json = (await res.json()) as { embeddings?: Array<{ values: number[] }> };
-    for (const e of json.embeddings ?? []) out.push(e.values);
+    if (!Array.isArray(json.embeddings) || json.embeddings.length !== batch.length) throw new EmbeddingUnavailableError("Embedding response count mismatch");
+    for (const e of json.embeddings) out.push(normalizeEmbedding(e.values, EMBEDDING_DIMS));
   }
   return out;
 }
@@ -97,7 +98,7 @@ export async function embedTexts(inputs: string[]): Promise<number[][]> {
 export async function embedQuery(query: string): Promise<number[] | null> {
   const trimmed = query.trim().slice(0, 4000);
   if (!trimmed) return null;
-  const [vec] = await embedTexts([trimmed]);
+  const [vec] = await embedTexts([trimmed], "RETRIEVAL_QUERY");
   return vec ?? null;
 }
 
