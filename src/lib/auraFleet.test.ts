@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fleetStream, resetFleetCooldowns, classifyTask, crowFallbackMessages } from "./auraFleet.server";
+import { fleetStream, resetFleetCooldowns, classifyTask, crowFallbackMessages, fleetMashup } from "./auraFleet.server";
 vi.mock("./telegram.server", () => ({ sendTelegram: vi.fn(async () => true) }));
 
 afterEach(() => { resetFleetCooldowns(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
@@ -54,7 +54,7 @@ describe("separate coding credential", () => {
     });
     vi.stubGlobal("fetch", request);
     let result = "";
-    for await (const text of fleetStream({ task: "code", tier: "ultra", messages: [], maxTokens: 100, signal: new AbortController().signal })) result += text;
+    for await (const text of fleetStream({ task: "code", tier: "ultra", messages: [{ role: "user", content: "A general task" }], maxTokens: 100, signal: new AbortController().signal })) result += text;
     expect(result).toBe("working code");
     expect(models).toEqual(["gemini-3-flash-preview", "gemini-2.5-pro"]);
     expect(keys).toEqual(["Bearer coder-only", "Bearer coder-only"]);
@@ -65,15 +65,15 @@ describe("separate coding credential", () => {
     const request = vi.fn(async (_url: string, init: RequestInit) => new Headers(init.headers).get("Authorization") === "Bearer coder-only"
       ? new Response("quota", { status: 429 }) : new Response('data: {"choices":[{"delta":{"content":"reasoned answer"}}]}\n\ndata: [DONE]\n'));
     vi.stubGlobal("fetch", request);
-    await expect((async () => { for await (const _ of fleetStream({ task: "code", messages: [], maxTokens: 100, signal: new AbortController().signal })) {} })()).rejects.toThrow("coding agent");
+    await expect((async () => { for await (const _ of fleetStream({ task: "code", messages: [{ role: "user", content: "A general task" }], maxTokens: 100, signal: new AbortController().signal })) {} })()).rejects.toThrow("coding agent");
     let answer = "";
-    for await (const text of fleetStream({ task: "reasoning", messages: [], maxTokens: 100, signal: new AbortController().signal })) answer += text;
+    for await (const text of fleetStream({ task: "reasoning", messages: [{ role: "user", content: "A general task" }], maxTokens: 100, signal: new AbortController().signal })) answer += text;
     expect(answer).toBe("reasoned answer"); expect(request).toHaveBeenCalledTimes(2);
   });
   it("does not use the Ultra coding or chat credential for Lite coding", async () => {
     vi.stubEnv("GEMINI_CODER_API_KEY", "ultra-code"); vi.stubEnv("LITE_GEMINI_CODER_API_KEY", ""); vi.stubEnv("LITE_GEMINI_API_KEY", "lite-chat");
     const request = vi.fn(); vi.stubGlobal("fetch", request);
-    await expect((async () => { for await (const _ of fleetStream({ tier: "lite", task: "code", messages: [], maxTokens: 100, signal: new AbortController().signal })) {} })()).rejects.toThrow("coding agent is unavailable");
+    await expect((async () => { for await (const _ of fleetStream({ tier: "lite", task: "code", messages: [{ role: "user", content: "A general task" }], maxTokens: 100, signal: new AbortController().signal })) {} })()).rejects.toThrow("coding agent is unavailable");
     expect(request).not.toHaveBeenCalled();
   });
   it("uses the coding key for website generation", async () => {
@@ -93,7 +93,7 @@ describe("separate coding credential", () => {
     const request = vi.fn();
     vi.stubGlobal("fetch", request);
     const consume = async () => {
-      for await (const _ of fleetStream({ task: "code", messages: [], maxTokens: 8192, signal: new AbortController().signal })) { /* consume */ }
+      for await (const _ of fleetStream({ task: "code", messages: [{ role: "user", content: "A general task" }], maxTokens: 8192, signal: new AbortController().signal })) { /* consume */ }
     };
     await expect(consume()).rejects.toThrow("coding agent is unavailable");
     expect(request).not.toHaveBeenCalled();
@@ -102,9 +102,9 @@ describe("separate coding credential", () => {
   it("keeps non-coding Gemini requests on the existing chatbot key", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-chat-credential");
     vi.stubEnv("GEMINI_CODER_API_KEY", "test-code-credential");
-    const request = vi.fn(async () => new Response('data: {"choices":[{"delta":{"content":"hello"}}]}\n'));
+    const request = vi.fn(async () => new Response('data: {"choices":[{"delta":{"content":"hello"},"finish_reason":"stop"}]}\n'));
     vi.stubGlobal("fetch", request);
-    for await (const _ of fleetStream({ task: "telugu", messages: [], maxTokens: 8192, signal: new AbortController().signal })) { /* consume */ }
+    for await (const _ of fleetStream({ task: "telugu", messages: [{ role: "user", content: "A general task" }], maxTokens: 8192, signal: new AbortController().signal })) { /* consume */ }
     const init = (request.mock.calls as unknown as [string, RequestInit][])[0]?.[1];
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-chat-credential");
   });
@@ -115,7 +115,7 @@ describe("fleet resilience", () => {
     vi.stubEnv("GEMINI_API_KEY", "gemini-test"); vi.stubEnv("GROQ_API_KEY", "groq-test");
     const request = vi.fn(async (url: string) => url.includes("googleapis") ? new Response("quota", { status: 429, headers: { "Retry-After": "120" } }) : new Response('data: {"choices":[{"delta":{"content":"backup"}}]}\n\ndata: [DONE]\n'));
     vi.stubGlobal("fetch", request);
-    const collect = async () => { let output = ""; for await (const text of fleetStream({ messages: [], task: "creative", maxTokens: 100, signal: new AbortController().signal })) output += text; return output; };
+    const collect = async () => { let output = ""; for await (const text of fleetStream({ messages: [{ role: "user", content: "A general task" }], task: "creative", maxTokens: 100, signal: new AbortController().signal })) output += text; return output; };
     expect(await collect()).toBe("backup"); expect(await collect()).toBe("backup");
     expect(request.mock.calls.filter(([url]) => url.includes("googleapis"))).toHaveLength(1);
     expect(request.mock.calls.filter(([url]) => url.includes("groq"))).toHaveLength(2);
@@ -123,10 +123,10 @@ describe("fleet resilience", () => {
   it("reports an interrupted stream instead of marking partial text complete", async () => {
     vi.stubEnv("GEMINI_API_KEY", "gemini-test");
     vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream({
-      start(controller) { controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"partial"}}]}\n')); },
+      start(controller) { controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"partial"}}]}\n\n')); },
       pull(controller) { controller.error(new Error("disconnected")); },
     }))));
-    const collect = async () => { for await (const _ of fleetStream({ messages: [], task: "general", maxTokens: 100, signal: new AbortController().signal })) {} };
+    const collect = async () => { for await (const _ of fleetStream({ messages: [{ role: "user", content: "A general task" }], task: "general", maxTokens: 100, signal: new AbortController().signal })) {} };
     await expect(collect()).rejects.toThrow("partial answer is incomplete");
   });
   it("does not let an older document override the latest public comparison", () => {
@@ -142,5 +142,69 @@ describe("router brain", () => {
   it("keeps plain Telugu chat on the Telugu path", () => expect(ask("ela unnav ra")).toBe("telugu"));
   it("lets short follow-ups inherit the conversation topic", () => {
     expect(classifyTask([{ role: "user", content: "build a todo app in react" }, { role: "assistant", content: "..." }, { role: "user", content: "make it faster" }])).toBe("code");
+  });
+});
+
+
+describe("inference contract and terminal behavior", () => {
+  const collect = async (task: "general" | "reasoning" = "general") => {
+    let answer = "";
+    for await (const delta of fleetStream({ task, messages: [{ role: "user", content: "A general task" }], maxTokens: 100, signal: new AbortController().signal })) answer += delta;
+    return answer;
+  };
+  const event = (text: string, finish: string | null = "stop") => new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: text }, finish_reason: finish }] })}\n\ndata: [DONE]\n\n`);
+  it("rejects blank user input without any provider call", async () => {
+    const request = vi.fn(); vi.stubGlobal("fetch", request);
+    await expect((async () => { for await (const _ of fleetStream({ messages: [{ role: "user", content: " \n\t" }], maxTokens: 100, signal: new AbortController().signal })) {} })()).rejects.toThrow("enter a message");
+    expect(request).not.toHaveBeenCalled();
+  });
+  it.each(["content_filter", "refusal"])("does not route around a %s decision", async reason => {
+    vi.stubEnv("GROQ_API_KEY", "groq-test"); vi.stubEnv("GEMINI_API_KEY", "gemini-test");
+    const frame = reason === "refusal" ? { delta: { refusal: "declined" }, finish_reason: null } : { delta: {}, finish_reason: reason };
+    const request = vi.fn(async () => new Response(`data: ${JSON.stringify({ choices: [frame] })}\n\n`)); vi.stubGlobal("fetch", request);
+    await expect(collect()).rejects.toThrow("declined"); expect(request).toHaveBeenCalledOnce();
+  });
+  it("fails over malformed events before output without treating errors as empty success", async () => {
+    vi.stubEnv("GROQ_API_KEY", "groq-test"); vi.stubEnv("GEMINI_API_KEY", "gemini-test");
+    const request = vi.fn(async (url: string) => url.includes("groq") ? new Response('data: {"error":{"message":"upstream failed"}}\n\n') : event("recovered"));
+    vi.stubGlobal("fetch", request); expect(await collect()).toBe("recovered"); expect(request).toHaveBeenCalledTimes(2);
+  });
+  it("resumes a silently interrupted answer without dropping its prefix", async () => {
+    vi.stubEnv("GROQ_API_KEY", "groq-test"); vi.stubEnv("GEMINI_API_KEY", "gemini-test");
+    const request = vi.fn(async (url: string, _init: RequestInit) => url.includes("groq") ? new Response('data: {"choices":[{"delta":{"content":"First "}}]}\n\n') : event("second"));
+    vi.stubGlobal("fetch", request); expect(await collect()).toBe("First second");
+    const body = JSON.parse(String(request.mock.calls[1]?.[1].body));
+    expect(body.messages.at(-2)).toEqual({ role: "assistant", content: "First " });
+  });
+  it("continues output limits on the same model with the generated prefix", async () => {
+    vi.stubEnv("GROQ_API_KEY", "groq-test");
+    const request = vi.fn(async (_url: string, _init: RequestInit) => request.mock.calls.length === 1 ? event("First ", "length") : event("second"));
+    vi.stubGlobal("fetch", request); expect(await collect()).toBe("First second"); expect(request).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(request.mock.calls[1]?.[1].body)).messages.at(-2).content).toBe("First ");
+  });
+  it("never marks an answer complete after exhausting bounded continuation", async () => {
+    vi.stubEnv("GROQ_API_KEY", "groq-test"); vi.stubEnv("GEMINI_API_KEY", "gemini-test");
+    const request = vi.fn(async () => event("More ", "length")); vi.stubGlobal("fetch", request);
+    await expect(collect()).rejects.toThrow("output limit"); expect(request).toHaveBeenCalledTimes(3);
+  });
+  it("does not mark a failed continuation complete and resumes on a backup", async () => {
+    vi.stubEnv("GROQ_API_KEY", "groq-test"); vi.stubEnv("GEMINI_API_KEY", "gemini-test");
+    const request = vi.fn(async (url: string) => url.includes("googleapis") ? event("second") : request.mock.calls.length === 1 ? event("First ", "length") : new Response("quota", { status: 429 }));
+    vi.stubGlobal("fetch", request); expect(await collect()).toBe("First second"); expect(request).toHaveBeenCalledTimes(3);
+  });
+  it("shares model cooldowns with independent research calls", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "gemini-test"); vi.stubEnv("GROQ_API_KEY", "groq-test");
+    const request = vi.fn(async (url: string) => url.includes("googleapis") ? new Response("quota", { status: 429 }) : event("backup"));
+    vi.stubGlobal("fetch", request); await collect("reasoning");
+    request.mockImplementation(async () => new Response(JSON.stringify({ choices: [{ message: { content: "review" } }] })));
+    await fleetMashup("A public question", new AbortController().signal);
+    expect(request.mock.calls.filter(([url]) => url.includes("googleapis"))).toHaveLength(1);
+  });
+  it("honors explicit cancellation without starting a fallback", async () => {
+    vi.stubEnv("GROQ_API_KEY", "groq-test"); vi.stubEnv("GEMINI_API_KEY", "gemini-test");
+    const ctl = new AbortController();
+    const request = vi.fn(async () => { ctl.abort(); throw new DOMException("cancelled", "AbortError"); }); vi.stubGlobal("fetch", request);
+    await expect((async () => { for await (const _ of fleetStream({ messages: [{ role: "user", content: "A general task" }], task: "general", maxTokens: 100, signal: ctl.signal })) {} })()).rejects.toThrow("cancelled");
+    expect(request).toHaveBeenCalledOnce();
   });
 });

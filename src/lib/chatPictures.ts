@@ -1,4 +1,5 @@
 import { wantsLivePage } from "./chatIntent";
+import { excludesAnswerPictures, isTextComposition } from "./auraRequestPolicy";
 
 export type WebPicture = { url: string; description: string };
 
@@ -15,7 +16,7 @@ export function requestsImageGeneration(query: string): boolean {
 
 /** Only public visual topics, never generated artwork or interactive app requests. */
 export function wantsWebPictures(query: string): boolean {
-  if (wantsLivePage(query) || requestsImageGeneration(query) || /\b(no images|without images|text only)\b|బొమ్మలు\s*వద్దు|చిత్రాలు\s*వద్దు/i.test(query)) return false;
+  if (wantsLivePage(query) || requestsImageGeneration(query) || excludesAnswerPictures(query) || isTextComposition(query)) return false;
   if (/\b(build|code|app|calculator|program|script|function|api)\b|యాప్|కోడ్/i.test(query)) return false;
   if (/\b(write|translate|rewrite|summari[sz]e|email|letter|essay|poem|story|advice|should i|tips|improve|fix|debug|price|stock|calculate|solve|percent|formula|meaning of the word|synonym|grammar|opinion|feel|sad|stress)\b|అనువదించు|రాయి|రాసి|సలహా|లెక్క|ధర|బాధ/i.test(query) || /\d\s*[-+*/x×÷%^=]\s*\d|\d\s*%/.test(query)) return false;
   const q = query.trim();

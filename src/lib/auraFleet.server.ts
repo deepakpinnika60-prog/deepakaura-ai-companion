@@ -8,6 +8,8 @@ import { isTeluguOrTanglish } from "@/lib/teluguDetect";
 import { privateReasoningFilter } from "@/lib/chatArtifacts";
 import { taskSampling } from "@/lib/chatFoundations";
 import { wantsLivePage } from "@/lib/chatIntent";
+import { InferenceContractError, inferenceCooldownKey, readInferenceEvents, validateInferenceInput } from "@/lib/auraInference";
+import { isTextComposition } from "@/lib/auraRequestPolicy";
 
 export type FleetMsg = { role: string; content: unknown };
 export type Task = "telugu" | "vision" | "code" | "reasoning" | "general" | "document" | "creative" | "data";
@@ -124,6 +126,7 @@ function intentOf(l: string): Task | null {
   if (/\b(compare|versus|vs|features|release|version)\b/.test(l) && !/\b(write|generate|implement|debug|fix)\b/.test(l)) return "reasoning";
   if (/```|\b(code|function|bug|error|debug|react|python|javascript|typescript|html|css|sql|api|compile|app|component|script|program)\b/.test(l)) return "code";
   if (/\b(json|csv|extract|table|schema|parse|structured)\b/.test(l)) return "data";
+  if (isTextComposition(l)) return "creative";
   if (/\b(story|poem|essay|article|blog|caption|email draft|write an? (email|letter|post)|lyrics|script for|kavitha|katha)\b/.test(l)) return "creative";
   if (/\b(prove|solve|calculate|derive|equation|integral|probability|why|explain step|reason|logic|puzzle|analy[sz]e)\b|\d+\s*[-+*/^]\s*\d+/.test(l)) return "reasoning";
   return null;
@@ -185,6 +188,8 @@ export async function* fleetStream(opts: {
   onModel?: (info: { provider: string; model: string }) => void;
   jsonOutput?: boolean;
 }): AsyncGenerator<string> {
+  opts.signal.throwIfAborted();
+  validateInferenceInput(opts.messages, opts.maxTokens);
   const tier = opts.tier ?? "ultra";
   const task = opts.task ?? classifyTask(opts.messages);
   const vision = task === "vision";
@@ -206,24 +211,24 @@ export async function* fleetStream(opts: {
     if (!p || (carried && id === "crowllm")) continue;
     const key = p.key(task, tier);
     const url = p.url(tier);
-    const cooldownKey = `${tier}:${id}:${task === "code" ? "coder" : "chat"}:${model}`;
+    const cooldownKey = inferenceCooldownKey(tier, id, model, task === "code");
     if ((cooldowns.get(cooldownKey) ?? 0) > Date.now()) continue;
     if (!key || !url) continue;
     const ctl = new AbortController();
     opts.signal.throwIfAborted();
-    const onAbort = () => ctl.abort();
+    const onAbort = () => ctl.abort(opts.signal.reason);
     opts.signal.addEventListener("abort", onAbort);
     const firstByte = setTimeout(() => ctl.abort(), id === "crowllm" ? 20_000 : task === "code" ? 15000 : 8000);
     const deadline = setTimeout(() => ctl.abort(), opts.deadlineMs ?? (opts.thinking ? 90_000 : 60_000));
     let emitted = false;
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     let soFar = "";
+    const started = Date.now();
+    let firstMs: number | null = null;
+    let parts = 0;
     try {
       // A reply cut off by max_tokens is continued on the same provider (at most twice) instead of silently ending mid-sentence.
       let rejected = false;
-      const started = Date.now();
-      let firstMs: number | null = null;
-      let parts = 0;
       for (let part = 0; part < 3; part++) {
         const prefix = carried + soFar;
         const msgs = id === "crowllm" ? crowMessages : !prefix ? flat : [...flat, { role: "assistant", content: prefix }, { role: "user", content: "Continue exactly where you stopped. Do not repeat anything or add any preface." }];
@@ -243,40 +248,34 @@ export async function* fleetStream(opts: {
           break;
         }
         reader = res.body.getReader();
-        const dec = new TextDecoder();
-        let buf = "";
         let finish = "";
+        const previousLength = soFar.length;
         const filterReasoning = privateReasoningFilter();
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buf += dec.decode(value, { stream: true });
-          const lines = buf.split("\n");
-          buf = lines.pop() ?? "";
-          for (const line of lines) {
-            const t = line.trim();
-            if (!t.startsWith("data:")) continue;
-            const data = t.slice(5).trim();
-            if (data === "[DONE]") continue;
-            try {
-              const j = JSON.parse(data) as { choices?: Array<{ delta?: { content?: string }; finish_reason?: string | null }> };
-              const fr = j.choices?.[0]?.finish_reason;
-              if (fr) finish = fr;
-              const d = filterReasoning(j.choices?.[0]?.delta?.content ?? "");
-              if (!d) continue;
-              if (!emitted) { emitted = true; firstMs = Date.now() - started; clearTimeout(firstByte); opts.onModel?.({ provider: id, model }); }
-              soFar += d;
-              yield d;
-            } catch {
-              /* partial line */
-            }
-          }
+        for await (const event of readInferenceEvents(reader)) {
+          if (event.finish) finish = event.finish;
+          const d = filterReasoning(event.text);
+          if (!d) continue;
+          if (!emitted) { emitted = true; firstMs = Date.now() - started; clearTimeout(firstByte); opts.onModel?.({ provider: id, model }); }
+          soFar += d;
+          yield d;
         }
         const tail = filterReasoning("", true);
-        if (tail) { emitted = true; soFar += tail; yield tail; }
+        if (tail) {
+          if (!emitted) { emitted = true; firstMs = Date.now() - started; clearTimeout(firstByte); opts.onModel?.({ provider: id, model }); }
+          soFar += tail; yield tail;
+        }
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
         reader = undefined;
         parts = part;
-        if (!emitted || finish !== "length" || id === "crowllm" || opts.signal.aborted) break;
+        if (part > 0 && soFar.length === previousLength) throw new Error("Response continuation was empty.");
+        if (finish === "length" && (part === 2 || id === "crowllm")) throw new InferenceContractError("truncated", "Response reached its output limit. The partial answer is incomplete; ask to continue.");
+        if (!emitted || finish !== "length" || opts.signal.aborted) break;
+      }
+      if (rejected && emitted) {
+        carried += soFar;
+        logAttempt({ tier, task, provider: id, model, outcome: "interrupted", firstMs, totalMs: Date.now() - started, continuations: parts });
+        continue;
       }
       if (emitted) { logAttempt({ tier, task, provider: id, model, outcome: carried ? "resumed" : "ok", firstMs, totalMs: Date.now() - started, continuations: parts }); return; }
       logAttempt({ tier, task, provider: id, model, outcome: rejected ? "rejected" : "empty", firstMs: null, totalMs: Date.now() - started, continuations: 0 });
@@ -284,14 +283,19 @@ export async function* fleetStream(opts: {
       cooldowns.set(cooldownKey, Date.now() + 15_000);
     } catch (err) {
       if (opts.signal.aborted) throw err;
+      if (err instanceof InferenceContractError && (err.code === "refusal" || err.code === "truncated")) {
+        logAttempt({ tier, task, provider: id, model, outcome: err.code, firstMs, totalMs: Date.now() - started, continuations: parts });
+        throw err;
+      }
       console.warn(`[fleet] ${id} failed`, err instanceof Error ? err.message : err);
       cooldowns.set(cooldownKey, Date.now() + 15_000);
-      logAttempt({ tier, task, provider: id, model, outcome: emitted ? "interrupted" : "failed", firstMs: null, totalMs: 0, continuations: 0 });
+      logAttempt({ tier, task, provider: id, model, outcome: emitted ? "interrupted" : "failed", firstMs, totalMs: Date.now() - started, continuations: parts });
       if (emitted) { carried += soFar; emitted = false; }
       if (carried && id === "crowllm") throw new Error("Response interrupted. Please retry; the partial answer is incomplete.");
     } finally {
       clearTimeout(deadline);
       await reader?.cancel().catch(() => {});
+      reader?.releaseLock();
       clearTimeout(firstByte);
       opts.signal.removeEventListener("abort", onAbort);
     }
@@ -329,7 +333,7 @@ const LENSES = [
  */
 export async function fleetMashup(query: string, signal: AbortSignal, tier: "lite" | "ultra" = "ultra"): Promise<{ lens: string; provider: string; text: string }[]> {
   signal.throwIfAborted();
-  const ids = ORDER.reasoning.filter((id) => PROVIDERS[id]?.key("reasoning", tier) && PROVIDERS[id]?.url(tier) && (cooldowns.get(`${tier}:${id}:${PROVIDERS[id]?.model("reasoning")}`) ?? 0) <= Date.now());
+  const ids = ORDER.reasoning.filter((id) => PROVIDERS[id]?.key("reasoning", tier) && PROVIDERS[id]?.url(tier) && (cooldowns.get(inferenceCooldownKey(tier, id, PROVIDERS[id]?.model("reasoning") ?? "")) ?? 0) <= Date.now());
   if (ids.length === 0) return [];
   const jobs = LENSES.slice(0, Math.min(3, ids.length)).map(async (l, i) => {
     const id = ids[i];
@@ -356,7 +360,12 @@ export async function fleetMashup(query: string, signal: AbortSignal, tier: "lit
           ],
         }),
       });
-      if (!res.ok) { const delay = cooldownMs(res.status, res.headers.get("Retry-After")); if (delay) cooldowns.set(`${tier}:${id}:${p.model("reasoning")}`, Date.now()+delay); return null; }
+      if (!res.ok) {
+        const delay = cooldownMs(res.status, res.headers.get("Retry-After"));
+        if (delay) cooldowns.set(inferenceCooldownKey(tier, id ?? p.id, p.model("reasoning")), Date.now()+delay);
+        await res.body?.cancel().catch(() => {});
+        return null;
+      }
       const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
       const out = (j.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
       return out ? { lens: l.lens, provider: id, text: out.slice(0, 1800) } : null;

@@ -1,4 +1,9 @@
 # Tasks
+- [x] Core foundation: researched training/runtime boundaries; evidence-based hierarchy and release ledger in .lovable/reviews/aura-core-foundation.md; no frontier-parity or cost guarantees.
+- [x] Core inference: typed input/SSE contracts, terminal refusals/truncation, preserved partial answers, shared model cooldowns; providers/credentials retained.
+- [x] Core verification: adversarial regressions, full suite, signed-in English/Tenglish streaming, saved-chat readback and mobile inspection; corrected unnecessary research/media work and first-second silence gate.
+- [ ] Core ML training/serving: needs licensed datasets, an explicit training objective, GPU compute and deployment configuration; hosted API orchestration cannot change model weights, MoE, KV cache or speculative decoding.
+- [ ] Independent multilingual model-quality benchmark: requires a held-out, reviewed dataset and repeated real-provider grading; orchestration tests and two live replies do not establish frontier parity.
 - [x] Live Telugu regression: invalid voice-detection setting made Google reject every Live session; Voice Chat fallback was deleting low-confidence Telugu words; fixed with contract + regression tests.
 - [ ] Live real conversation: all three Gemini keys refuse Live sockets with quota exceeded (1011); needs Google billing/quota before Live can talk. Bug Detector reports it as critical until it passes.
 - [x] Bug Detector + Health + Controls in admin panel; 30-min scheduled checks; restored missing MAX/Web Operator schedules on this backend.

@@ -58,7 +58,7 @@ describe("fleet continuation", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
       bodies.push(String(init.body));
       if (url.includes("groq")) return new Response(new ReadableStream({
-        start(c) { c.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Part one "}}]}\n')); },
+        start(c) { c.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Part one "}}]}\n\n')); },
         pull(c) { c.error(new Error("disconnected")); },
       }));
       return new Response('data: {"choices":[{"delta":{"content":"part two"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n');

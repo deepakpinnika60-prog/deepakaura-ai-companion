@@ -3,10 +3,14 @@ import { tavilySearch } from "@/lib/tavily.server";
 import { needsGrounding, webSearch, type SearchResult } from "@/lib/websearch.server";
 import { wantsLivePage } from "@/lib/chatIntent";
 import { visualSearchQuery, wantsWebPictures } from "@/lib/chatPictures";
+import { isTextComposition } from "@/lib/auraRequestPolicy";
 
 export const SEARCH_LIMIT = 2;
 export function researchNeeded(query: string, enabled: boolean) {
+  if (!enabled) return false;
   if (wantsLivePage(query)) return false;
+  // Writing an original message is not factual retrieval; retain searches for explicitly fresh content.
+  if (isTextComposition(query) && !needsGrounding(query)) return false;
   if (!/\b(search|web|latest|current|today)\b/i.test(query) && /\d/.test(query) && /\b(arithmetic|calculate|percent|discount|multiply|sum|equation)\b/i.test(query)) return false;
   return enabled && (wantsWebPictures(query) || needsGrounding(query) || /\b(compare|versus|vs|verify|fact.?check|research|share price|latest|today|current|ippudu|ivala|taaja)\b|షేర్.*(?:ధర|ప్రైస్)|ధర ఎంత|తాజా|నేటి|ఈరోజు|ప్రస్తుతం|పోల్చు|నిజమా/i.test(query));
 }

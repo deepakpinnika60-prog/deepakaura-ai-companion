@@ -45,15 +45,27 @@ describe("independent audio-only fallback", () => {
   it("talking over AURA keeps the user's words: the next recording starts as speech", () => {
     const h = harness();
     vi.stubGlobal("MediaRecorder", class { static isTypeSupported() { return true; } state = "inactive"; mimeType = "audio/webm"; ondataavailable = () => {}; onstop = () => {}; onerror = () => {}; start() { this.state = "recording"; } stop() { this.state = "inactive"; } });
-    const inner = h.session as unknown as { stream: object; bargedAt: number; voiced: boolean; listen: () => void };
+    const inner = h.session as unknown as { stream: object; bargedAt: number | null; voiced: boolean; listen: () => void };
     inner.stream = { getTracks: () => [], getAudioTracks: () => [] };
     inner.bargedAt = performance.now();
     inner.listen();
     expect(inner.voiced).toBe(true);
-    inner.bargedAt = 0;
+    inner.bargedAt = null;
     (h.session as unknown as { recorder: null }).recorder = null;
     inner.listen();
     expect(inner.voiced).toBe(false);
+    h.session.close();
+  });
+  it.each([{ now: 0, barge: null, voiced: false }, { now: 100, barge: null, voiced: false }, { now: 100, barge: 0, voiced: true }, { now: 2000, barge: 100, voiced: false }, { now: 100, barge: 200, voiced: false }])("consumes only real recent interruption state: %j", ({ now, barge, voiced }) => {
+    const h = harness();
+    vi.spyOn(performance, "now").mockReturnValue(now);
+    vi.stubGlobal("MediaRecorder", class { static isTypeSupported() { return true; } state = "inactive"; mimeType = "audio/webm"; start() { this.state = "recording"; } stop() { this.state = "inactive"; } });
+    const inner = h.session as unknown as { stream: object; bargedAt: number | null; voiced: boolean; listen: () => void };
+    inner.stream = { getTracks: () => [], getAudioTracks: () => [] };
+    inner.bargedAt = barge; inner.listen();
+    expect(inner.voiced).toBe(voiced);
+    expect(inner.bargedAt).toBeNull();
+    inner.listen(); expect(inner.voiced).toBe(false);
     h.session.close();
   });
 });

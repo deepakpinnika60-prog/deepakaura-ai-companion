@@ -16,7 +16,7 @@ export class AuraVoiceFallback {
   private lastVoice = 0;
   private startedAt = 0;
   /** When the user talked over AURA: the next recording starts already voiced so their words are kept. */
-  private bargedAt = 0;
+  private bargedAt: number | null = null;
   private frame = 0;
   private busy = false;
   private activity = new VoiceActivity();
@@ -63,7 +63,10 @@ export class AuraVoiceFallback {
   private listen() {
     if (this.closed || !this.enabled || !this.stream || this.busy) return;
     this.startedAt = performance.now();
-    this.chunks = []; this.voiced = this.startedAt - this.bargedAt < 1000; this.lastVoice = this.voiced ? this.startedAt : 0; this.bargedAt = 0;
+    this.chunks = [];
+    this.voiced = this.bargedAt !== null && this.startedAt >= this.bargedAt && this.startedAt - this.bargedAt < 1000;
+    this.lastVoice = this.voiced ? this.startedAt : 0;
+    this.bargedAt = null;
     const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find(type => MediaRecorder.isTypeSupported(type));
     const recorder = new MediaRecorder(this.stream, mimeType ? { mimeType } : {});
     this.recorder = recorder;
