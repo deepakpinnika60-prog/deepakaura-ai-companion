@@ -45,3 +45,4 @@
 - In-room Meetings use authenticated multilingual STT, continuous audio-only capture and a bounded ordered queue; final audio and transcription drain before notes, silence sends nothing, unmount cancels late writes, and recording acquires no camera.
 - Meeting cloud hydration preserves concurrent edits/recordings and deletions; pause explicitly saves the drained transcript and marks synced only after successful writes, avoiding silent local-only success.
 - Admin functions share requireAuraAdmin after authenticated middleware; protected has_role rows grant delegated administration and the existing owner verified-email access remains compatible, never user metadata.
+- Deep-thinking reasoning goes through auraDeliberation (budgeted parallel paths, majority vote, strict JSON per-step verification, one backtrack repair); malformed verifier output counts as unchecked, never a pass — a single sampled answer can't catch its own errors.

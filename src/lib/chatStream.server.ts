@@ -107,11 +107,20 @@ export function streamChatResponse(opts: {
         if (task === "code" || needsAnswerReview(question, task, opts.thinking === true, []) || (task === "reasoning" && /\d\s*[-+*/^×÷%]\s*\d|\b(calculate|compute|solve|how (many|much)|percent|equation|integral|derive)\b|లెక్క/i.test(question))) {
           // Stage 3: draft silently, verify with an independent pass, then show.
           let draft = "";
-          for await (const t of stream) draft += t;
+          // Deep reasoning: multi-path deliberation (self-consistency + per-step verification + backtracking).
+          const deliberative = opts.thinking === true && !opts.appBuild && task === "reasoning";
+          let preVerified = false;
+          if (deliberative) {
+            const { deliberate } = await import("./auraDeliberation.server");
+            const result = await deliberate({ question, messages: safe, task, tier: opts.tier, maxTokens: opts.maxTokens, signal, onStatus: text => send({ type: "status", text }) });
+            send({ type: "deliberation", outcome: result.outcome, candidates: result.candidates, agreement: result.vote.agreement, processScore: result.processScore });
+            draft = result.answer;
+            preVerified = result.outcome === "consensus" || result.outcome === "process-verified";
+          } else for await (const t of stream) draft += t;
           if (draft.trim()) {
             const issues = task === "code" ? [...checkCode(draft), ...livePageIssues(question, draft)] : checkMath(draft);
             let answer = draft;
-            if (opts.appBuild || needsAnswerReview(question, task, opts.thinking === true, issues)) {
+            if (opts.appBuild || (!(preVerified && !issues.length) && needsAnswerReview(question, task, opts.thinking === true, issues))) {
               send({ type: "status", text: task === "code" ? "Checking generated code…" : "Checking the answer…" });
               const checked = await verify({ question, draft, issues, signal, tier: opts.tier, task, evidence: appContract || prepared?.context || "", ...(opts.appBuild ? { appBuild: true } : {}) });
               answer = checked.answer;
