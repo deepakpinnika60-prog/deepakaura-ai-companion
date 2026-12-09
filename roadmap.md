@@ -1,8 +1,8 @@
 # Tasks
-- [ ] Foundation re-verification: run current adversarial/full regressions and authenticated real-chat readback; inspect recent Bug Detector reports.
-- [ ] Agentic brain: integrate bounded plan/retrieve/verify workflow with cancellation, deadlines and evidence contracts; no duplicate execution or fabricated verification.
-- [ ] Hosted compute only: remove stale hardcoded GPU probing; improve bounded existing-provider execution. Owner explicitly rejected GPU provisioning/training.
-- [ ] Recent bug reports: reproduce actionable findings, fix root causes with regressions, and rerun health checks without marking external quota failures resolved.
+- [x] Foundation re-verification: 657 tests pass, 2 existing tests skipped; real authenticated research/English/Tenglish chat and saved readback verified; recent detector findings inspected.
+- [x] Agentic research brain: integrated bounded LangGraph retrieve/assess/finalize workflow with cancellation, deadlines, evidence gaps and reserved two-search budget; no fabricated verification.
+- [x] Hosted compute only: removed GPU tunnel/chat/probe dependency; existing-provider calls enforce cancellation and completion. Owner explicitly rejected GPU provisioning/training.
+- [x] Recent bug reports inspected: real scan HTTP 200 in 10.9s, 11/12 checks pass; bounded check execution, strict completion and all-key Live readiness implemented. Historical cron 500 not marked resolved until published schedule verification; Live quota remains open.
 - [x] Core foundation: researched training/runtime boundaries; evidence-based hierarchy and release ledger in .lovable/reviews/aura-core-foundation.md; no frontier-parity or cost guarantees.
 - [x] Core inference: typed input/SSE contracts, terminal refusals/truncation, preserved partial answers, shared model cooldowns; providers/credentials retained.
 - [x] Core verification: adversarial regressions, full suite, signed-in English/Tenglish streaming, saved-chat readback and mobile inspection; corrected unnecessary research/media work and first-second silence gate.
@@ -20,7 +20,7 @@
 - [ ] Live generated-app verification across unrelated prompts: blocked by dedicated coding service HTTP 429 and fallback model HTTP 404. Controlled-provider pipeline repair and real private cloud write/reload readback passed; not AI output certification.
 - [x] App planning, independent review, isolated startup checks, one repair, native-dialog rejection, private cloud data bridge; signed-in cloud CRUD/readback tested (generated app required manual repair).
 - [x] Dedicated-coder per-model quota fallback with separate coding/chat cooldowns; ordinary chatbot credentials remain protected.
-- [x] Record a truthful remaining-requirements and verification ledger; audit coverage is partial, not repository-wide certification; MAX untouched.
+- [x] Record a truthful remaining-requirements and verification ledger; audit coverage is partial, not repository-wide certification. MAX completion now requires all steps; real standalone writer/reviewer result and saved readback verified.
 - [x] App builder: expert brief (full-scale apps, games with canvas loops, real photos, responsive, saved data), bigger output budget, in-app AURA AI/web search/photos bridge, redesigned My Apps with live thumbnails and starters.
 - [x] Chat: explanations stream live; truncated answers continue; Ultra no longer defaults to the 3B model; AURA explains its own features when asked.
 - [x] AURA Live: Google Search for current facts.
