@@ -2,15 +2,8 @@ import { describe, it, expect } from "vitest";
 import { instantAnswer, scrub, createScrubber } from "./bujjiCore.server";
 
 describe("bujji core", () => {
-  it("answers greetings instantly", () => {
-    expect(instantAnswer("hi")).toContain("AURA");
-  });
-  it("answers founder question with Deepak", () => {
-    expect(instantAnswer("who built you?")).toContain("Deepak");
-  });
-  it("escalates real questions", () => {
-    expect(instantAnswer("explain quantum entanglement")).toBeNull();
-    expect(instantAnswer("hi, solve 2x+3=7")).toBeNull();
+  it("never answers conversation from templates", () => {
+    for (const q of ["hi", "who built you?", "ela unnav bro", "explain quantum entanglement"]) expect(instantAnswer(q)).toBeNull();
   });
   it("scrubs provider leaks", () => {
     expect(scrub("I am Gemini, here to help")).toBe("I'm AURA, here to help");

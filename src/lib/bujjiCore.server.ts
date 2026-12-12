@@ -9,49 +9,8 @@
  *  - scrub(): removes provider self-identification leaks from engine output.
  */
 
-type Lang = "te" | "tanglish" | "en";
-
-function detectLang(q: string): Lang {
-  if (/[\u0C00-\u0C7F]/.test(q)) return "te";
-  if (/\b(enti|eanti|ela|nuvvu|nenu|cheppu|chey|unnav|evaru|ra|bro|em|kada|ledu|undi)\b/i.test(q)) return "tanglish";
-  return "en";
-}
-
-const A: Record<string, Record<Lang, string>> = {
-  greet: {
-    te: "నమస్తే! 👋 నేను AURA. చదువు, కోడింగ్, రీసెర్చ్, ఇమేజెస్, ఫైల్స్ — ఏదైనా అడగండి.",
-    tanglish: "Hi! 👋 Nenu AURA. Study, coding, research, images, files — emaina adugu, help chesta.",
-    en: "Hi! 👋 I'm AURA. Ask me anything — study, coding, research, images or files.",
-  },
-  who: {
-    te: "నేను **AURA** — విద్యార్థుల కోసం తయారైన ఆల్-ఇన్-వన్ AI అసిస్టెంట్. ఎన్నో AI ఇంజిన్లను కలిపి ప్రతి పనికి బెస్ట్ దాన్ని వాడతాను.",
-    tanglish: "Nenu **AURA** — students kosam build chesina all-in-one AI assistant. Chala AI engines ni combine chesi, prathi pani ki best di vadatha.",
-    en: "I'm **AURA** — a student-first, all-in-one AI assistant. I combine several AI engines and pick the best one for each task.",
-  },
-  founder: {
-    te: "AURA ని **దీపక్** ఒక్కరే (సోలో ఫౌండర్) ఎంతో కష్టపడి నిర్మిస్తున్నారు. 💙",
-    tanglish: "AURA ni **Deepak** solo founder ga chala kashtapadi build chestunnaru. 💙",
-    en: "AURA is built by **Deepak**, its solo founder, with a lot of hard work. 💙",
-  },
-  platforms: {
-    te: "AURAలో చాట్, Canvas, Projects, MAX, Meetings, Live ఉన్నాయి. Studio, ఫోన్ GUI కంట్రోల్ తొలగించబడ్డాయి.",
-    tanglish: "AURA lo chat, Canvas, Projects, MAX, Meetings, Live unnayi. Studio, phone GUI control retire chesam.",
-    en: "AURA includes chat, Canvas, Projects, MAX, Meetings and Live. Studio and phone GUI control have been retired.",
-  },
-};
-
-const RULES: [RegExp, string][] = [
-  [/^(hi+|hello+|hey+|hii+|namaste|namaskaram|నమస్తే|హాయ్|yo|sup)[\s!.?👋]*$/i, "greet"],
-  [/^(who are you|what are you|what is aura|nuvvu evaru|nuvvu? (evaru|enti|eanti)|aura (ante )?(enti|eanti)|నువ్వు ఎవరు|aura అంటే ఏంటి)[\s?!.]*$/i, "who"],
-  [/^(who (made|built|created|developed) (you|aura)|your (founder|creator)|aura founder|ninnu (evaru )?(create|build|tayaru) chesindi evaru|ninnu evaru (create|build) chesaru)[\s?!.]*$/i, "founder"],
-  [/^(aura (app|apps|platforms?)|where (can i|to) (use|download) aura|aura (download|play ?store|studio) (ekkada|where)?)[\s?!.]*$/i, "platforms"],
-];
-
-/** Returns an instant answer for short known questions, otherwise null (escalate). */
-export function instantAnswer(question: string): string | null {
-  const q = question.trim();
-  if (!q || q.length > 60) return null;
-  for (const [re, key] of RULES) if (re.test(q)) return A[key][detectLang(q)];
+/** Conversation is never answered from templates; the model replies to every message. */
+export function instantAnswer(_question: string): string | null {
   return null;
 }
 

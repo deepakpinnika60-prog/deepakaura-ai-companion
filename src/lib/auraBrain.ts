@@ -23,28 +23,7 @@ export function localAnswer(raw: string): string | null {
   const s = q.toLowerCase().replace(/[?!.]+$/, "").replace(/\b(bro|ra|anna|please|pls|right now|in india|currently)\b/g, " ").replace(/\s+/g, " ").trim();
   const te = isTelugu(q);
 
-  // Greetings
-  if (/^(hi|hello|hey|hii+|namaste|namaskaram|హాయ్|హలో|నమస్తే|నమస్కారం)( aura)?$/.test(s))
-    return te ? "నమస్కారం! నేను AURA. మీకు ఈ రోజు ఎలా సహాయం చేయగలను?" : "Hello! I'm AURA. How can I help you today?";
-  if (/^(good (morning|afternoon|evening|night)|gm|gn)$/.test(s))
-    return te ? "శుభోదయం! మీకు ఏం కావాలో చెప్పండి." : `${q.replace(/^\w/, (c) => c.toUpperCase())}! What can I do for you?`;
-  if (/^(how are you|ela unnav|ela unnavu|ఎలా ఉన్నావ్|ఎలా ఉన్నారు)/.test(s))
-    return te ? "నేను బాగున్నాను, ధన్యవాదాలు! మీకు ఏం సహాయం కావాలి?" : "I'm doing great, thanks! What can I help you with?";
-  if (/^(thanks|thank you|thx|ty|dhanyavadalu|ధన్యవాదాలు|థాంక్యూ|tq)( aura)?$/.test(s))
-    return te ? "సంతోషం! ఇంకేమైనా కావాలంటే అడగండి." : "You're welcome! Ask anytime.";
-  if (/^(bye|goodbye|see you|tata)$/.test(s)) return te ? "సరే, మళ్ళీ కలుద్దాం!" : "Goodbye! See you soon.";
-
-  // Identity
-  if (/(who (are|r) you|what is your name|your name|nuvvu evaru|nee peru|నువ్వు ఎవరు|నీ పేరు)/.test(s))
-    return te
-      ? "నేను AURA — దీపక్ తయారుచేసిన AI సహాయకుడిని. చాట్, వాయిస్, కోడింగ్, చదువు, పరిశోధన, Canvasలో సహాయం చేస్తాను."
-      : "I'm AURA, an AI assistant created by Deepak. I help with chat, voice, coding, study, research and interactive Canvas artifacts.";
-  if (/(who (made|created|built) you|your (creator|owner)|ninnu evaru|నిన్ను ఎవరు|who is deepak|deepak evaru)/.test(s))
-    return te ? "నన్ను దీపక్ తయారుచేశారు. ఆయనే AURA సృష్టికర్త." : "I was created by Deepak, the founder of AURA.";
-  if (/(what can you do|your features|em cheyagalav|eam cheyagalav|ఏం చేయగలవు)/.test(s))
-    return te
-      ? "నేను చేయగలవి:\n- తెలుగు/ఇంగ్లీష్ చాట్ & వాయిస్\n- PDF, ఫోటోలు, కోడ్ విశ్లేషణ\n- చదువు: నోట్స్, సమ్మరీలు\n- Canvasలో ఇంటరాక్టివ్ యాప్‌లు, ప్రైవేట్ Projects\n- MAX, Meetings, Live ప్రత్యేక స్క్రీన్లు"
-      : "I can:\n- Chat and talk in English/Telugu\n- Read PDFs, images and code\n- Help you study with notes and summaries\n- Create interactive Canvas artifacts and private Projects\n- Use separate MAX, Meetings and Live screens";
+  // Conversation (greetings, feelings, identity) always goes to the model so replies stay human.
 
   // Time / date
   if (/^(what('s| is) the )?time( now)?$|time enta|టైమ్ ఎంత|samayam/.test(s)) {
