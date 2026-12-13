@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildRequest } from "./omniroute/formats.server";
+import type { ProviderConfig } from "./omniroute/providers.server";
 import { routeChatCompletion, checkProviders } from "./omniroute/router.server";
 import { resetHealth } from "./omniroute/health.server";
 vi.mock("./omniroute/providers.server", () => ({
@@ -11,6 +13,11 @@ afterEach(() => { resetHealth(); vi.unstubAllGlobals(); });
 const reply = (content: string, finish: string | null = "stop") => Response.json({ choices: [{ message: { content }, finish_reason: finish }] });
 const options = () => ({ messages: [{ role: "user" as const, content: "A general question" }], maxTokens: 100, signal: new AbortController().signal });
 describe("non-streaming route guardrails", () => {
+  it("caps non-streaming small-provider requests too", () => {
+    const provider: ProviderConfig = { id:"groq",label:"Groq",baseUrl:"https://example.org/v1",format:"openai",apiKey:"test",apiKeys:["test"],visionModel:"model",authHeader:"bearer",textModel:"model",utilityModel:"model",models:[] };
+    const request = buildRequest(provider,"model",options().messages,{maxTokens:8192});
+    expect(JSON.parse(String(request.init.body)).max_tokens).toBe(4096);
+  });
   it("fails over malformed responses but accepts only complete output", async () => {
     const request = vi.fn().mockResolvedValueOnce(reply("unconfirmed", null)).mockResolvedValueOnce(reply("complete")); vi.stubGlobal("fetch", request);
     expect((await routeChatCompletion(options())).content).toBe("complete"); expect(request).toHaveBeenCalledTimes(2);

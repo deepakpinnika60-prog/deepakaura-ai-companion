@@ -24,7 +24,8 @@ export function wantsWebPictures(query: string): boolean {
   if (!q || q.length > 400 || /^(hi|hii+|hello|hey|yo|thanks?|thank you|ok(ay)?|bye|good (morning|night|evening)|namaste|నమస్తే|హాయ్|థాంక్స్)\b[\s!.?]*$/i.test(q)) return false;
   if (/\b(how are you|who are you|your name|about you|about me|my (?:name|life|day)|i am|i'm|can you|will you|are you)\b|నువ్వు\s*ఎవరు|నీ\s*పేరు|ఎలా\s*ఉన్నావ్/i.test(q)) return false;
   // Any remaining real-world subject (object, place, person, animal, concept, event) gets visual grounding — no topic lists.
-  return /[\p{L}\p{M}]{3,}/u.test(q);
+  // Optional pictures need an actual descriptive request, not any three-letter utterance.
+  return /\b(explain|describe|what is|who was|who is|tell.*about|show|find)\b|గురించి|వివరించు|చరిత్ర|ఫోటో|చిత్రం/u.test(q.toLowerCase());
 }
 
 export function parseWebPictures(value: unknown): WebPicture[] {

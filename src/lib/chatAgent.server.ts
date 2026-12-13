@@ -16,7 +16,7 @@ export function researchNeeded(query: string, enabled: boolean) {
   // Writing an original message is not factual retrieval; retain searches for explicitly fresh content.
   if (isTextComposition(query) && !needsGrounding(query)) return false;
   if (!/\b(search|web|latest|current|today)\b/i.test(query) && /\d/.test(query) && /\b(arithmetic|calculate|percent|discount|multiply|sum|equation)\b/i.test(query)) return false;
-  return enabled && (wantsWebPictures(query) || needsGrounding(query) || /\b(compare|versus|vs|verify|fact.?check|research|share price|latest|today|current|ippudu|ivala|taaja)\b|షేర్.*(?:ధర|ప్రైస్)|ధర ఎంత|తాజా|నేటి|ఈరోజు|ప్రస్తుతం|పోల్చు|నిజమా/i.test(query));
+  return enabled && (needsGrounding(query) || /\b(show|find)\b.*\b(photo|picture|image)s?\b|ఫోటో|చిత్రం/i.test(query) || /\b(compare|versus|vs|verify|fact.?check|research|share price|latest|today|current|ippudu|ivala|taaja)\b|షేర్.*(?:ధర|ప్రైస్)|ధర ఎంత|తాజా|నేటి|ఈరోజు|ప్రస్తుతం|పోల్చు|నిజమా/i.test(query));
 }
 export function mergeSources(previous: SearchResult[], next: SearchResult[]) {
   const seen = new Set(previous.map(s => s.url));

@@ -12,7 +12,7 @@ export function memoryGraph(memories: string[]): MemoryEdge[] {
 
 /** One-hop graph recall uses only explicitly saved relationships, not guesses. */
 export function recallMemoryGraph(memories: string[], query: string, limit = 24): string[] {
-  memories = memories.filter(safeMemory);
+  memories = reconcileMemories(memories.filter(safeMemory));
   const edges = memoryGraph(memories);
   const normalized = query.toLowerCase();
   const seeds = edges.filter(e => normalized.includes(e.subject.toLowerCase()) || normalized.includes(e.object.toLowerCase()));
@@ -23,4 +23,24 @@ export function recallMemoryGraph(memories: string[], query: string, limit = 24)
 
 export function safeMemory(text: string): boolean {
   return text.length <= 400 && !/\b(password|otp|api.?key|access.?token|secret|credit.?card)\b|sk-[\w-]{10,}/i.test(text);
+}
+/** Resolve only explicit subject/relation slots; never guess conflicts in free prose. */
+export function reconcileMemories(memories: string[]): string[] {
+  const winners = new Map<string, { evidence: string; date: string }>();
+  for (const evidence of memories) {
+    const edge = memoryGraph([evidence])[0];
+    if (!edge) continue;
+    const key = `${edge.subject.toLowerCase()}|${edge.relation.toLowerCase()}`;
+    const date = parseMemory(evidence).date ?? "";
+    const previous = winners.get(key);
+    // Undated conflicts remain unresolved; dates, not array order, establish recency.
+    if (!previous || (date && (!previous.date || date > previous.date))) winners.set(key, { evidence, date });
+  }
+  return [...new Set(memories)].filter(evidence => {
+    const edge = memoryGraph([evidence])[0];
+    if (!edge) return true;
+    const winner = winners.get(`${edge.subject.toLowerCase()}|${edge.relation.toLowerCase()}`);
+    const date = parseMemory(evidence).date;
+    return !date || !winner?.date || date >= winner.date;
+  });
 }

@@ -1,3 +1,4 @@
+import { providerTokenBudget } from "./chatFoundations";
 /**
  * AURA Lite provider fleet — every free provider the user configured, all
  * spoken through OpenAI-compatible streaming. A task classifier picks the
@@ -237,7 +238,7 @@ export async function* fleetStream(opts: {
           method: "POST",
           signal: ctl.signal,
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-          body: JSON.stringify({ model, messages: msgs, stream: true, max_tokens: opts.maxTokens, ...taskSampling(task), ...(opts.jsonOutput ? { response_format: { type: "json_object" } } : {}), ...((id === "gemini" && model.startsWith("gemini-3")) || (id === "groq" && model.includes("gpt-oss")) ? { reasoning_effort: opts.thinking ? "high" : "low" } : {}) }),
+          body: JSON.stringify({ model, messages: msgs, stream: true, max_tokens: providerTokenBudget(id, model, opts.maxTokens), ...taskSampling(task), ...(opts.jsonOutput ? { response_format: { type: "json_object" } } : {}), ...((id === "gemini" && model.startsWith("gemini-3")) || (id === "groq" && model.includes("gpt-oss")) ? { reasoning_effort: opts.thinking ? "high" : "low" } : {}) }),
         });
         if (!res.ok || !res.body) {
           console.warn(`[fleet] ${id} ${res.status}`);

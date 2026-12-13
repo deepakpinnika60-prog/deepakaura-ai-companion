@@ -8,6 +8,7 @@
  * to reach every provider in the vendored catalog without a Node runtime.
  */
 
+import { providerTokenBudget } from "../chatFoundations";
 import type { ProviderConfig } from "./providers.server";
 
 export type ContentBlock =
@@ -170,9 +171,10 @@ export function buildRequest(
         ? claudeBody(qualifiedModel(provider, model), messages)
         : openAiBody(provider, model, messages);
   if (options.maxTokens) {
-    if (provider.format === "gemini") body.generationConfig = { maxOutputTokens: options.maxTokens };
-    else if (provider.format === "claude") body.max_tokens = options.maxTokens;
-    else body.max_tokens = options.maxTokens;
+    const maxTokens = providerTokenBudget(provider.id, model, options.maxTokens);
+    if (provider.format === "gemini") body.generationConfig = { maxOutputTokens: maxTokens };
+    else if (provider.format === "claude") body.max_tokens = maxTokens;
+    else body.max_tokens = maxTokens;
   }
   const { strippedParams } = stripUnsupportedParams(
     body as Record<string, unknown>,

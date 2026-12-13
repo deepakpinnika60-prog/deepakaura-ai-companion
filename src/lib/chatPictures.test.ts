@@ -22,7 +22,9 @@ describe("retrieved answer pictures", () => {
   it("decides on its own to show pictures for concrete subjects, like ChatGPT", () => {
     for (const q of ["Explain how the human heart works", "Who was APJ Abdul Kalam?", "తాజ్ మహల్ చరిత్ర చెప్పు", "కిరణజన్య సంయోగక్రియ వివరించు", "What is a tsunami?"]) expect(wantsWebPictures(q)).toBe(true);
     for (const q of ["Write an email to my boss", "What is 17% of 2450?", "Should I learn Python or Java?", "ఈ వాక్యాన్ని ఇంగ్లీష్ లోకి అనువదించు"]) expect(wantsWebPictures(q)).toBe(false);
-    for (const q of ["tell about house", "tiger", "laptop", "black hole"]) expect(wantsWebPictures(q)).toBe(true);
+    expect(wantsWebPictures("tell about house")).toBe(true);
+    // Bare entities are decided semantically by the authenticated gate, never by length.
+    for (const q of ["tiger", "laptop", "black hole", "bro", "sare", "hmm"]) expect(wantsWebPictures(q)).toBe(false);
     for (const q of ["hi", "how are you", "who are you"]) expect(wantsWebPictures(q)).toBe(false);
   });
   it("does not retrieve pictures for arithmetic, app building or text-only requests", () => {

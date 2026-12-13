@@ -2,7 +2,7 @@ import type { FleetMsg, Task } from "./auraFleet.server";
 
 /** Keep reusable instructions byte-identical; request data is always a suffix. */
 export function composeChatPrompt(core: string[], context: string[]) {
-  return [...core, ...context].filter(Boolean).join("\n\n");
+  return [...new Set(core.filter(Boolean)), ...context.filter(Boolean).map(s => s.slice(0, 16000))].join("\n\n");
 }
 
 export function taskSampling(task: Task): { temperature: number } {
@@ -25,4 +25,9 @@ export function contextualSearchQuery(query: string, messages: FleetMsg[]): stri
     return query.replace(new RegExp(REFERENCES.source, "gi"), topic).slice(0, 380);
   }
   return query;
+}
+/** Conservative per-attempt output limits; continuation still preserves long answers. */
+export function providerTokenBudget(provider: string, model: string, requested: number): number {
+  const cap = provider === "crowllm" ? 2048 : provider === "groq" || /(?:3b|7b|8b)/i.test(model) ? 4096 : 32768;
+  return Math.max(1, Math.min(cap, Math.floor(Number.isFinite(requested) ? requested : 4096)));
 }

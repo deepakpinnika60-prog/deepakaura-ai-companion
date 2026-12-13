@@ -1,5 +1,4 @@
 import { compressHistory } from "@/lib/memoryEngine";
-import { languageLock } from "@/lib/replyLanguage";
 import { VOICE_LANGUAGE_RULE, VOICE_STYLE_RULE } from "@/lib/voiceLanguage";
 import { readJson, BODY_LIMITS, capHistory } from "@/lib/requestGuard.server";
 import { createFileRoute } from "@tanstack/react-router";
@@ -32,30 +31,6 @@ const FILES_PROMPT = `FILES & CREATIVE OUTPUTS (when the user asks to CREATE / M
 - 3D model / 3D view: {"type":"model3d","title":"...","shape":"cube|sphere|torus|cone|cylinder|knot|solar|molecule","color":"#6366f1"} ; for molecules give "atoms":[{"el":"O","x":0,"y":0,"z":0},{"el":"H","x":0.76,"y":0.59,"z":0}] and "bonds":[[0,1]] with realistic geometry (Å); "solar" = solar system.
 Never say you cannot create files — you can, with these blocks.
 The block MUST be fenced as \`\`\`aura-ui.`;
-
-const INTELLIGENT_UI_PROMPT = `INTELLIGENT UI: views are fenced blocks with language "aura-ui" (NEVER "json") containing strict JSON. The app renders them as visuals; the user never sees the JSON.
-
-Choose a visual only when it genuinely helps or is requested. Do not force galleries, headings or cards for every explanation. Use accurate concrete Wikipedia titles for real-world reference pictures; code, logic and maths use diagrams/processflow without photos. For requested files use the file schemas. For interactive apps use a single complete HTML Canvas artifact, not a calculator slider widget. Prefer text for nuanced answers. Match the latest message's language and script.
-
-NEVER use a view for: greetings, small talk, emotional or personal conversations, opinions, one-line facts, yes/no questions, jokes, stories/poems/essays, translations, coding or debugging, website/app building, document summaries asked as text, voice mode, or when the user asks for plain text. If unsure, use plain text. Never force a view just to use one, and never use two views that show the same info. Allowed shapes:
-{"type":"tabs","title":"...","tabs":[{"label":"...","body":"..."}]}
-{"type":"cards","title":"...","items":[{"title":"...","body":"...","tag":"optional"}]}
-{"type":"table","title":"...","columns":["A","B"],"rows":[["x",1]]}
-{"type":"steps","title":"...","items":[{"title":"...","body":"..."}]}
-{"type":"bars","title":"...","unit":"%","items":[{"label":"...","value":42}]}
-{"type":"quiz","title":"...","questions":[{"q":"...","options":["a","b","c","d"],"answer":0,"explain":"..."}]}
-{"type":"compare","title":"...","items":[{"name":"...","tag":"optional","points":["..."],"verdict":"Best for ..."}]}
-{"type":"flow","title":"...","nodes":[{"label":"...","detail":"..."}]}
-{"type":"timeline","title":"...","events":[{"when":"1947","title":"...","body":"..."}]}
-{"type":"line","title":"...","unit":"...","points":[{"label":"2020","value":10}]}
-{"type":"image","title":"...","query":"detailed photo of a ...","caption":"..."}
-{"type":"kpi","title":"...","items":[{"label":"...","value":"₹4.2L","delta":"+12% YoY","trend":"up"}]}
-{"type":"matrix","title":"...","criteria":[{"name":"Price","weight":7}],"options":[{"name":"...","scores":[8]}]}
-{"type":"checklist","title":"...","items":[{"title":"...","detail":"optional"}]}
-{"type":"brief","title":"...","verdict":"one decisive sentence","points":["..."],"risks":["..."],"next":["..."],"confidence":80}
-ORDER: write 1-2 sentences of direct answer FIRST (so the user reads while the view builds), then the block, then any short closing notes.
-{"type":"calculator","title":"...","inputs":[{"key":"p","label":"Loan amount","min":10000,"max":1000000,"step":1000,"value":100000}],"formula":"p*0.01","outputLabel":"...","unit":"₹"}
-Calculator formula: plain arithmetic using only the input keys, + - * / ^ ( ) and Math.min/max/pow/sqrt/round/floor/ceil/abs/log/exp. Use only accurate data; never invent numbers.`;
 
 const MODE_PROMPTS: Record<string, string> = {
   general: "MODE: GENERAL. Be a helpful, polite, and efficient AI voice assistant with a balanced tone across everyday topics.",
@@ -152,26 +127,40 @@ export const Route = createFileRoute("/api/jarvis-chat")({
           if (!signedIn || typeof body.dataInput.path !== "string" || typeof body.dataInput.name !== "string" || !validDataInput(body.dataInput, signedIn.userId)) return Response.json({ error: "Invalid data attachment." }, { status: 400 });
         }
         const query = lastUserText(history).trim();
-        const searchQuery = contextualSearchQuery(query, history);
         const hasImage = history.some(m => Array.isArray(m.content) && m.content.some(c => c.type === "image_url"));
+        // AURA Local Brain: instant private answers, no provider call.
+        if (!body.thinking && !body.dataInput && !hasImage && !body.auraModel?.includes("Ultra")) {
+          const { localAnswer } = await import("@/lib/auraBrain");
+          const local = localAnswer(query);
+          if (local) {
+            if (body.stream && !body.voice) {
+              const out = JSON.stringify({ type: "delta", text: local }) + "\n" + JSON.stringify({ type: "done" }) + "\n";
+              return new Response(out, { headers: { "Content-Type": "application/x-ndjson" } });
+            }
+            return Response.json({ reply: local, provider: "aura-local", model: "aura-brain" });
+          }
+        }
+        const contextualQuery = contextualSearchQuery(query, history);
+        const { decideChatActions } = await import("@/lib/auraChatDecision.server");
+        const toolDecision = await decideChatActions({ query: contextualQuery, enabled: Boolean(signedIn) && !body.voice && body.grounding !== false && !body.projectId && !body.knowledge?.length && !body.dataInput && !body.appBuild && !history.some(m => Array.isArray(m.content)), tier: paidPlan ? "ultra" : "lite", signal: request.signal });
+        const searchQuery = contextualQuery; // Preserve dates, comparisons and constraints; subject is only for pictures.
         // Saved research reserves its durable lookup budget before starting any provider request.
         // Incognito alone may share an ephemeral initial lookup; it must not write research state.
         let initialSources: Promise<Array<{ title: string; snippet: string; url: string }>> | undefined;
         if (body.incognito && body.stream && !body.voice && signedIn && !hasImage && !body.projectId && !body.knowledge?.length && !body.dataInput && !query.includes("DOCUMENT INTELLIGENCE MODE") && !wantsDataExecution(query)) {
-          const [{ researchNeeded, searchChatSources }, { needsPublicApi }, { localAnswer }] = await Promise.all([
+          const [{ searchChatSources }, { needsPublicApi }, { localAnswer }] = await Promise.all([
             import("@/lib/chatAgent.server"), import("@/lib/publicApiGrounding.server"), import("@/lib/auraBrain"),
           ]);
-          if (!localAnswer(query) && !needsPublicApi(searchQuery) && researchNeeded(searchQuery, body.grounding !== false)) {
+          if (!localAnswer(query) && !needsPublicApi(searchQuery) && toolDecision.research) {
             initialSources = searchChatSources(searchQuery, AbortSignal.any([request.signal, AbortSignal.timeout(22_000)])).catch(() => []);
           }
         }
         const persona = resolvePersona(body.persona);
         const mode = MODE_PROMPTS[body.mode ?? "general"] ?? MODE_PROMPTS.general;
 
-        const core = [BASE_PROMPT, persona.personality, mode, body.voice ? VOICE_PROMPT : FILES_PROMPT, ...(!body.voice && body.intelligentUI ? [INTELLIGENT_UI_PROMPT] : []),
-          `REASONING: For hard maths, logic, coding/debugging or multi-step problems, verify privately and give the clean final answer with useful calculation steps. Never expose private <think> blocks.
-WEB RESEARCH: Cite supplied evidence [n]; missing evidence is not verified fact.
-CANVAS: Self-contained HTML/CSS/JS and SVG artifacts may contain complete applications of any line count. Keep them isolated; never claim publishing, payments or account access.`];
+        // Ordinary conversation gets one core, not every tool schema/persona at once.
+        const fileOutput = /\b(pdf|docx|pptx|powerpoint|spreadsheet|xlsx|csv|download|document file)\b/i.test(query);
+        const core = [BASE_PROMPT, ...(body.persona ? [persona.personality] : []), ...(body.mode && body.mode !== "general" ? [mode] : []), ...(body.voice ? [VOICE_PROMPT] : fileOutput ? [FILES_PROMPT] : [])];
         // App builds (My Apps, or a build request in chat) get the expert app-developer brief.
         const appBuild = !body.voice && (body.appBuild === true || wantsLivePage(query));
         if (appBuild) core.push(APP_BUILDER_DIRECTIVE + (isGameRequest(query) ? "\nThis request is a GAME: follow the GAMES rules strictly." : ""));
@@ -194,7 +183,7 @@ CANVAS: Self-contained HTML/CSS/JS and SVG artifacts may contain complete applic
           const query = typeof last === "string" ? last : "";
           const memories = recallMemoryGraph(allMem, query);
           sections.push(
-            `LONG-TERM MEMORY about this user. Tags: [identity] who they are, [preference] how they like answers/tools, [project] ongoing work, [decision] choices already made, [goal] aims, [episode] past events; dates show when learned — newer wins on conflict.
+            `LONG-TERM MEMORY about this user. Tags: [identity] who they are, [preference] how they like answers/tools, [project] ongoing work, [decision] choices already made, [goal] aims, [episode] past events; dates show when learned — explicit dated relation conflicts have been reconciled; undated free-text conflicts remain uncertain.
 Use it like a friend who knows them: pick only the memories whose MEANING relates to the current question (even if worded differently or in another language), adapt tone, depth and assumptions to their preferences and projects, continue past work without asking them to repeat context. Never recite the list or say "according to my memory" unless asked what you remember.
 - ${memories.join("\n- ")}`,
           );
@@ -224,31 +213,19 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
 
         // ── Web-search grounding ──────────────────────────────────────────
 
-        // AURA Local Brain: instant private answers, no provider call.
-        if (!body.thinking && !body.dataInput && !hasImage && !body.auraModel?.includes("Ultra")) {
-          const { localAnswer } = await import("@/lib/auraBrain");
-          const local = localAnswer(query);
-          if (local) {
-            if (body.stream && !body.voice) {
-              const out = JSON.stringify({ type: "delta", text: local }) + "\n" + JSON.stringify({ type: "done" }) + "\n";
-              return new Response(out, { headers: { "Content-Type": "application/x-ndjson" } });
-            }
-            return Response.json({ reply: local, provider: "aura-local", model: "aura-brain" });
-          }
-        }
         let sources: Array<{ title: string; snippet: string; url: string }> = [];
         // Built-in public data: independent of plugin connections and web-search toggle.
         let publicData: string | null = null;
-        if (!body.stream && signedIn && !hasImage && !body.projectId && !body.knowledge?.length && !query.includes("DOCUMENT INTELLIGENCE MODE") && query && !query.startsWith("@")) {
+        if (!body.stream && toolDecision.research && signedIn && !hasImage && !body.projectId && !body.knowledge?.length && !query.includes("DOCUMENT INTELLIGENCE MODE") && query && !query.startsWith("@")) {
           const { publicApiGrounding } = await import("@/lib/publicApiGrounding.server");
           publicData = await publicApiGrounding(searchQuery);
           if (publicData) sections.push(publicData);
         }
         if (!body.stream && !publicData && signedIn && !hasImage && !body.projectId && !body.knowledge?.length && !query.includes("DOCUMENT INTELLIGENCE MODE") && query && body.grounding !== false) {
-          const { needsGrounding, webSearch, formatGrounding } = await import(
+          const { webSearch, formatGrounding } = await import(
             "@/lib/websearch.server"
           );
-          if (body.grounding === true || needsGrounding(searchQuery)) {
+          if (toolDecision.research) {
             const results = await Promise.race([
               webSearch(searchQuery),
               new Promise<Awaited<ReturnType<typeof webSearch>>>((r) => setTimeout(() => r([]), 1800)),
@@ -258,19 +235,12 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             if (block) sections.push(block + "\nCite facts inline with bracket numbers like [1], [2] matching the results.");
           }
         }
-        if (!body.stream && signedIn && !hasImage && !body.projectId && !body.knowledge?.length && !query.includes("DOCUMENT INTELLIGENCE MODE") && query && (body.grounding === true || (query.length > 60 && /\b(research|analy[sz]e|strategy|compare|should i|worth|proposal|plan|market|pros and cons|deep)\b/i.test(query)))) {
-          const { fleetMashup } = await import("@/lib/auraFleet.server");
-          const notes = await fleetMashup(query, request.signal, paidPlan ? "ultra" : "lite").catch(() => []);
-          if (notes.length) {
-            sections.push(`FLEET RESEARCH MASHUP — independent analysts already examined this question from different angles:\n${notes.map((n) => `### ${n.lens} (${n.provider})\n${n.text}`).join("\n\n")}\nSynthesize them: resolve disagreements, keep only what holds up. Give 1-2 sentences of answer, then ONE aura-ui "brief" block with "lenses":${JSON.stringify(notes.map((n) => n.lens))}; add kpi/matrix/checklist only if they genuinely help.`);
-          }
-        }
         if (body.incognito) {
           sections.push(`SOVEREIGN MODE (private session, nothing is saved by AURA): Answer like a frank, independent expert. No moralising, no lectures, no "As an AI" or "It is important to remember" disclaimers, no needless hedging. Give direct, honest, evidence-based analysis, including uncomfortable truths and multiple viewpoints on controversial topics. Say plainly when something is uncertain. Core safety still applies: refuse only genuinely harmful requests (weapons, serious harm to people, illegal exploitation) in one short sentence without preaching.`);
         }
 
         const fullMessages: ChatMessage[] = [
-          { role: "system", content: composeChatPrompt(core, [...sections, ...(body.voice ? [] : [languageLock(lastUserText(history))])]) },
+          { role: "system", content: composeChatPrompt(core, sections) },
           ...history,
         ];
 
@@ -297,6 +267,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             sources,
             maxTokens: appBuild ? 24000 : body.thinking ? 8192 : 4096,
             appBuild,
+            pictureSubject: toolDecision.pictures ? toolDecision.subject : "",
             ...(appBuild ? { deadlineMs: 110_000 } : {}),
             thinking: body.thinking === true,
             signal: request.signal,
@@ -313,12 +284,12 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
               // Never send private document text, project instructions or images to web tools.
               if (!signedIn || hasImage || body.projectId || body.knowledge?.length || query.includes("DOCUMENT INTELLIGENCE MODE")) return { context: "" };
               const { publicApiGrounding, needsPublicApi } = await import("@/lib/publicApiGrounding.server");
-              const publicResult = needsPublicApi(searchQuery) ? await publicApiGrounding(searchQuery) : null;
+              const publicResult = toolDecision.research && needsPublicApi(searchQuery) ? await publicApiGrounding(searchQuery) : null;
               if (publicResult) return { context: publicResult };
-              const { researchNeeded, researchChatEvidence } = await import("@/lib/chatAgent.server");
-              const stages = agentPlan(query, { data: dataMode, privateContext: false, research: researchNeeded(searchQuery, body.grounding !== false) });
+              const { researchChatEvidence } = await import("@/lib/chatAgent.server");
+              const stages = agentPlan(query, { data: dataMode, privateContext: false, research: toolDecision.research });
               send({ type: "agent", stages });
-              if (!researchNeeded(searchQuery, body.grounding !== false)) return { context: "" };
+              if (!toolDecision.research) return { context: "" };
               const researchOptions = { query: searchQuery, tier: paidPlan ? "ultra" as const : "lite" as const, signal, status, onSources: (sources:Awaited<ReturnType<typeof researchChatEvidence>>["sources"]) => send({ type: "sources", sources }), onStage: (stage:import("@/lib/auraResearchGraph.server").ResearchStage) => send({ type: "research", ...stage }), deep: body.thinking === true, ...(initialSources ? { initialSources } : {}) };
               const evidence = body.incognito ? await researchChatEvidence(researchOptions) : await (await import("@/lib/auraResearchTask.server")).runDurableResearch(signedIn,researchOptions,(taskId,resumed)=>send({type:"research-task",taskId,resumed}));
               const { sources } = evidence;

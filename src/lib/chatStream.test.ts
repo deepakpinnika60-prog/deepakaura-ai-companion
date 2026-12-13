@@ -55,6 +55,16 @@ describe("chat pipeline preflight",()=>{
     mocks.draft="8 + 8 = 16";
     await response("calculate the result").text();expect(mocks.review).not.toHaveBeenCalled();
   });
+  it("finishes with honest uncertainty when arithmetic repair still fails",async()=>{
+    mocks.draft="8 + 8 = 17";
+    const text=await response("calculate the result").text();
+    expect(text).not.toContain("8 + 8 = 17");expect(text).toContain("couldn't reliably verify");expect(text).toContain('"type":"done"');
+  });
+  it("never leaks hidden image markers",async()=>{
+    mocks.draft="A clear explanation.";
+    const text=await response("Explain this subject").text();
+    expect(text).not.toContain("<!--aura-pics");
+  });
   it("keeps visible partial text but does not emit done after an interrupted stream",async()=>{
     mocks.draft="A partial explanation. ".repeat(10);mocks.failure="Response interrupted. The partial answer is incomplete.";
     const text=await response("A general explanation").text();
