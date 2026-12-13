@@ -1,9 +1,9 @@
 /**
- * AURA Model — training-ready core. External providers only generate tokens;
- * AURA owns the behaviour, which is learned from data (examples, preference
- * pairs, evals) instead of growing rule text. Not yet wired into chat: the
- * training method is chosen by the owner, then the trainer fills `policy`.
+ * AURA training/evaluation contracts. The CPU-trained controller learns
+ * language and intent classification, not generative conversation behaviour.
+ * Examples/preferences below are data contracts, NOT SFT/DPO-trained weights.
  */
+import { predictController } from "./auraController";
 
 export type Script = "telugu" | "tanglish" | "english" | "other";
 
@@ -33,7 +33,7 @@ export interface EvalCase {
   maxChars?: number;
 }
 
-/** Learned behaviour the trainer produces; starts empty. */
+/** Optional example data, not a trained generative model. Starts empty. */
 export interface AuraPolicy {
   version: number;
   exemplars: SftExample[]; // retrieved per message, never all at once
@@ -50,10 +50,8 @@ export function detectScript(text: string): Script {
   if (telugu > 0.3) return "telugu";
   const latin = letters.filter(c => /[a-z]/i.test(c)).length / letters.length;
   if (latin < 0.7) return "other";
-  // Roman Telugu shows Telugu vowel/consonant clusters English rarely uses.
-  const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
-  const romanTelugu = words.filter(w => /(aa|ee|oo|uu|ndi|nnu|chu|ttu|lu|ga|ra|nu|tha|dhi)$/.test(w) && w.length > 2).length;
-  return words.length && romanTelugu / words.length >= 0.35 ? "tanglish" : "english";
+  const { language } = predictController(text);
+  return language.accepted ? language.label : "other";
 }
 
 /** Score a reply against an eval case; returns failed checks (empty = pass). */
@@ -61,12 +59,13 @@ export function scoreReply(c: EvalCase, reply: string): string[] {
   const fails: string[] = [];
   if (c.expectScript && detectScript(reply) !== c.expectScript) fails.push(`script ${detectScript(reply)} != ${c.expectScript}`);
   for (const p of c.mustNot ?? []) if (reply.toLowerCase().includes(p.toLowerCase())) fails.push(`contains "${p}"`);
-  if (c.maxChars && reply.length > c.maxChars) fails.push(`length ${reply.length} > ${c.maxChars}`);
+  if (c.maxChars !== undefined && reply.length > c.maxChars) fails.push(`length ${reply.length} > ${c.maxChars}`);
   return fails;
 }
 
 /** Pick the k exemplars most similar to the message (token overlap), so context isn't wasted. */
 export function selectExemplars(policy: AuraPolicy, message: string, k = 2): SftExample[] {
+  if (!Number.isFinite(k) || k <= 0) return [];
   const tokens = new Set(message.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
   if (!tokens.size) return [];
   return policy.exemplars

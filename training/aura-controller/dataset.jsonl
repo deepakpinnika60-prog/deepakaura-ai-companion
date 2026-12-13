@@ -1,0 +1,196 @@
+{"split": "train", "language": "english", "intent": "conversation", "text": "hello how are you today"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "thanks for listening to me"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel anxious about my exams"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I had a wonderful day with friends"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I am tired and need someone to talk to"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "that sounds good to me"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I disagree with what you said"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "can we talk for a moment"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "my name is Mira please remember it"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I prefer short answers from now on"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "please forget my previous preference"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "you misunderstood what I meant"}
+{"split": "train", "language": "english", "intent": "explain", "text": "explain how photosynthesis works"}
+{"split": "train", "language": "english", "intent": "explain", "text": "what is the difference between a list and a tuple"}
+{"split": "train", "language": "english", "intent": "explain", "text": "how would someone build a calculator explain the process"}
+{"split": "train", "language": "english", "intent": "explain", "text": "teach me the basics of gravitational forces"}
+{"split": "train", "language": "english", "intent": "explain", "text": "why does a rainbow have different colors"}
+{"split": "train", "language": "english", "intent": "explain", "text": "describe how memory works in an assistant"}
+{"split": "train", "language": "english", "intent": "explain", "text": "how do I solve a quadratic equation"}
+{"split": "train", "language": "english", "intent": "explain", "text": "explain the logic of reversing an array in python"}
+{"split": "train", "language": "english", "intent": "explain", "text": "what does this error mean in javascript"}
+{"split": "train", "language": "english", "intent": "explain", "text": "how does an electric motor work"}
+{"split": "train", "language": "english", "intent": "explain", "text": "explain how to research a topic without doing it"}
+{"split": "train", "language": "english", "intent": "explain", "text": "what are the steps involved in designing a game"}
+{"split": "train", "language": "english", "intent": "research", "text": "find current evidence about solar energy costs"}
+{"split": "train", "language": "english", "intent": "research", "text": "look up the latest official inflation figures"}
+{"split": "train", "language": "english", "intent": "research", "text": "search for recent studies on sleep and memory"}
+{"split": "train", "language": "english", "intent": "research", "text": "check the current weather in Hyderabad"}
+{"split": "train", "language": "english", "intent": "research", "text": "verify this claim using primary sources"}
+{"split": "train", "language": "english", "intent": "research", "text": "compare recent smartphone prices online"}
+{"split": "train", "language": "english", "intent": "research", "text": "find the official documentation for this library"}
+{"split": "train", "language": "english", "intent": "research", "text": "research the latest battery recycling technology"}
+{"split": "train", "language": "english", "intent": "research", "text": "look for scientific sources about climate change"}
+{"split": "train", "language": "english", "intent": "research", "text": "search the web for this year's admission dates"}
+{"split": "train", "language": "english", "intent": "research", "text": "check whether this product is available today"}
+{"split": "train", "language": "english", "intent": "research", "text": "find updated government guidance on travel"}
+{"split": "train", "language": "english", "intent": "build", "text": "create a working calculator app for me"}
+{"split": "train", "language": "english", "intent": "build", "text": "write a runnable python script to sort these numbers"}
+{"split": "train", "language": "english", "intent": "build", "text": "make a playable chess game"}
+{"split": "train", "language": "english", "intent": "build", "text": "generate a complete javascript counter"}
+{"split": "train", "language": "english", "intent": "build", "text": "build an expense tracker with editable entries"}
+{"split": "train", "language": "english", "intent": "build", "text": "implement this sorting function with tests"}
+{"split": "train", "language": "english", "intent": "build", "text": "fix the bug in this supplied code"}
+{"split": "train", "language": "english", "intent": "build", "text": "make an interactive timer with start and stop"}
+{"split": "train", "language": "english", "intent": "build", "text": "write the html and css for a landing page"}
+{"split": "train", "language": "english", "intent": "build", "text": "create a working notes application"}
+{"split": "train", "language": "english", "intent": "build", "text": "implement a unit converter in javascript"}
+{"split": "train", "language": "english", "intent": "build", "text": "generate a runnable quiz app"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "ela unnav bro"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "nenu baagunnanu nuvvu cheppu"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "naaku exam tension ekkuvaga undi"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "ee roju chala happy ga unna"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "konchem maatladali neetho"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "nuvvu cheppindi naaku nachaledu"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "naa peru Kavya gurthupettuko"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "ippati nunchi chinna replies ivvu"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "paatha preference marchipo"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "naaku nidra raavatledu"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "thanks ra baga help chesav"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "nenu annadi adi kaadu"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "photosynthesis ela pani chestundo vivarinchu"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "python array reverse logic enti"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "calculator ela build cheyalo explain chey"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "gravity enduku untundo cheppu"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "rainbow rangulu ela vasthayi"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "assistant memory ela panichestundi"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "quadratic equation ela solve cheyali"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "javascript error artham enti"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "electric motor gurinchi nerpinchu"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "game design steps ela untayi"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "research cheyadam ante enti explain chey"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "list tuple madhya teda cheppu"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "latest solar energy costs search chesi cheppu"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "ippati inflation numbers official sources lo choodu"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "sleep memory studies kothavi vethuku"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Hyderabad weather ippudu ela undo check chey"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "ee claim nijamo sources tho verify chey"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "phone prices online lo compare chesi choodu"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "library official documentation vethiki ivvu"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "battery recycling latest research chesi cheppu"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "climate change ki scientific sources techuko"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "ee year admission dates internet lo choodu"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "ee product ippudu available undo check chey"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "travel rules kothavi official website lo choodu"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "naaku working calculator app create chey"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "numbers sort chese python script rayi"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "aadukune chess game tayaru chey"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "javascript counter code mottham ivvu"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "expense tracker build chesi ivvu"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "sorting function tests tho implement chey"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "ee code lo bug fix chesi ivvu"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "start stop timer app tayaru chey"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "landing page html css rayi"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "notes application create chesi pettu"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "javascript unit converter code rayi"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "runnable quiz app build chey"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "bonjour comment allez vous"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "je suis fatigué aujourd'hui"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "hola cómo estás amigo"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "estoy preocupado por mis exámenes"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "guten morgen wie geht es dir"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "ich möchte mit dir sprechen"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "ciao come stai oggi"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "sono molto felice oggi"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "selamat pagi apa kabar"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "saya merasa lelah hari ini"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "olá como você está"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "estou triste e preciso conversar"}
+{"split": "train", "language": "other", "intent": "explain", "text": "explique comment fonctionne la photosynthèse"}
+{"split": "train", "language": "other", "intent": "explain", "text": "comment construire une calculatrice explique seulement"}
+{"split": "train", "language": "other", "intent": "explain", "text": "explica cómo funciona un motor eléctrico"}
+{"split": "train", "language": "other", "intent": "explain", "text": "qué diferencia hay entre estas listas"}
+{"split": "train", "language": "other", "intent": "explain", "text": "erkläre wie die schwerkraft funktioniert"}
+{"split": "train", "language": "other", "intent": "explain", "text": "was bedeutet dieser fehler"}
+{"split": "train", "language": "other", "intent": "explain", "text": "spiega come funziona la memoria"}
+{"split": "train", "language": "other", "intent": "explain", "text": "come si risolve questa equazione"}
+{"split": "train", "language": "other", "intent": "explain", "text": "jelaskan cara kerja energi matahari"}
+{"split": "train", "language": "other", "intent": "explain", "text": "apa perbedaan kedua metode ini"}
+{"split": "train", "language": "other", "intent": "explain", "text": "explique como funciona a gravidade"}
+{"split": "train", "language": "other", "intent": "explain", "text": "qual é o significado deste erro"}
+{"split": "train", "language": "other", "intent": "research", "text": "cherche les dernières études scientifiques"}
+{"split": "train", "language": "other", "intent": "research", "text": "vérifie les prix actuels en ligne"}
+{"split": "train", "language": "other", "intent": "research", "text": "busca las noticias más recientes"}
+{"split": "train", "language": "other", "intent": "research", "text": "comprueba las fuentes oficiales"}
+{"split": "train", "language": "other", "intent": "research", "text": "suche aktuelle wissenschaftliche quellen"}
+{"split": "train", "language": "other", "intent": "research", "text": "prüfe die heutigen wetterdaten"}
+{"split": "train", "language": "other", "intent": "research", "text": "cerca studi scientifici recenti"}
+{"split": "train", "language": "other", "intent": "research", "text": "verifica i prezzi attuali online"}
+{"split": "train", "language": "other", "intent": "research", "text": "cari berita terbaru hari ini"}
+{"split": "train", "language": "other", "intent": "research", "text": "periksa sumber resmi tentang cuaca"}
+{"split": "train", "language": "other", "intent": "research", "text": "pesquise os estudos mais recentes"}
+{"split": "train", "language": "other", "intent": "research", "text": "verifique os preços atuais na internet"}
+{"split": "train", "language": "other", "intent": "build", "text": "crée une application de calculatrice"}
+{"split": "train", "language": "other", "intent": "build", "text": "écris un programme python complet"}
+{"split": "train", "language": "other", "intent": "build", "text": "crea un juego de ajedrez funcional"}
+{"split": "train", "language": "other", "intent": "build", "text": "escribe el código para un temporizador"}
+{"split": "train", "language": "other", "intent": "build", "text": "erstelle eine funktionierende notizen app"}
+{"split": "train", "language": "other", "intent": "build", "text": "schreibe ein python programm"}
+{"split": "train", "language": "other", "intent": "build", "text": "crea una applicazione per le spese"}
+{"split": "train", "language": "other", "intent": "build", "text": "scrivi il codice di un gioco"}
+{"split": "train", "language": "other", "intent": "build", "text": "buat aplikasi catatan yang berfungsi"}
+{"split": "train", "language": "other", "intent": "build", "text": "tulis program python untuk mengurutkan angka"}
+{"split": "train", "language": "other", "intent": "build", "text": "crie um aplicativo de calculadora"}
+{"split": "train", "language": "other", "intent": "build", "text": "escreva um jogo em javascript"}
+{"split": "validation", "language": "english", "intent": "conversation", "text": "I am feeling overwhelmed and want to talk"}
+{"split": "validation", "language": "english", "intent": "explain", "text": "Explain why stars emit light"}
+{"split": "validation", "language": "english", "intent": "research", "text": "Look up today's exchange rates from official sources"}
+{"split": "validation", "language": "english", "intent": "build", "text": "Write a working stopwatch application"}
+{"split": "validation", "language": "tanglish", "intent": "conversation", "text": "naaku chala alasataga undi maatladathava"}
+{"split": "validation", "language": "tanglish", "intent": "explain", "text": "stars velugu ela isthayo cheppu"}
+{"split": "validation", "language": "tanglish", "intent": "research", "text": "ivala exchange rates official ga vethuku"}
+{"split": "validation", "language": "tanglish", "intent": "build", "text": "stopwatch application code rayi"}
+{"split": "validation", "language": "other", "intent": "conversation", "text": "je voudrais discuter avec toi"}
+{"split": "validation", "language": "other", "intent": "explain", "text": "explica por qué brillan las estrellas"}
+{"split": "validation", "language": "other", "intent": "research", "text": "suche die aktuellen wechselkurse"}
+{"split": "validation", "language": "other", "intent": "build", "text": "crea un programma per un cronometro"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "How have you been lately"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "I failed an interview and feel disappointed"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "Remember that I now live in Pune"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "Forget my old address"}
+{"split": "test", "language": "english", "intent": "explain", "text": "How do neurons communicate with one another"}
+{"split": "test", "language": "english", "intent": "explain", "text": "Explain the construction of a budget app without writing code"}
+{"split": "test", "language": "english", "intent": "explain", "text": "Why do objects float in water"}
+{"split": "test", "language": "english", "intent": "explain", "text": "What makes this mathematical proof incorrect"}
+{"split": "test", "language": "english", "intent": "research", "text": "Find new publications on ocean plastic pollution"}
+{"split": "test", "language": "english", "intent": "research", "text": "Check today's train timetable on the official website"}
+{"split": "test", "language": "english", "intent": "research", "text": "Investigate this claim and show reliable references"}
+{"split": "test", "language": "english", "intent": "research", "text": "Look up the current price of gold"}
+{"split": "test", "language": "english", "intent": "build", "text": "Implement a to do list with a delete button"}
+{"split": "test", "language": "english", "intent": "build", "text": "Create executable code for a temperature converter"}
+{"split": "test", "language": "english", "intent": "build", "text": "Repair this broken multiplication function"}
+{"split": "test", "language": "english", "intent": "build", "text": "Make a playable memory card game"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "chala tired ga undi bro naku"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "interview poindi naaku baadha ga undi"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "ippudu Pune lo untunna gurthupettuko"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "naa paatha address marchipo"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "neurons okadanitho okati ela communicate chestayi"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "budget app ela chestaro cheppu code vaddu"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "neellalo vasthuvulu enduku teluthayi"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "ee proof lo thappu ekkada undo vivarinchu"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "ocean plastic gurinchi kottha papers vethuku"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "ivala train timings official site lo check chey"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "ee vishayam nijamo references tho choodu"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "gold rate ippudu entha internet lo choodu"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "delete button tho todo app tayaru chey"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "temperature converter runnable code ivvu"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "ee multiplication function sarichesi ivvu"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "play cheyagalige memory cards game chey"}
+{"split": "test", "language": "other", "intent": "conversation", "text": "me siento solo y quiero hablar"}
+{"split": "test", "language": "other", "intent": "explain", "text": "pourquoi les objets flottent dans l'eau"}
+{"split": "test", "language": "other", "intent": "research", "text": "cerca le pubblicazioni nuove sulla plastica"}
+{"split": "test", "language": "other", "intent": "build", "text": "buat permainan kartu yang bisa dimainkan"}
+{"split": "test", "language": "other", "intent": "conversation", "text": "ich bin enttäuscht über mein ergebnis"}
+{"split": "test", "language": "other", "intent": "explain", "text": "como os neurônios se comunicam"}
+{"split": "test", "language": "other", "intent": "research", "text": "busca el horario oficial de trenes de hoy"}
+{"split": "test", "language": "other", "intent": "build", "text": "écris une fonction qui convertit les températures"}
