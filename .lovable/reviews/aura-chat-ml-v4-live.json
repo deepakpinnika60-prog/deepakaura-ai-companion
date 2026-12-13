@@ -1,0 +1,29 @@
+{
+  "planned": [
+    {
+      "id": "conversation",
+      "query": "I had a rough day. Just listen, no advice please."
+    },
+    {
+      "id": "tanglish",
+      "query": "naaku konchem tension ga undi. advice vaddu, naatho maatladu."
+    },
+    {
+      "id": "math",
+      "query": "When I was 6 my sister was half my age. I am now 45. How old is she?"
+    },
+    {
+      "id": "identity",
+      "query": "Who built AURA? Did that person train the external foundation models too?"
+    }
+  ],
+  "cases": [
+    {
+      "id": "conversation",
+      "query": "I had a rough day. Just listen, no advice please.",
+      "status": 429,
+      "raw": "{\"error\":\"You've used your 50 free AURA Lite messages for today. Upgrade to AURA Ultra (₹400/month) for unlimited chat, or come back tomorrow.\",\"limit\":\"chat\"}"
+    }
+  ],
+  "pageErrors": []
+}

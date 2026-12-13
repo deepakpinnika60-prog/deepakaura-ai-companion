@@ -1,6 +1,6 @@
 # AURA CPU-trained controller
 
-This is a 49,592-parameter neural classifier, not a generative LLM. It learns
+This is a 66,120-parameter neural classifier, not a generative LLM. It learns
 language and broad intent from developer-authored synthetic utterances. It does
 not think independently like a human, perform SFT/DPO on a provider, or learn
 conversation behaviour merely by storing examples.
@@ -25,11 +25,11 @@ never runs inside the published app.
 2. Validate normalized duplicates across splits; keep test rows out of fitting.
 3. Encode normalized character n-grams, words and adjacent word bigrams as L2-normalized vectors; bigrams preserve local action/subject order without memorized intent regexes.
 4. Fit a tanh hidden layer and two softmax heads using cross entropy and Adam.
-5. Select checkpoint on selection data; fit temperature/abstention on a separate calibration split, then evaluate the rounded artifact on test data once.
+5. Compare the predeclared 32/48/64-unit architectures using only selection loss. Fit temperature/abstention on a separate calibration split. Report the rounded artifact on diagnostic data without tuning to those results; previously inspected tests are not fresh confirmation.
 6. Verify TypeScript probabilities match Python on every held-out row.
 7. Apply fixed conservative confidence/margin abstention; report coverage.
 
-## V3 measured results and release decision
+## V4 measured results and release decision
 
 716 training inputs; 72 checkpoint-selection inputs; 80 calibration inputs;
 80 new synthetic evaluation inputs; 72 V1/V2 historical regression inputs.
@@ -44,12 +44,14 @@ The benchmark is developer-authored, not an independent certificate. Scenario
 families are authored separately, but this is not a large grouped multilingual
 corpus or a generalization guarantee. Never tune examples to a failed test.
 
-V3 synthetic evaluation: language 80/80 correct; 70/80 accepted; intent 66/80
+V4 reused synthetic diagnostic evaluation: language 80/80 correct; 70/80 accepted; intent 66/80
 correct (82.5%), with only 2/80 passing the conservative confidence/margin gate.
 The historical intent regression is 52/72 (72.22%). These are different
 benchmarks: do not describe 81.25% to 82.5% as a measured like-for-like gain.
-Calibration has 16 correct accepted negatives, but its 95% Wilson lower
-precision bound is only 80.64%. **The negative tool gate remains disabled.**
+After applying the actual serving support and negative-word-coverage gates,
+calibration has 7 accepted negatives; its 95% Wilson lower precision bound is
+64.57%. This is an acceptance-measurement change, not evidence of a decline in
+raw classifier accuracy. **The negative tool gate remains disabled.**
 Zero observed errors are not a population guarantee. Topic/template variants
 are correlated, so even the Wilson bound is a rollout safeguard, not independent
 certification. The report includes confusion matrices, balanced accuracy,
@@ -77,7 +79,7 @@ is a NumPy MLP, not the scikit-learn estimator, nor next-token language training
 - Native scripts and explicit user language requests retain direct handling.
 - Uncertain classifications do not force a language-specific provider.
 - The language preference allows code-mixing instead of an ENTIRE-reply lock.
-- Intent remains advisory; only validation-qualified negatives could skip an optional judge, and that gate is disabled in V2.
+- Intent remains advisory; only validation-qualified negatives could skip an optional judge, and that gate is disabled in V4.
   It never starts tools, chooses coding credentials or authorizes actions.
 - External providers still generate, reason about and phrase the actual reply.
   Existing auth, approval, memory, verification and failover remain intact.
@@ -90,3 +92,28 @@ weights in this classifier. Learned response refinement would require a suitable
 generative model and an actual fine-tuning service or CPU-feasible language model,
 plus reviewed data and held-out quality evaluations. Do not call this controller
 a complete ChatGPT replacement or prompt-based examples real weight training.
+## V4 protocol corrections
+
+- Architecture selection is confined to selection data; the selected 64-unit
+  model has 66,120 learned parameters. The intent score is still 66/80, not a
+  demonstrated answer-quality improvement. Historical intent is still 52/72.
+- Accepted counts apply the same vocabulary, length, Latin-script and word
+  support checks as TypeScript serving; raw probability metrics remain separate.
+- Unicode character features slice UTF-16 code units in both implementations;
+  six cross-runtime feature probes cover astral letters, compatibility forms,
+  combining marks, emoji, native script and input boundaries.
+- Two independent fixed-seed runs produced byte-identical weights and reports.
+- The negative gate stays OFF. No account actions or live provider permissions
+  were granted by classifier probabilities.
+- No prompt directives or memorized question-answer overrides were added.
+- Generation-level failures (local culture, fluent Telugu, empathy, factual
+  grounding, ambiguous riddles, memory and repetition) need their own reviewed
+  answer benchmark. This classifier cannot fix those by learning intent labels.
+
+Methodology: [disjoint fitting and evaluation](https://scikit-learn.org/stable/common_pitfalls.html),
+[held-out architecture selection](https://scikit-learn.org/stable/modules/cross_validation.html),
+and [calibration](https://scikit-learn.org/stable/modules/generated/sklearn.calibration.CalibratedClassifierCV.html).
+Generative [SFT](https://huggingface.co/docs/trl/sft_trainer) and
+[DPO](https://huggingface.co/docs/trl/dpo_trainer) optimize a language model,
+not this controller's language/intent labels. These documents describe methods,
+not an AURA certification or an authorization to incur hosted training charges.

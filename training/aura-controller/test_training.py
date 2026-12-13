@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 from evaluation import head_metrics, validate_splits, wilson_lower
-from train import normalize
+from train import normalize, serving_usable, features
 from scenarios import scenario_rows
 
 
@@ -28,6 +28,20 @@ class TrainingContracts(unittest.TestCase):
         self.assertEqual(metrics["acceptedAccuracy"], .5)
         self.assertEqual(metrics["confusionMatrix"], [[1, 0], [1, 0]])
         self.assertGreater(metrics["expectedCalibrationError"], .4)
+
+    def test_serving_support_is_not_raw_classifier_accuracy(self):
+        vocabulary = ["hello", "friend", "explain", "this"]
+        self.assertTrue(serving_usable("hello friend", vocabulary))
+        self.assertFalse(serving_usable("hello friend", vocabulary, negative=True))
+        self.assertFalse(serving_usable("hello qzxv zzzz unknown", vocabulary))
+        self.assertFalse(serving_usable("यह hello", vocabulary))
+        self.assertFalse(serving_usable("hello " * 400, vocabulary))
+        self.assertFalse(serving_usable("", vocabulary))
+
+    def test_utf16_features_handle_astral_letters_without_surrogate_errors(self):
+        vector = features("explain 𐐀𐐁 alphabet")
+        self.assertEqual(vector.shape, (1024,))
+        self.assertAlmostEqual(float(np.linalg.norm(vector)), 1.0)
 
 
 if __name__ == "__main__":
