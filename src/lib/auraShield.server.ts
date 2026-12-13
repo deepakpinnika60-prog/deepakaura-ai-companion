@@ -2,7 +2,7 @@
 const RULES: Array<[RegExp, string]> = [
   [/\b(?:sk|pk|rk|nvapi|hf|gsk|cfut|AIza)[-_A-Za-z0-9]{16,}\b/g, "[KEY]"],
   [/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\b/g, "[TOKEN]"],
-  [/((?:password|passwd|pwd|pin|otp|cvv|పాస్‌వర్డ్)\s*(?:is|=|:|-)?\s*)\S+/gi, "$1[HIDDEN]"],
+  [/((?<![\p{L}\p{M}\p{N}\p{Cf}_])(?:password|passwd|pwd|pin|otp|cvv|పాస్‌వర్డ్)(?![\p{L}\p{M}\p{N}\p{Cf}_])\s*(?:is\b|=|:|-)?\s*)\S+/giu, "$1[HIDDEN]"],
   [/\b(?:\d[ -]?){13,19}\b/g, "[CARD]"],
   [/\b\d{4}\s?\d{4}\s?\d{4}\b/g, "[ID]"],
   [/(?:\+91[\s-]?)?\b[6-9]\d{9}\b/g, "[PHONE]"],

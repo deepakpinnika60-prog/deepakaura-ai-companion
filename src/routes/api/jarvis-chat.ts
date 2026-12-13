@@ -8,7 +8,7 @@ import { composeChatPrompt, contextualSearchQuery } from "@/lib/chatFoundations"
 import { CHAT_CORE, answerDirective, agentPlan } from "@/lib/chatQuality";
 import { recallMemoryGraph } from "@/lib/memoryGraph";
 import { wantsLivePage, wantsDataExecution, CANVAS_DIRECTIVE } from "@/lib/chatIntent";
-import { APP_BUILDER_DIRECTIVE, AURA_SELF_KNOWLEDGE, isGameRequest } from "@/lib/appBuilder";
+import { APP_BUILDER_DIRECTIVE, isGameRequest } from "@/lib/appBuilder";
 
 const BASE_PROMPT = CHAT_CORE;
 
@@ -164,7 +164,6 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         // App builds (My Apps, or a build request in chat) get the expert app-developer brief.
         const appBuild = !body.voice && (body.appBuild === true || wantsLivePage(query));
         if (appBuild) core.push(APP_BUILDER_DIRECTIVE + (isGameRequest(query) ? "\nThis request is a GAME: follow the GAMES rules strictly." : ""));
-        if (/\b(aura|what can you do|your features|who are you|how (do|can) i use)\b|nuvvu em(i)? cheyagalavu|ఏమి చేయగలవు/i.test(query)) core.push(AURA_SELF_KNOWLEDGE);
         const sections = [answerDirective(query), ...(!body.voice && wantsLivePage(query) ? [CANVAS_DIRECTIVE] : []), `Current UTC date: ${new Date().toISOString().slice(0,10)}. Do not call older releases current without checking the evidence.`];
         if (body.projectId && signedIn && !body.incognito) {
           const { data: project } = await signedIn.sb.from("aura_projects").select("name,instructions,memory").eq("id", body.projectId).maybeSingle();

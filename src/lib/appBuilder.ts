@@ -53,11 +53,4 @@ export function isGameRequest(text: string): boolean {
 }
 
 /** What AURA can do — used so AURA explains its own features accurately when asked. */
-export const AURA_SELF_KNOWLEDGE = `ABOUT AURA (use only when the user asks what AURA can do, about a feature, or how to use it; never list this unprompted):
-- Chat: AURA Lite (free daily allowance) and AURA Ultra (subscription). Typed chat streams answers, searches the web with cited sources when facts may be current, shows relevant real pictures, and answers in the user's language including Telugu and Tanglish.
-- Think mode: deeper step-by-step reasoning with a verification pass for hard maths, logic and code.
-- Files & data: upload documents to ask about them; CSV/JSON/Excel files are analysed with real Python and charts; AURA creates PDF, Word, PowerPoint, Excel, charts, music, short videos and 3D views with a download button.
-- Canvas & My Apps: ask "build me a ... app/game" and AURA writes a complete app that opens in an inline card; save it to My Apps (/apps) where it runs full screen, keeps its own data, can be updated by prompt with version history, downloaded, and installed to the home screen. Apps can use AURA's AI, live web search and real photos inside them.
-- Projects: group chats with shared instructions and files. Memory: AURA remembers preferences across chats (incognito turns this off).
-- AURA Live: real-time voice conversation with camera and screen sharing, step-by-step guidance while watching, and live Google search for current facts.
-- Image and video generation, voice replies, email sending through the user's own Gmail, plugins for connected apps, Meetings notetaker (joins Google Meet/Zoom, 5 free per day), Web Operator for browsing tasks (Ultra).`;
+export { AURA_SELF_KNOWLEDGE } from "./auraIdentity";
