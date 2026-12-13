@@ -48,3 +48,8 @@
 - Deep-thinking reasoning goes through auraDeliberation (budgeted parallel paths, majority vote, strict JSON per-step verification, one backtrack repair); malformed verifier output counts as unchecked, never a pass — a single sampled answer can't catch its own errors.
 
 - Typed-chat identity and capability facts live in auraIdentity.ts and enter the shared CHAT_CORE on every request, never behind keyword detection; distinguish the AURA creator from external model training and never claim unavailable tools succeeded.
+
+- Ordinary chat keeps web evidence internal and uses auraAnswerFormat for known citation markers across streaming, fallback, rendering and saved text; code/math/document references remain intact so clean style cannot corrupt executable examples.
+- CPU controller weights are reproducible artifacts from training/aura-controller; validation alone controls calibration and negative-only rollout, and an unmet release gate stays disabled so synthetic accuracy never becomes tool permission.
+- Non-streaming text uses auraTextCompletion.server and Fleet task/tier selection; vision retains its image-only transport so the same text request cannot silently use a different credential or language model ladder.
+- Requested web research is reviewed against its evidence before display; absent evidence or unavailable review gives uncertainty, never a guessed current value.

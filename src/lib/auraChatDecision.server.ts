@@ -2,6 +2,7 @@ import { fleetStream } from './auraFleet.server';
 import { excludesAnswerPictures, excludesWebResearch, isTextComposition } from './auraRequestPolicy';
 import { wantsLivePage } from './chatIntent';
 import { researchNeeded } from './chatAgent.server';
+import { controllerWithholdsTools } from './auraController';
 
 export type ChatDecision = { research: boolean; pictures: boolean; subject: string };
 const NONE: ChatDecision = { research: false, pictures: false, subject: '' };
@@ -23,6 +24,8 @@ export function parseChatDecision(raw: string, query: string, enabled: boolean):
 export async function decideChatActions(opts: { query: string; enabled: boolean; tier: 'lite' | 'ultra'; signal: AbortSignal }, evaluate?: (signal: AbortSignal) => Promise<string>): Promise<ChatDecision> {
   opts.signal.throwIfAborted();
   if (!opts.enabled || excludesWebResearch(opts.query) || wantsLivePage(opts.query) || !opts.query.trim()) return { ...NONE };
+  // Explicit evidence requests must never be suppressed by a learned negative.
+  if (!researchNeeded(opts.query, true) && controllerWithholdsTools(opts.query)) return { ...NONE };
   const signal = AbortSignal.any([opts.signal, AbortSignal.timeout(4000)]);
   try {
     const raw = await (evaluate ? evaluate(signal) : (async () => {
@@ -38,6 +41,6 @@ export async function decideChatActions(opts: { query: string; enabled: boolean;
   } catch {
     opts.signal.throwIfAborted();
     // Failed optional judgement never turns a casual message into search/photos.
-    return { ...NONE, research: !/@|https?:|\b(my|our|password|otp|token|secret|account|customer|patient|file|document)\b|నా |మా /i.test(opts.query) && researchNeeded(opts.query, opts.enabled) };
+    return { ...NONE };
   }
 }

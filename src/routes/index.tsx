@@ -63,7 +63,8 @@ import { DictationMic } from "@/components/DictationMic";
 import { AuraSidebar } from "@/components/AuraSidebar";
 import { DesktopRail } from "@/components/DesktopRail";
 import { HomeScreen } from "@/components/HomeScreen";
-import { SourceCards, type Source } from "@/components/SourceCards";
+import { type Source } from "@/components/SourceCards";
+import { cleanAnswerCitations } from "@/lib/auraAnswerFormat";
 import { AuraProfileSheet } from "@/components/AuraProfileSheet";
 import {
   AuraWorkspace,
@@ -1355,7 +1356,7 @@ function JarvisPage() {
         let sources: Msg["sources"];
         let followups: string[] = [];
         const upsert = () => {
-          const content = reply;
+          const content = cleanAnswerCitations(reply, sources?.length ?? 0);
           setMessages((m) => {
             // Check the list itself (not a flag) so a repeated state update can never drop the answer.
             if (!m.some((x) => x.ts === ts && x.role === "assistant")) return [...m, { role: "assistant", content, ts, sources, followups, qualityKey: requestKey }];
@@ -1389,7 +1390,7 @@ function JarvisPage() {
         } finally { await reader.cancel().catch(() => {}); }
         const found = detectArtifacts(reply);
         if (!responseArtifacts.length && found.length) { setArtifacts(previous => mergeArtifactRevisions(previous, found)); }
-        reply = reply.trim();
+        reply = cleanAnswerCitations(reply, sources?.length ?? 0).trim();
         if (!reply) {
           dropBlankReply();
           setState("idle");
@@ -2718,7 +2719,6 @@ function ChatMessages({
                         : <IntelligentPending key={k} />)
                     : <RichAnswer text={message.content} sources={message.sources} inlinePreviews={false} />}
                   {meetingUrl ? null : <ArtifactInlineCards artifacts={detectArtifacts(message.content)} onOpen={() => onCanvas(message.content)} />}
-                  {message.sources?.length && message.content.trim() ? <SourceCards sources={message.sources} /> : null}
                   {message.docName && (
                     <div className="mb-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-xs text-foreground">
                       <span aria-hidden>📄</span>

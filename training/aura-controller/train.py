@@ -11,14 +11,17 @@ import pathlib
 import unicodedata
 import numpy as np
 from dataset import rows
+from curriculum import curriculum_rows
+import argparse
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DIM, HIDDEN, EPOCHS, SEED = 512, 24, 700, 20261213
 LANGUAGES = ["english", "tanglish", "other"]
-INTENTS = ["conversation", "explain", "research", "build"]
+INTENTS = ["conversation", "explain", "research", "build", "identity"]
 
 def normalize(text):
-    text = unicodedata.normalize("NFKC", text[:2048]).lower()
+    bounded = text.encode("utf-16-le", errors="surrogatepass")[:4096].decode("utf-16-le", errors="surrogatepass")
+    text = unicodedata.normalize("NFKC", bounded).lower()
     return " ".join("".join(c if c.isalpha() else " " for c in text).split())
 
 def fnv(text):
@@ -44,20 +47,34 @@ def softmax(logits):
     return exps / exps.sum(axis=1, keepdims=True)
 
 def main():
-    data = rows()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output-dir", type=pathlib.Path, default=ROOT)
+    out = parser.parse_args().output_dir
+    (out / "src/lib").mkdir(parents=True, exist_ok=True)
+    (out / "training/aura-controller").mkdir(parents=True, exist_ok=True)
+    legacy = rows()
+    # V1 tests are historical regressions; never optimize on them.
+    for row in legacy:
+        if row["split"] == "test": row["split"] = "regression"
+    data = legacy + curriculum_rows()
     normalized = [normalize(r["text"]) for r in data]
     assert len(normalized) == len(set(normalized)), "Duplicate/leaking split utterance"
-    splits = {s: [r for r in data if r["split"] == s] for s in ["train", "validation", "test"]}
+    splits = {s: [r for r in data if r["split"] == s] for s in ["train", "validation", "test", "regression"]}
     train = splits["train"]
     X = np.array([features(r["text"]) for r in train])
     targets = [np.array([labels.index(r[key]) for r in train]) for key, labels in [("language", LANGUAGES), ("intent", INTENTS)]]
     rng = np.random.default_rng(SEED)
     p = [rng.normal(0, .12, (DIM, HIDDEN)), np.zeros(HIDDEN),
          rng.normal(0, .12, (HIDDEN, 3)), np.zeros(3),
-         rng.normal(0, .12, (HIDDEN, 4)), np.zeros(4)]
+         rng.normal(0, .12, (HIDDEN, len(INTENTS))), np.zeros(len(INTENTS))]
     m = [np.zeros_like(a) for a in p]
     v = [np.zeros_like(a) for a in p]
     losses = []
+    best_loss = float("inf")
+    best_epoch = 0
+    best_parameters = None
+    validation = splits["validation"]
+    vx = np.array([features(r["text"]) for r in validation])
     for epoch in range(1, EPOCHS + 1):
         hidden = np.tanh(X @ p[0] + p[1])
         grads = [np.zeros_like(a) for a in p]
@@ -80,8 +97,41 @@ def main():
             v[j] = .999*v[j] + .001*grad**2
             p[j] -= .01 * (m[j]/(1-.9**epoch)) / (np.sqrt(v[j]/(1-.999**epoch)) + 1e-8)
         losses.append(float(loss))
+        vh = np.tanh(vx @ p[0] + p[1])
+        vl = 0
+        for head, (key, labels) in enumerate([("language", LANGUAGES), ("intent", INTENTS)]):
+            vp = softmax(vh @ p[2+2*head] + p[3+2*head])
+            vt = np.array([labels.index(r[key]) for r in validation])
+            vl -= np.log(vp[np.arange(len(validation)), vt] + 1e-12).mean()
+        if vl < best_loss:
+            best_loss, best_epoch = float(vl), epoch
+            best_parameters = [a.copy() for a in p]
+    assert best_parameters is not None
+    p = best_parameters
     # Evaluate the exact rounded artifact that TypeScript serves, not float64 originals.
     p = [np.round(a, 6) for a in p]
+    # Temperature calibration uses validation only; the test set is untouched.
+    vh = np.tanh(vx @ p[0] + p[1])
+    temperatures = []
+    for head, (key, labels) in enumerate([("language", LANGUAGES), ("intent", INTENTS)]):
+        logits = vh @ p[2+2*head] + p[3+2*head]
+        target = np.array([labels.index(r[key]) for r in validation])
+        choices = [0.75, 1.0, 1.5, 2.0, 3.0]
+        temperature = min(choices, key=lambda t: -np.log(softmax(logits/t)[np.arange(len(validation)), target]+1e-12).mean())
+        temperatures.append(temperature)
+        p[2+2*head] /= temperature
+        p[3+2*head] /= temperature
+    p = [np.round(a, 6) for a in p]
+    validation_probs = softmax(vh @ p[2] + p[3])
+    correct = validation_probs.argmax(axis=1) == np.array([LANGUAGES.index(r["language"]) for r in validation])
+    ranked = np.sort(validation_probs, axis=1)
+    # Select only from the predeclared validation grid; full coverage is not required.
+    language_threshold = 1.0
+    for threshold in [.70, .80, .90, .95, .97]:
+        accepted = (ranked[:, -1] >= threshold) & ((ranked[:, -1]-ranked[:, -2]) >= .20)
+        if accepted.sum() >= len(validation)/2 and correct[accepted].all():
+            language_threshold = threshold
+            break
     metrics = {}
     cases = []
     for split, examples in splits.items():
@@ -95,33 +145,44 @@ def main():
             metrics[split][key + "Accuracy"] = sum(correct) / len(correct)
             if key == "language":
                 ranked = np.sort(pred, axis=1)
-                accepted = (ranked[:, -1] >= .70) & ((ranked[:, -1] - ranked[:, -2]) >= .20)
+                accepted = (ranked[:, -1] >= language_threshold) & ((ranked[:, -1] - ranked[:, -2]) >= .20)
                 metrics[split]["languageAcceptedCount"] = int(accepted.sum())
                 metrics[split]["languageAcceptedAccuracy"] = float(np.mean(np.array(correct)[accepted])) if accepted.any() else None
+            else:
+                ranked = np.sort(pred, axis=1)
+                accepted = (ranked[:, -1] >= .97) & ((ranked[:, -1] - ranked[:, -2]) >= .50)
+                negative = np.array([labels[int(a.argmax())] in ["conversation", "identity"] for a in pred])
+                safe_negative = accepted & negative
+                metrics[split]["intentAcceptedCount"] = int(accepted.sum())
+                metrics[split]["negativeAcceptedCount"] = int(safe_negative.sum())
+                metrics[split]["negativeAcceptedAccuracy"] = float(np.mean(np.array(correct)[safe_negative])) if safe_negative.any() else None
         if split == "test":
             for j, row in enumerate(examples):
                 cases.append({**row, "languageProbabilities": predictions[0][j].round(8).tolist(), "intentProbabilities": predictions[1][j].round(8).tolist()})
     # Fixed conservative acceptance policy, NOT chosen on the test set.
     # Intent is shadow-only until independently reviewed; never authorizes actions.
-    artifact = {"version": 1, "kind": "supervised-mlp-controller", "dimensions": DIM,
-                "hiddenSize": HIDDEN, "maxChars": 2048, "minConfidence": .70,
-                "minMargin": .20, "languages": LANGUAGES, "intents": INTENTS,
+    artifact = {"version": 2, "kind": "supervised-mlp-controller", "dimensions": DIM,
+                "hiddenSize": HIDDEN, "maxChars": 2048, "minConfidence": language_threshold,
+                "minMargin": .20, "intentMinConfidence": .97, "intentMinMargin": .50,
+                "negativeGateEnabled": metrics["validation"]["negativeAcceptedCount"] >= 8 and metrics["validation"]["negativeAcceptedAccuracy"] == 1.0,
+                "vocabulary": sorted(set(w for r in train for w in normalize(r["text"]).split())),
+                "languages": LANGUAGES, "intents": INTENTS,
                 "inputWeights": p[0].tolist(), "hiddenBias": p[1].tolist(),
                 "languageWeights": p[2].tolist(), "languageBias": p[3].tolist(),
                 "intentWeights": p[4].tolist(), "intentBias": p[5].tolist()}
     encoded = json.dumps(artifact, separators=(",", ":"), ensure_ascii=False) + "\n"
-    path = ROOT / "src/lib/auraController.weights.json"
+    path = out / "src/lib/auraController.weights.json"
     path.write_text(encoded)
     report = {"method": "supervised MLP, cross entropy, Adam, CPU", "seed": SEED,
-              "epochs": EPOCHS, "parameters": sum(a.size for a in p),
+              "epochs": EPOCHS, "selectedEpoch": best_epoch, "validationLoss": best_loss, "temperatures": temperatures, "parameters": sum(a.size for a in p),
               "datasetOrigin": "developer-authored synthetic; no private chats",
               "datasetSha256": hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest(),
               "artifactSha256": hashlib.sha256(encoded.encode()).hexdigest(),
-              "artifactBytes": len(encoded.encode()), "initialLoss": losses[0], "finalLoss": losses[-1],
+              "artifactBytes": len(encoded.encode()), "initialLoss": losses[0], "finalLoss": losses[best_epoch-1],
               "metrics": metrics, "testCases": cases,
-              "limitations": ["Small synthetic dataset, not independent certification", "Not a generative language model", "Intent head shadow-only", "No conversational weights, SFT or DPO training performed", "Unknown languages and ambiguous short inputs may abstain"]}
-    (ROOT / "training/aura-controller/report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
-    (ROOT / "training/aura-controller/dataset.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in data))
+              "limitations": ["Small synthetic dataset, not independent certification", "Not a generative language model", "Intent negative gate disabled unless at least eight validation negatives pass with zero errors", "No conversational weights, SFT or DPO training performed", "Unknown languages and ambiguous short inputs may abstain"]}
+    (out / "training/aura-controller/report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+    (out / "training/aura-controller/dataset.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in data))
     print(json.dumps({k: v for k, v in report.items() if k not in ["testCases"]}, indent=2))
 
 if __name__ == "__main__":

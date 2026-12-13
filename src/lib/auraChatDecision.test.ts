@@ -5,7 +5,7 @@ import { reconcileMemories } from './memoryGraph';
 import { responseDepth, suggestedFollowups } from './chatQuality';
 const answer = JSON.stringify({ research: true, pictures: true, subject: 'Saturn' });
 describe('chat decisions, consent and fail-safe defaults', () => {
-  it.each(['hello friend', 'naku tired ga undi', 'मुझे थोड़ा आराम चाहिए', 'I am unsure about my future'])('does not search after a failed classifier: %s', async query => {
+  it.each(['hello friend', 'naku tired ga undi', 'मुझे थोड़ा आराम चाहिए', 'I am unsure about my future', 'I feel lonely today', 'Naku ivala baadha ga undi', 'I want to compare how I felt yesterday and today'])('does not search after a failed classifier: %s', async query => {
     const result = await decideChatActions({ query, enabled: true, tier: 'lite', signal: new AbortController().signal }, async () => { throw new Error('offline'); });
     expect(result.research).toBe(false); expect(result.pictures).toBe(false);
   });

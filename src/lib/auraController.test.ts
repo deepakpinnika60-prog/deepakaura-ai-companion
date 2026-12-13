@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import report from "../../training/aura-controller/report.json";
-import { controllerFeatures, predictController } from "./auraController";
+import { controllerFeatures, predictController, controllerWithholdsTools } from "./auraController";
 import { detectScript } from "./auraModel";
 import { replyLanguage, languageLock } from "./replyLanguage";
 import { isTeluguOrTanglish } from "./teluguDetect";
@@ -17,7 +17,9 @@ describe("trained AURA controller", () => {
     const data = readFileSync("training/aura-controller/dataset.jsonl", "utf8").trim().split("\n").map(line => JSON.parse(line) as { split: string; text: string });
     const unique = new Set(data.map(r => r.text.normalize("NFKC").toLowerCase().replace(/[^\p{L}]+/gu, " ").trim()));
     expect(unique.size).toBe(data.length);
-    expect(data.filter(r => r.split === "test")).toHaveLength(40);
+    expect(data.filter(r => r.split === "test")).toHaveLength(report.metrics.test.count);
+    expect(data.filter(r => r.split === "regression")).toHaveLength(40);
+    expect(report.metrics.train.count).toBeGreaterThan(300);
   });
 
   it.each(report.testCases)("matches exported Python predictions for $text", row => {
@@ -60,6 +62,11 @@ describe("trained AURA controller", () => {
     expect(replyLanguage("తెలుగు లో చెప్పు")).toBe("Telugu (Telugu script)");
     expect(replyLanguage("यह कैसे काम करता है")).toBe("Hindi");
     expect(replyLanguage("यह python code कैसे काम करता है")).toBe("Hindi");
+  });
+
+  it("does not promote a classifier with insufficient validation coverage", () => {
+    expect(report.metrics.validation.negativeAcceptedCount).toBeLessThan(8);
+    for (const row of report.testCases) expect(controllerWithholdsTools(row.text)).toBe(false);
   });
 
   it("leaves tools and dedicated coding authorization with existing verified routing", () => {

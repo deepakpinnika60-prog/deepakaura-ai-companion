@@ -5,6 +5,7 @@ import { stripSiteCode } from "@/lib/stripSiteCode";
 import type { Source } from "@/components/SourceCards";
 import { previewDocument } from "@/lib/chatArtifacts";
 import { heroPicturesFirst, placeConceptPictures, repairImageMarkdown } from "@/lib/heroPictures";
+import { cleanAnswerCitations } from "@/lib/auraAnswerFormat";
 
 type Part = { kind: "cards"; items: { src: string; alt: string; text: string }[] } | { kind: "gallery"; images: { src: string; alt: string }[] } | { kind: "md"; text: string } | { kind: "think"; text: string; done: boolean } | { kind: "code"; lang: string; text: string };
 
@@ -120,15 +121,6 @@ function Mosaic({ images }: { images: { src: string; alt: string }[] }) {
   );
 }
 
-/** Turn [1] [2] into clickable citation links. */
-function linkCitations(md: string, sources?: Source[]) {
-  if (!sources?.length) return md;
-  return md.replace(/\[(\d{1,2})\](?!\()/g, (all, n) => {
-    const s = sources[Number(n) - 1];
-    return s ? `[[${n}]](${s.url})` : all;
-  });
-}
-
 function WebImage({ src, alt }: { src?: string | Blob; alt?: string }) {
   const [attempt, setAttempt] = useState(0);
   if (typeof src !== "string" || attempt > 1) return null;
@@ -188,8 +180,8 @@ export function RichAnswer({ text, sources, inlinePreviews = true, anchored = fa
         p.kind === "think" ? <Thinking key={k} text={p.text} done={p.done} />
         : p.kind === "gallery" ? <Mosaic key={k} images={p.images} />
         : p.kind === "cards" ? <ThumbCards key={k} items={p.items} />
-        : p.kind === "code" ? (inlinePreviews ? <Artifact key={k} lang={p.lang} code={p.text} /> : null)
-        : <MessageResponse key={k} components={{ img: ({ src, alt }) => <WebImage src={src} alt={alt} /> }}>{linkCitations(stripSiteCode(p.text), sources)}</MessageResponse>)}
+        : p.kind === "code" ? (inlinePreviews ? <Artifact key={k} lang={p.lang} code={p.text} /> : <MessageResponse key={k}>{`\`\`\`${p.lang}\n${p.text}\n\`\`\``}</MessageResponse>)
+        : <MessageResponse key={k} components={{ img: ({ src, alt }) => <WebImage src={src} alt={alt} /> }}>{cleanAnswerCitations(stripSiteCode(p.text), sources?.length ?? 0)}</MessageResponse>)}
     </>
   );
 }

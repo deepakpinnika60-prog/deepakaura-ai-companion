@@ -5,7 +5,7 @@ import weights from "./auraController.weights.json";
  * The intent head is advisory only: it cannot execute tools or change accounts.
  */
 export type ControllerLanguage = "english" | "tanglish" | "other";
-export type ControllerIntent = "conversation" | "explain" | "research" | "build";
+export type ControllerIntent = "conversation" | "explain" | "research" | "build" | "identity";
 
 export function controllerFeatures(text: string): Float64Array {
   const x = new Float64Array(weights.dimensions);
@@ -34,13 +34,13 @@ function distribution(hidden: number[], matrix: number[][], bias: number[]): num
   return exps.map(n => n / sum);
 }
 
-function decision<T extends string>(labels: readonly string[], probabilities: number[]) {
+function decision<T extends string>(labels: readonly string[], probabilities: number[], minConfidence = weights.minConfidence, minMargin = weights.minMargin) {
   const ranked = probabilities.map((confidence, index) => ({ confidence, index })).sort((a, b) => b.confidence - a.confidence);
   const best = ranked[0];
   const confidence = best?.confidence ?? 0;
   const margin = confidence - (ranked[1]?.confidence ?? 0);
   return { label: (labels[best?.index ?? 0] ?? "other") as T, confidence, margin,
-    accepted: confidence >= weights.minConfidence && margin >= weights.minMargin,
+    accepted: confidence >= minConfidence && margin >= minMargin,
     probabilities };
 }
 
@@ -51,7 +51,17 @@ export function predictController(text: string) {
   const usable = input.some(n => n !== 0) && /[a-z]/i.test(bounded) && letters.every(c => /\p{Script=Latin}/u.test(c));
   const hidden = weights.hiddenBias.map((bias, column) => Math.tanh(input.reduce((sum, value, row) => sum + value * (weights.inputWeights[row]?.[column] ?? 0), bias)));
   const language = decision<ControllerLanguage>(weights.languages, distribution(hidden, weights.languageWeights, weights.languageBias));
-  const intent = decision<ControllerIntent>(weights.intents, distribution(hidden, weights.intentWeights, weights.intentBias));
+  const intent = decision<ControllerIntent>(weights.intents, distribution(hidden, weights.intentWeights, weights.intentBias), weights.intentMinConfidence, weights.intentMinMargin);
   // Empty/non-Latin inputs use native-script handling; bias alone cannot decide.
   return { version: weights.version, language: { ...language, accepted: usable && language.accepted }, intent: { ...intent, accepted: usable && intent.accepted } };
+}
+
+/** Negative-only rollout. Validation may disable it; confidence is not permission. */
+export function controllerWithholdsTools(text: string): boolean {
+  if (!weights.negativeGateEnabled || text.length > weights.maxChars) return false;
+  const words = text.normalize("NFKC").toLowerCase().match(/\p{L}+/gu) ?? [];
+  const known = words.filter(word => weights.vocabulary.includes(word)).length;
+  if (words.length < 3 || known / words.length < .75) return false;
+  const { intent } = predictController(text);
+  return intent.accepted && (intent.label === "identity" || intent.label === "conversation");
 }

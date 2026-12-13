@@ -22,6 +22,29 @@ describe("chat pipeline preflight",()=>{
     expect(text).not.toContain(`![`); expect(text).not.toContain("aura-pics");
     expect(mocks.calls.some(call=>call.messages.some(m=>typeof m.content==="string"&&m.content.includes(image)))).toBe(false);
   });
+  it("reviews sourced ordinary answers before showing a stale draft", async () => {
+    mocks.draft="The current release is an older version.";mocks.correction="I could not confirm the current release.";
+    const text=await streamChatResponse({messages:[{role:"user",content:"Find the latest official release"}],sources:[],maxTokens:100,tier:"lite",reviewEvidence:true,signal:new AbortController().signal,fallback:async()=>"fallback",prepare:async()=>({context:"Current UTC date: 2026-12-13. [1] Release announcement",sources:[{title:"Source",url:"https://example.org",snippet:"reference"}]})}).text();
+    expect(mocks.review).toHaveBeenCalledOnce();expect(text).not.toContain(mocks.draft);expect(text).toContain(mocks.correction);
+  });
+  it("does not certify research when its reviewer is unavailable", async () => {
+    mocks.draft="A guessed current price is 999.";mocks.reviewUnavailable=true;
+    const text=await streamChatResponse({messages:[{role:"user",content:"Find the current price"}],sources:[],maxTokens:100,tier:"lite",reviewEvidence:true,signal:new AbortController().signal,fallback:async()=>"fallback",prepare:async()=>({context:"reference"})}).text();
+    expect(text).not.toContain(mocks.draft);expect(text).toContain("couldn't confirm");expect(text).toContain('"type":"done"');
+  });
+  it("cleans known citations but keeps the evidence in the model input", async () => {
+    mocks.draft="The source supports this statement [1].";
+    const text=await streamChatResponse({messages:[{role:"user",content:"Explain this finding"}],sources:[],maxTokens:100,tier:"lite",signal:new AbortController().signal,fallback:async()=>"fallback",prepare:async()=>({context:"[1] Verified source text",sources:[{title:"Source",url:"https://example.org",snippet:"reference"}]})}).text();
+    const events=text.trim().split("\n").map(line=>JSON.parse(line) as {type:string;text?:string});
+    expect(events.filter(e=>e.type==="delta").map(e=>e.text).join("")).toBe("The source supports this statement.");
+    expect(mocks.calls.some(c=>c.messages.some(m=>m.content==="[1] Verified source text"))).toBe(true);
+  });
+  it("preserves short partial text when the provider fails before the tail is flushed", async () => {
+    mocks.draft="A short unfinished answer";mocks.failure="provider disconnected";
+    const text=await response("A general explanation").text();
+    expect(text).toContain("A short unfinished answer");
+    expect(text).toContain('"type":"error"');expect(text).not.toContain('"type":"done"');
+  });
   it("does not emit an unreviewed draft or done when the reviewer is unavailable",async()=>{
     mocks.draft="```js\nconst x = 16;\n```";mocks.reviewUnavailable=true;
     const text=await response("write code",true).text();

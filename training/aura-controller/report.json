@@ -2,722 +2,675 @@
   "method": "supervised MLP, cross entropy, Adam, CPU",
   "seed": 20261213,
   "epochs": 700,
-  "parameters": 12487,
+  "selectedEpoch": 700,
+  "validationLoss": 0.3960365913338018,
+  "temperatures": [
+    0.75,
+    0.75
+  ],
+  "parameters": 12512,
   "datasetOrigin": "developer-authored synthetic; no private chats",
-  "datasetSha256": "60e3eae6d0aadb568c4c0e1bf60c71b8f2bf0217153e8c1cdc0bcc2252bf35b9",
-  "artifactSha256": "ca34baba16864d9a337e578aef906246ab3f44dda7be7ac52796afc970b90294",
-  "artifactBytes": 118532,
-  "initialLoss": 2.470403196394096,
-  "finalLoss": 0.03435235058474221,
+  "datasetSha256": "d4f5051a86676f207d5d0027b8c761a34c847c4cb2ed4a828b2fa6b5c62d6a06",
+  "artifactSha256": "19106b6091b4c2b2ad0ec2302878898e79457b55cd72977d34e56c701a2e24b2",
+  "artifactBytes": 126550,
+  "initialLoss": 2.6858997483318987,
+  "finalLoss": 0.0543917292769259,
   "metrics": {
     "train": {
-      "count": 144,
+      "count": 356,
       "languageAccuracy": 1.0,
-      "languageAcceptedCount": 144,
+      "languageAcceptedCount": 356,
       "languageAcceptedAccuracy": 1.0,
-      "intentAccuracy": 1.0
+      "intentAccuracy": 1.0,
+      "intentAcceptedCount": 344,
+      "negativeAcceptedCount": 122,
+      "negativeAcceptedAccuracy": 1.0
     },
     "validation": {
-      "count": 12,
-      "languageAccuracy": 1.0,
-      "languageAcceptedCount": 9,
+      "count": 32,
+      "languageAccuracy": 0.9375,
+      "languageAcceptedCount": 29,
       "languageAcceptedAccuracy": 1.0,
-      "intentAccuracy": 0.9166666666666666
+      "intentAccuracy": 0.90625,
+      "intentAcceptedCount": 15,
+      "negativeAcceptedCount": 6,
+      "negativeAcceptedAccuracy": 1.0
     },
     "test": {
+      "count": 32,
+      "languageAccuracy": 1.0,
+      "languageAcceptedCount": 30,
+      "languageAcceptedAccuracy": 1.0,
+      "intentAccuracy": 0.8125,
+      "intentAcceptedCount": 11,
+      "negativeAcceptedCount": 4,
+      "negativeAcceptedAccuracy": 1.0
+    },
+    "regression": {
       "count": 40,
       "languageAccuracy": 0.95,
-      "languageAcceptedCount": 33,
+      "languageAcceptedCount": 34,
       "languageAcceptedAccuracy": 1.0,
-      "intentAccuracy": 0.6
+      "intentAccuracy": 0.65,
+      "intentAcceptedCount": 12,
+      "negativeAcceptedCount": 5,
+      "negativeAcceptedAccuracy": 1.0
     }
   },
   "testCases": [
     {
       "split": "test",
       "language": "english",
-      "intent": "conversation",
-      "text": "How have you been lately",
+      "intent": "identity",
+      "text": "Who is responsible for building the AURA system",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.98273149,
-        0.00651773,
-        0.01075078
+        0.99992794,
+        6.365e-05,
+        8.41e-06
       ],
       "intentProbabilities": [
-        0.55111509,
-        0.13280464,
-        0.29657915,
-        0.01950113
+        0.00062257,
+        0.00134128,
+        0.1114608,
+        0.02801545,
+        0.8585599
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "identity",
+      "text": "Are the companies behind your hosted models your creators",
+      "family": "curriculum-test",
+      "languageProbabilities": [
+        0.99975049,
+        8.964e-05,
+        0.00015987
+      ],
+      "intentProbabilities": [
+        8.63e-06,
+        1.863e-05,
+        0.00024181,
+        4.128e-05,
+        0.99968965
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "identity",
+      "text": "Do you claim to have trained a ChatGPT sized model",
+      "family": "curriculum-test",
+      "languageProbabilities": [
+        0.99871503,
+        0.00122486,
+        6.011e-05
+      ],
+      "intentProbabilities": [
+        0.23736783,
+        0.01808028,
+        0.07949297,
+        0.00149915,
+        0.66355977
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "identity",
+      "text": "What distinguishes your app from the engines it calls",
+      "family": "curriculum-test",
+      "languageProbabilities": [
+        0.9997019,
+        0.00012273,
+        0.00017537
+      ],
+      "intentProbabilities": [
+        0.00070383,
+        0.00227128,
+        0.00682324,
+        0.00091902,
+        0.98928263
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "identity",
+      "text": "Aura system venakala developer evarunnaru",
+      "family": "curriculum-test",
+      "languageProbabilities": [
+        0.01589239,
+        0.98310899,
+        0.00099862
+      ],
+      "intentProbabilities": [
+        0.00092662,
+        0.00208571,
+        0.00041534,
+        0.00064988,
+        0.99592245
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "identity",
+      "text": "Hosted models companies nee app ni build chesaya",
+      "family": "curriculum-test",
+      "languageProbabilities": [
+        0.00899621,
+        0.9444073,
+        0.04659649
+      ],
+      "intentProbabilities": [
+        0.00570932,
+        0.00029533,
+        0.00236832,
+        0.28217746,
+        0.70944956
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "identity",
+      "text": "ChatGPT antha model train chesavani antunnava",
+      "family": "curriculum-test",
+      "languageProbabilities": [
+        0.00081083,
+        0.99853551,
+        0.00065366
+      ],
+      "intentProbabilities": [
+        0.00069543,
+        0.95972271,
+        0.00219279,
+        0.00072755,
+        0.03666151
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "identity",
+      "text": "Nee app external engines tho difference enti",
+      "family": "curriculum-test",
+      "languageProbabilities": [
+        0.00253714,
+        0.98884896,
+        0.0086139
+      ],
+      "intentProbabilities": [
+        0.00790599,
+        0.83771086,
+        0.01670772,
+        0.01004112,
+        0.12763431
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "conversation",
-      "text": "I failed an interview and feel disappointed",
+      "text": "I am upset after a disagreement with my sister",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.9870502,
-        0.00169375,
-        0.01125605
+        0.99356972,
+        0.00034861,
+        0.00608167
       ],
       "intentProbabilities": [
-        0.04577696,
-        0.76339557,
-        0.07480687,
-        0.1160206
+        0.99209491,
+        0.00100511,
+        0.00527882,
+        0.00130003,
+        0.00032114
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "conversation",
-      "text": "Remember that I now live in Pune",
+      "text": "I only wanted a friendly response not a list",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.85524501,
-        0.02008633,
-        0.12466865
+        0.99992651,
+        2.533e-05,
+        4.815e-05
       ],
       "intentProbabilities": [
-        0.46258018,
-        0.40713974,
-        0.07185525,
-        0.05842483
+        0.83694222,
+        0.10502224,
+        0.03276143,
+        0.01080266,
+        0.01447145
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "conversation",
-      "text": "Forget my old address",
+      "text": "Can you just sit with me while I feel this",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.82662511,
-        0.02306524,
-        0.15030965
+        0.9999905,
+        7.34e-06,
+        2.15e-06
       ],
       "intentProbabilities": [
-        0.95261182,
-        0.00617924,
-        0.01488727,
-        0.02632167
+        0.63493918,
+        0.00065928,
+        0.08091659,
+        0.00950678,
+        0.27397818
       ]
     },
     {
       "split": "test",
       "language": "english",
-      "intent": "explain",
-      "text": "How do neurons communicate with one another",
+      "intent": "conversation",
+      "text": "I finally got good news and wanted to share it",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.97115742,
-        0.00031959,
-        0.02852298
+        0.99739342,
+        0.00258046,
+        2.611e-05
       ],
       "intentProbabilities": [
-        0.2398442,
-        0.09202935,
-        0.03384222,
-        0.63428423
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "explain",
-      "text": "Explain the construction of a budget app without writing code",
-      "languageProbabilities": [
-        0.99492403,
-        0.00417695,
-        0.00089902
-      ],
-      "intentProbabilities": [
-        0.00428261,
-        0.66150002,
-        0.00332084,
-        0.33089654
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "explain",
-      "text": "Why do objects float in water",
-      "languageProbabilities": [
-        0.97466102,
-        0.01217575,
-        0.01316324
-      ],
-      "intentProbabilities": [
-        0.16816831,
-        0.12973587,
-        0.69000376,
-        0.01209206
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "explain",
-      "text": "What makes this mathematical proof incorrect",
-      "languageProbabilities": [
-        0.99436527,
-        0.00078763,
-        0.00484711
-      ],
-      "intentProbabilities": [
-        0.39670981,
-        0.14153668,
-        0.44331696,
-        0.01843656
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "research",
-      "text": "Find new publications on ocean plastic pollution",
-      "languageProbabilities": [
-        0.67807684,
-        0.13859899,
-        0.18332417
-      ],
-      "intentProbabilities": [
-        0.1464768,
-        0.09298567,
-        0.35337535,
-        0.40716218
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "research",
-      "text": "Check today's train timetable on the official website",
-      "languageProbabilities": [
-        0.96680493,
-        0.03224398,
-        0.00095109
-      ],
-      "intentProbabilities": [
-        0.00335153,
-        0.00572466,
-        0.81623872,
-        0.17468509
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "research",
-      "text": "Investigate this claim and show reliable references",
-      "languageProbabilities": [
-        0.99630002,
-        0.00183921,
-        0.00186077
-      ],
-      "intentProbabilities": [
-        0.10475991,
-        0.0471375,
-        0.78989048,
-        0.0582121
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "research",
-      "text": "Look up the current price of gold",
-      "languageProbabilities": [
-        0.93370703,
-        0.01860011,
-        0.04769286
-      ],
-      "intentProbabilities": [
-        0.01204129,
-        0.02068705,
-        0.94871116,
-        0.01856051
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "build",
-      "text": "Implement a to do list with a delete button",
-      "languageProbabilities": [
-        0.9993793,
-        0.00030918,
-        0.00031152
-      ],
-      "intentProbabilities": [
-        0.13729332,
-        0.40985332,
-        0.00938702,
-        0.44346634
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "build",
-      "text": "Create executable code for a temperature converter",
-      "languageProbabilities": [
-        0.97441116,
-        0.00549965,
-        0.02008919
-      ],
-      "intentProbabilities": [
-        0.01204422,
-        0.00716465,
-        0.09991079,
-        0.88088033
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "build",
-      "text": "Repair this broken multiplication function",
-      "languageProbabilities": [
-        0.3746186,
-        0.15346881,
-        0.47191259
-      ],
-      "intentProbabilities": [
-        0.11156106,
-        0.03641314,
-        0.21214614,
-        0.63987966
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "build",
-      "text": "Make a playable memory card game",
-      "languageProbabilities": [
-        0.97551971,
-        0.0070102,
-        0.01747009
-      ],
-      "intentProbabilities": [
-        0.15970324,
-        0.07886573,
-        0.06940368,
-        0.69202735
+        0.94928245,
+        0.01965266,
+        0.00982024,
+        0.00554247,
+        0.01570218
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "conversation",
-      "text": "chala tired ga undi bro naku",
+      "text": "Sister tho godava ayindi baadha ga undi",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.00569274,
-        0.9869893,
-        0.00731796
+        0.33149945,
+        0.63727326,
+        0.03122729
       ],
       "intentProbabilities": [
-        0.9901589,
-        0.00160412,
-        0.00267531,
-        0.00556167
+        0.65442174,
+        0.03782337,
+        0.20794561,
+        0.0218836,
+        0.07792568
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "conversation",
-      "text": "interview poindi naaku baadha ga undi",
+      "text": "Friendly reply adiga list kaadu",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.39222196,
-        0.58807338,
-        0.01970467
+        0.06261982,
+        0.92474314,
+        0.01263704
       ],
       "intentProbabilities": [
-        0.57027607,
-        0.24781613,
-        0.16524492,
-        0.01666287
+        0.95824593,
+        0.03541472,
+        0.00504856,
+        0.00052864,
+        0.00076215
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "conversation",
-      "text": "ippudu Pune lo untunna gurthupettuko",
+      "text": "Ee feeling unnappudu naatho konchem undava",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.00027053,
-        0.96786845,
-        0.03186102
+        6.23e-06,
+        0.99998501,
+        8.76e-06
       ],
       "intentProbabilities": [
-        0.11818903,
-        0.81251956,
-        0.03532221,
-        0.0339692
+        0.9589674,
+        0.00319608,
+        0.00228751,
+        0.00099482,
+        0.03455419
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "conversation",
-      "text": "naa paatha address marchipo",
+      "text": "Good news vachindi neetho share cheyalanipinchindi",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.02599228,
-        0.90724002,
-        0.0667677
+        5.26e-06,
+        0.99998058,
+        1.416e-05
       ],
       "intentProbabilities": [
-        0.97496974,
-        0.00847286,
-        0.00100065,
-        0.01555675
+        0.02036178,
+        0.13359331,
+        0.45590613,
+        0.00063111,
+        0.38950767
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "explain",
+      "text": "Why does bread rise when yeast is added",
+      "family": "curriculum-test",
+      "languageProbabilities": [
+        0.99990178,
+        6.03e-06,
+        9.219e-05
+      ],
+      "intentProbabilities": [
+        0.00788521,
+        0.02082516,
+        0.70393232,
+        0.01563313,
+        0.25172419
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "explain",
+      "text": "Explain how encryption protects a message",
+      "family": "curriculum-test",
+      "languageProbabilities": [
+        0.98083059,
+        0.00369917,
+        0.01547024
+      ],
+      "intentProbabilities": [
+        0.0002329,
+        0.9995516,
+        4.02e-06,
+        0.00018626,
+        2.522e-05
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "explain",
-      "text": "neurons okadanitho okati ela communicate chestayi",
+      "text": "Yeast valla bread enduku peruguthundi cheppu",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.00813726,
-        0.65814914,
-        0.3337136
+        0.00020054,
+        0.99974662,
+        5.284e-05
       ],
       "intentProbabilities": [
-        0.67413438,
-        0.13753503,
-        0.10600619,
-        0.0823244
+        0.02908664,
+        0.46723646,
+        0.10002062,
+        0.00796195,
+        0.39569433
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "explain",
-      "text": "budget app ela chestaro cheppu code vaddu",
+      "text": "Encryption message ni ela protect chestundi",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        1.198e-05,
-        0.9999021,
-        8.592e-05
+        2.898e-05,
+        0.99826805,
+        0.00170297
       ],
       "intentProbabilities": [
-        0.05930752,
-        0.38755656,
-        0.04107808,
-        0.51205784
+        0.02684032,
+        0.95367457,
+        0.00786096,
+        0.01077351,
+        0.00085064
       ]
     },
     {
       "split": "test",
-      "language": "tanglish",
-      "intent": "explain",
-      "text": "neellalo vasthuvulu enduku teluthayi",
+      "language": "english",
+      "intent": "research",
+      "text": "Find the latest official data about water shortages",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.00224932,
-        0.98052044,
-        0.01723025
+        0.99978733,
+        0.00011403,
+        9.863e-05
       ],
       "intentProbabilities": [
-        0.87476646,
-        0.1023642,
-        0.01312162,
-        0.00974771
+        0.00016833,
+        0.00039219,
+        0.99862404,
+        0.0003948,
+        0.00042065
       ]
     },
     {
       "split": "test",
-      "language": "tanglish",
-      "intent": "explain",
-      "text": "ee proof lo thappu ekkada undo vivarinchu",
+      "language": "english",
+      "intent": "research",
+      "text": "Look up the current ticket cost for this concert",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.00221645,
-        0.99526473,
-        0.00251882
+        0.99980458,
+        0.00012897,
+        6.644e-05
       ],
       "intentProbabilities": [
-        0.01661477,
-        0.95413513,
-        0.02671196,
-        0.00253813
+        0.0007381,
+        0.00084975,
+        0.97781687,
+        0.01814633,
+        0.00244896
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "research",
+      "text": "I feel worried about flooding find fresh warnings",
+      "family": "curriculum-test",
+      "languageProbabilities": [
+        0.9988332,
+        0.00088011,
+        0.00028669
+      ],
+      "intentProbabilities": [
+        0.08937777,
+        0.00244015,
+        0.36490165,
+        0.00580301,
+        0.53747742
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "research",
+      "text": "Who founded this startup check recent company records",
+      "family": "curriculum-test",
+      "languageProbabilities": [
+        0.9854904,
+        0.01348712,
+        0.00102248
+      ],
+      "intentProbabilities": [
+        0.00038846,
+        0.00040451,
+        0.99870648,
+        4.498e-05,
+        0.00045558
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "research",
-      "text": "ocean plastic gurinchi kottha papers vethuku",
+      "text": "Water shortages latest official data vethuku",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.00334759,
-        0.98607353,
-        0.01057888
+        0.05191783,
+        0.93916515,
+        0.00891702
       ],
       "intentProbabilities": [
-        0.04876895,
-        0.82189512,
-        0.07884592,
-        0.05049
+        0.00013426,
+        0.00085705,
+        0.99844643,
+        0.00043323,
+        0.00012904
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "research",
-      "text": "ivala train timings official site lo check chey",
+      "text": "Ee concert ticket cost ippudu entha online choodu",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.0021095,
-        0.99590862,
-        0.00198188
+        0.00046801,
+        0.99920764,
+        0.00032435
       ],
       "intentProbabilities": [
-        0.00211389,
-        0.01847156,
-        0.91514452,
-        0.06427003
+        0.0009263,
+        0.04457324,
+        0.93549202,
+        0.01856155,
+        0.00044689
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "research",
-      "text": "ee vishayam nijamo references tho choodu",
+      "text": "Flood gurinchi worry ga undi fresh warnings vethuku",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.01741048,
-        0.95994319,
-        0.02264633
+        0.00066412,
+        0.9993097,
+        2.618e-05
       ],
       "intentProbabilities": [
-        0.17759113,
-        0.07146936,
-        0.74214596,
-        0.00879355
+        0.04010071,
+        0.03789122,
+        0.19851183,
+        0.00212668,
+        0.72136955
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "research",
-      "text": "gold rate ippudu entha internet lo choodu",
+      "text": "Ee startup founder evaro company records check chey",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.00273482,
-        0.99508151,
-        0.00218367
+        8.49e-05,
+        0.99977536,
+        0.00013974
       ],
       "intentProbabilities": [
-        0.01101794,
-        0.08680818,
-        0.89491517,
-        0.00725871
+        0.01545222,
+        0.0281529,
+        0.94638408,
+        0.00353169,
+        0.00647912
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "build",
+      "text": "Implement a working dice roller with a history",
+      "family": "curriculum-test",
+      "languageProbabilities": [
+        0.99989496,
+        3.981e-05,
+        6.523e-05
+      ],
+      "intentProbabilities": [
+        0.0287295,
+        0.02561996,
+        0.00011939,
+        0.94502502,
+        0.00050613
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "build",
+      "text": "Repair the bug in this queue implementation",
+      "family": "curriculum-test",
+      "languageProbabilities": [
+        0.99935246,
+        2.916e-05,
+        0.00061838
+      ],
+      "intentProbabilities": [
+        0.00396141,
+        0.03919062,
+        0.10451342,
+        0.85084794,
+        0.00148661
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "build",
-      "text": "delete button tho todo app tayaru chey",
+      "text": "History tho working dice roller implement chey",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.09014312,
-        0.9081217,
-        0.00173519
+        0.11444798,
+        0.88457574,
+        0.00097628
       ],
       "intentProbabilities": [
-        0.03116409,
-        0.02600174,
-        0.04350428,
-        0.89932989
+        0.00639403,
+        0.02150194,
+        0.00050042,
+        0.9714148,
+        0.00018881
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "build",
-      "text": "temperature converter runnable code ivvu",
+      "text": "Ee queue implementation bug sarichey",
+      "family": "curriculum-test",
       "languageProbabilities": [
-        0.45163333,
-        0.52217719,
-        0.02618948
+        0.08228008,
+        0.76208729,
+        0.15563263
       ],
       "intentProbabilities": [
-        0.01562628,
-        0.00355824,
-        0.01339984,
-        0.96741564
-      ]
-    },
-    {
-      "split": "test",
-      "language": "tanglish",
-      "intent": "build",
-      "text": "ee multiplication function sarichesi ivvu",
-      "languageProbabilities": [
-        0.00855844,
-        0.87582958,
-        0.11561198
-      ],
-      "intentProbabilities": [
-        0.00999275,
-        0.0055403,
-        0.01864526,
-        0.96582168
-      ]
-    },
-    {
-      "split": "test",
-      "language": "tanglish",
-      "intent": "build",
-      "text": "play cheyagalige memory cards game chey",
-      "languageProbabilities": [
-        0.00015355,
-        0.99970939,
-        0.00013706
-      ],
-      "intentProbabilities": [
-        0.4380536,
-        0.09798398,
-        0.17094734,
-        0.29301508
-      ]
-    },
-    {
-      "split": "test",
-      "language": "other",
-      "intent": "conversation",
-      "text": "me siento solo y quiero hablar",
-      "languageProbabilities": [
-        0.0306218,
-        0.02466593,
-        0.94471227
-      ],
-      "intentProbabilities": [
-        0.89339539,
-        0.05050473,
-        0.05278449,
-        0.00331539
-      ]
-    },
-    {
-      "split": "test",
-      "language": "other",
-      "intent": "explain",
-      "text": "pourquoi les objets flottent dans l'eau",
-      "languageProbabilities": [
-        0.13190137,
-        0.14612593,
-        0.7219727
-      ],
-      "intentProbabilities": [
-        0.48965203,
-        0.01282602,
-        0.48640007,
-        0.01112188
-      ]
-    },
-    {
-      "split": "test",
-      "language": "other",
-      "intent": "research",
-      "text": "cerca le pubblicazioni nuove sulla plastica",
-      "languageProbabilities": [
-        0.00479025,
-        0.00341781,
-        0.99179194
-      ],
-      "intentProbabilities": [
-        0.02042063,
-        0.17179521,
-        0.27455364,
-        0.53323051
-      ]
-    },
-    {
-      "split": "test",
-      "language": "other",
-      "intent": "build",
-      "text": "buat permainan kartu yang bisa dimainkan",
-      "languageProbabilities": [
-        0.05883666,
-        0.24772721,
-        0.69343613
-      ],
-      "intentProbabilities": [
-        0.05280715,
-        0.22865024,
-        0.08526675,
-        0.63327587
-      ]
-    },
-    {
-      "split": "test",
-      "language": "other",
-      "intent": "conversation",
-      "text": "ich bin enttäuscht über mein ergebnis",
-      "languageProbabilities": [
-        0.41145248,
-        0.22911086,
-        0.35943666
-      ],
-      "intentProbabilities": [
-        0.05418903,
-        0.51685712,
-        0.40396356,
-        0.02499028
-      ]
-    },
-    {
-      "split": "test",
-      "language": "other",
-      "intent": "explain",
-      "text": "como os neurônios se comunicam",
-      "languageProbabilities": [
-        0.0011023,
-        0.00080424,
-        0.99809347
-      ],
-      "intentProbabilities": [
-        0.77519652,
-        0.00432879,
-        0.18810566,
-        0.03236903
-      ]
-    },
-    {
-      "split": "test",
-      "language": "other",
-      "intent": "research",
-      "text": "busca el horario oficial de trenes de hoy",
-      "languageProbabilities": [
-        0.05089086,
-        0.03241679,
-        0.91669235
-      ],
-      "intentProbabilities": [
-        0.0280532,
-        0.74736834,
-        0.20101507,
-        0.02356339
-      ]
-    },
-    {
-      "split": "test",
-      "language": "other",
-      "intent": "build",
-      "text": "écris une fonction qui convertit les températures",
-      "languageProbabilities": [
-        0.14343375,
-        0.12524599,
-        0.73132026
-      ],
-      "intentProbabilities": [
-        0.20534471,
-        0.03820653,
-        0.24310409,
-        0.51334467
+        5.77e-05,
+        0.00173782,
+        0.00166051,
+        0.99650172,
+        4.225e-05
       ]
     }
   ],
   "limitations": [
     "Small synthetic dataset, not independent certification",
     "Not a generative language model",
-    "Intent head shadow-only",
+    "Intent negative gate disabled unless at least eight validation negatives pass with zero errors",
     "No conversational weights, SFT or DPO training performed",
     "Unknown languages and ambiguous short inputs may abstain"
   ]

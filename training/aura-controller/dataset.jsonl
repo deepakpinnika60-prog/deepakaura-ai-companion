@@ -154,43 +154,307 @@
 {"split": "validation", "language": "other", "intent": "explain", "text": "explica por qué brillan las estrellas"}
 {"split": "validation", "language": "other", "intent": "research", "text": "suche die aktuellen wechselkurse"}
 {"split": "validation", "language": "other", "intent": "build", "text": "crea un programma per un cronometro"}
-{"split": "test", "language": "english", "intent": "conversation", "text": "How have you been lately"}
-{"split": "test", "language": "english", "intent": "conversation", "text": "I failed an interview and feel disappointed"}
-{"split": "test", "language": "english", "intent": "conversation", "text": "Remember that I now live in Pune"}
-{"split": "test", "language": "english", "intent": "conversation", "text": "Forget my old address"}
-{"split": "test", "language": "english", "intent": "explain", "text": "How do neurons communicate with one another"}
-{"split": "test", "language": "english", "intent": "explain", "text": "Explain the construction of a budget app without writing code"}
-{"split": "test", "language": "english", "intent": "explain", "text": "Why do objects float in water"}
-{"split": "test", "language": "english", "intent": "explain", "text": "What makes this mathematical proof incorrect"}
-{"split": "test", "language": "english", "intent": "research", "text": "Find new publications on ocean plastic pollution"}
-{"split": "test", "language": "english", "intent": "research", "text": "Check today's train timetable on the official website"}
-{"split": "test", "language": "english", "intent": "research", "text": "Investigate this claim and show reliable references"}
-{"split": "test", "language": "english", "intent": "research", "text": "Look up the current price of gold"}
-{"split": "test", "language": "english", "intent": "build", "text": "Implement a to do list with a delete button"}
-{"split": "test", "language": "english", "intent": "build", "text": "Create executable code for a temperature converter"}
-{"split": "test", "language": "english", "intent": "build", "text": "Repair this broken multiplication function"}
-{"split": "test", "language": "english", "intent": "build", "text": "Make a playable memory card game"}
-{"split": "test", "language": "tanglish", "intent": "conversation", "text": "chala tired ga undi bro naku"}
-{"split": "test", "language": "tanglish", "intent": "conversation", "text": "interview poindi naaku baadha ga undi"}
-{"split": "test", "language": "tanglish", "intent": "conversation", "text": "ippudu Pune lo untunna gurthupettuko"}
-{"split": "test", "language": "tanglish", "intent": "conversation", "text": "naa paatha address marchipo"}
-{"split": "test", "language": "tanglish", "intent": "explain", "text": "neurons okadanitho okati ela communicate chestayi"}
-{"split": "test", "language": "tanglish", "intent": "explain", "text": "budget app ela chestaro cheppu code vaddu"}
-{"split": "test", "language": "tanglish", "intent": "explain", "text": "neellalo vasthuvulu enduku teluthayi"}
-{"split": "test", "language": "tanglish", "intent": "explain", "text": "ee proof lo thappu ekkada undo vivarinchu"}
-{"split": "test", "language": "tanglish", "intent": "research", "text": "ocean plastic gurinchi kottha papers vethuku"}
-{"split": "test", "language": "tanglish", "intent": "research", "text": "ivala train timings official site lo check chey"}
-{"split": "test", "language": "tanglish", "intent": "research", "text": "ee vishayam nijamo references tho choodu"}
-{"split": "test", "language": "tanglish", "intent": "research", "text": "gold rate ippudu entha internet lo choodu"}
-{"split": "test", "language": "tanglish", "intent": "build", "text": "delete button tho todo app tayaru chey"}
-{"split": "test", "language": "tanglish", "intent": "build", "text": "temperature converter runnable code ivvu"}
-{"split": "test", "language": "tanglish", "intent": "build", "text": "ee multiplication function sarichesi ivvu"}
-{"split": "test", "language": "tanglish", "intent": "build", "text": "play cheyagalige memory cards game chey"}
-{"split": "test", "language": "other", "intent": "conversation", "text": "me siento solo y quiero hablar"}
-{"split": "test", "language": "other", "intent": "explain", "text": "pourquoi les objets flottent dans l'eau"}
-{"split": "test", "language": "other", "intent": "research", "text": "cerca le pubblicazioni nuove sulla plastica"}
-{"split": "test", "language": "other", "intent": "build", "text": "buat permainan kartu yang bisa dimainkan"}
-{"split": "test", "language": "other", "intent": "conversation", "text": "ich bin enttäuscht über mein ergebnis"}
-{"split": "test", "language": "other", "intent": "explain", "text": "como os neurônios se comunicam"}
-{"split": "test", "language": "other", "intent": "research", "text": "busca el horario oficial de trenes de hoy"}
-{"split": "test", "language": "other", "intent": "build", "text": "écris une fonction qui convertit les températures"}
+{"split": "regression", "language": "english", "intent": "conversation", "text": "How have you been lately"}
+{"split": "regression", "language": "english", "intent": "conversation", "text": "I failed an interview and feel disappointed"}
+{"split": "regression", "language": "english", "intent": "conversation", "text": "Remember that I now live in Pune"}
+{"split": "regression", "language": "english", "intent": "conversation", "text": "Forget my old address"}
+{"split": "regression", "language": "english", "intent": "explain", "text": "How do neurons communicate with one another"}
+{"split": "regression", "language": "english", "intent": "explain", "text": "Explain the construction of a budget app without writing code"}
+{"split": "regression", "language": "english", "intent": "explain", "text": "Why do objects float in water"}
+{"split": "regression", "language": "english", "intent": "explain", "text": "What makes this mathematical proof incorrect"}
+{"split": "regression", "language": "english", "intent": "research", "text": "Find new publications on ocean plastic pollution"}
+{"split": "regression", "language": "english", "intent": "research", "text": "Check today's train timetable on the official website"}
+{"split": "regression", "language": "english", "intent": "research", "text": "Investigate this claim and show reliable references"}
+{"split": "regression", "language": "english", "intent": "research", "text": "Look up the current price of gold"}
+{"split": "regression", "language": "english", "intent": "build", "text": "Implement a to do list with a delete button"}
+{"split": "regression", "language": "english", "intent": "build", "text": "Create executable code for a temperature converter"}
+{"split": "regression", "language": "english", "intent": "build", "text": "Repair this broken multiplication function"}
+{"split": "regression", "language": "english", "intent": "build", "text": "Make a playable memory card game"}
+{"split": "regression", "language": "tanglish", "intent": "conversation", "text": "chala tired ga undi bro naku"}
+{"split": "regression", "language": "tanglish", "intent": "conversation", "text": "interview poindi naaku baadha ga undi"}
+{"split": "regression", "language": "tanglish", "intent": "conversation", "text": "ippudu Pune lo untunna gurthupettuko"}
+{"split": "regression", "language": "tanglish", "intent": "conversation", "text": "naa paatha address marchipo"}
+{"split": "regression", "language": "tanglish", "intent": "explain", "text": "neurons okadanitho okati ela communicate chestayi"}
+{"split": "regression", "language": "tanglish", "intent": "explain", "text": "budget app ela chestaro cheppu code vaddu"}
+{"split": "regression", "language": "tanglish", "intent": "explain", "text": "neellalo vasthuvulu enduku teluthayi"}
+{"split": "regression", "language": "tanglish", "intent": "explain", "text": "ee proof lo thappu ekkada undo vivarinchu"}
+{"split": "regression", "language": "tanglish", "intent": "research", "text": "ocean plastic gurinchi kottha papers vethuku"}
+{"split": "regression", "language": "tanglish", "intent": "research", "text": "ivala train timings official site lo check chey"}
+{"split": "regression", "language": "tanglish", "intent": "research", "text": "ee vishayam nijamo references tho choodu"}
+{"split": "regression", "language": "tanglish", "intent": "research", "text": "gold rate ippudu entha internet lo choodu"}
+{"split": "regression", "language": "tanglish", "intent": "build", "text": "delete button tho todo app tayaru chey"}
+{"split": "regression", "language": "tanglish", "intent": "build", "text": "temperature converter runnable code ivvu"}
+{"split": "regression", "language": "tanglish", "intent": "build", "text": "ee multiplication function sarichesi ivvu"}
+{"split": "regression", "language": "tanglish", "intent": "build", "text": "play cheyagalige memory cards game chey"}
+{"split": "regression", "language": "other", "intent": "conversation", "text": "me siento solo y quiero hablar"}
+{"split": "regression", "language": "other", "intent": "explain", "text": "pourquoi les objets flottent dans l'eau"}
+{"split": "regression", "language": "other", "intent": "research", "text": "cerca le pubblicazioni nuove sulla plastica"}
+{"split": "regression", "language": "other", "intent": "build", "text": "buat permainan kartu yang bisa dimainkan"}
+{"split": "regression", "language": "other", "intent": "conversation", "text": "ich bin enttäuscht über mein ergebnis"}
+{"split": "regression", "language": "other", "intent": "explain", "text": "como os neurônios se comunicam"}
+{"split": "regression", "language": "other", "intent": "research", "text": "busca el horario oficial de trenes de hoy"}
+{"split": "regression", "language": "other", "intent": "build", "text": "écris une fonction qui convertit les températures"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Who designed this assistant", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Who is the person behind AURA", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Tell me about your creator", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What can you help me with", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Are you a human being", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Were your foundation models trained by Deepak", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What is AURA MAX used for", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can you describe your own limitations", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Who made the assistant I am talking to", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Where do your answers come from", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What does AURA Live do", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Is your small controller a language generator", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Do you have feelings or consciousness", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What is the difference between AURA and external models", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Did you train yourself", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What tools are actually available here", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Tell me who developed AURA", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Are you built by OpenAI or by someone else", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "How does your chat pipeline work", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Describe your memory and privacy features", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Who owns and develops this system", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can you send email without a connected account", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What is your name and purpose", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Explain what Meetings does in your app", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I just need someone to listen", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please don't turn this into a checklist", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I am drained after work", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "My friend stopped talking to me", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "That answer felt too formal", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Talk to me normally please", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I don't want advice right now", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I'm scared of disappointing my family", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Can we take this slowly", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I wish somebody understood me", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Sorry I was rude earlier", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I am proud of what I finished", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "That made me laugh", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel stuck and don't know where to start", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Today has been rough", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please remember I like direct replies", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Actually I moved away from my old city", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Don't bring up that old preference again", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel excited and nervous at once", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Thanks that helped me relax", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "You got my meaning wrong", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel lonely this evening", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I am not asking for a medical report", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I want a little encouragement", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain why the moon has phases", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "How do I decide whether to learn Python", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "What is a neural network in simple words", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain how an AI router differs from a language model", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "What is meant by calibrated confidence", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "How would I design an expense tracker without implementing it", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain this error rather than fixing code", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Describe a study plan for algebra", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Why can the same code return different results", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain the concept of a hash table", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "How does binary search work", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "I want to understand not run a program", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "What is the logic behind compound interest", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Tell me the tradeoffs of these two approaches", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain why copying instructions is not training", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "What does overfitting mean", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Teach me recursion with an example", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "How do I handle an argument with a friend", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Help me understand this physics problem", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain a basic probability calculation", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find official information about the newest release", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Search for sources that support this argument", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "I feel nervous about travel check the current visa rules", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Who developed this new product according to official sources", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Check whether the museum is open this weekend", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Look up the most recent public health advice", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify the latest election results", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Research whether this company is legitimate", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find new sources about programming language performance", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Search for recent evidence on depression treatments", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Look for official information about exam deadlines", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Compare the current cost of these laptops", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Check yesterday's football score", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find the newest documentation for this API", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Who owns this company now check online", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Search for information about today's storm", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Can you check if my train is cancelled today", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "I need recent references for this essay", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify whether this announcement is authentic", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "Research the latest court decision", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write unit tests for this function", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement the solution not just the explanation", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Create a working form with validation", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Debug this traceback and return corrected code", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Build a timer that I can actually use", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Generate runnable code for an inventory app", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Create a game that keeps score", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a Python program to process this CSV", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Fix the TypeScript typing problem in this snippet", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement an accessible menu", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Make a working search filter", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Build a budget calculator with editable rows", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a script that converts text files", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Generate complete HTML for a portfolio", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Create a playable maze game", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Add tests for the provided calculation", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement a reusable sorting function", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Correct the off by one error in this loop", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Create a small notes app with delete controls", "family": "curriculum-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write the actual code instead of a plan", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Ninnu evaru tayaru chesaru", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Nee creator evaru", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Aura ni evaru develop chesaru", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Neeku unna capabilities enti", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Deepak foundation models train chesada", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Nee small model answer rayagalada", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Aura live ela panichestundi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Max lo em cheyagalavu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Nuvvu nijamga manishiva", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Nee answers ekkadinunchi vasthayi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Ninnu OpenAI chesinda", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Nee peru nee purpose cheppu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Meetings feature enduku undi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Memory privacy gurinchi cheppu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Nuvvu em cheyalevo cheppu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Nee owner developer evaru", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Neeku feelings nijamga untaya", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Aura pipelines gurinchi explain chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Connections lekunda email pampagalava", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "Nee model nee app rendu okatena", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Naaku advice vaddu just vinu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Office nunchi vachaka baaga alasipoya", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Friend naatho maatladatledu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Nee reply chala formal ga undi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Normal ga maatladu ra", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Family ni disappoint chestanemo ani bhayam", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Konchem mellaga maatladukundam", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Nannu evaraina ardham chesukunte bagundu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Indaka rude ga maatladinanduku sorry", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Nenu chesina pani meeda proud ga undi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Adi vini navvochindi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Ekkada start cheyalo teliyatledu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Ivala roju assalu baledu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Direct replies ishtam gurthupettuko", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Actually naa old city nunchi move ayya", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Aa old preference malli cheppaku", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Excited ga nervous ga rendu unnayi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Thanks konchem relief vachindi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Naa meaning tappuga teesukunnav", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Ee evening lonely ga undi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Medical report adagaledu ra", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Konchem dhairyam cheppu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Naku kopam vastundi kani maatladali", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "Chinna reply chaalu bro", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Moon phases enduku untayo cheppu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Python nerchukovala leda ela decide cheyali", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Neural network simple ga ardham ayye la cheppu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "AI router model madhya difference enti", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Confidence calibration ante enti", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Expense tracker design ela cheyali code rayaku", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Ee error explain chey fix cheyyaku", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Algebra study plan cheppu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Same code different result enduku isthundi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Hash table concept nerpinchu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Binary search logic ela untundi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Program run cheyyoddu ardham chesukovali", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Compound interest calculation logic enti", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Ee rendu approaches tradeoffs cheppu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Instructions training enduku kaadu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Overfitting ante emiti", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Recursion example tho nerpinchu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Friend tho argument ela handle cheyali", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Ee physics problem ardham ayye la cheppu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "Probability calculation explain chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Newest release official info vethuku", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Ee argument ki sources search chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Travel tension undi latest visa rules check chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Ee kotha product evaru chesaro official sources choodu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Museum weekend open untunda online check chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Recent public health advice vethiki cheppu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Latest election results verify chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Ee company genuine aa research chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Programming performance recent sources vethuku", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Depression treatment latest evidence search chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Exam deadlines official ga check chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Ee laptops current prices compare chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Ninna football score online lo choodu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Ee API newest docs vethuku", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Ee company owner ippudu evaro online check chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Ivalla storm gurinchi latest news choodu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Naa train cancelled aa official ga check chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Ee essay ki recent references kavali", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Ee announcement nijama verify chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "Latest court decision research chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Ee function ki unit tests rayi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Explanation kaadu actual solution implement chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Validation tho working form create chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Traceback debug chesi corrected code ivvu", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Nenu use chese timer build chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Inventory app runnable code rayi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Score track chese game tayaru chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "CSV process chese python program rayi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Ee snippet TypeScript type problem fix chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Accessible menu implement chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Working search filter tayaru chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Editable rows tho budget calculator build chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Text files convert chese script rayi", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Portfolio complete HTML generate chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Playable maze game create chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Ee calculation ki tests add chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Reusable sorting function implement chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Loop lo off by one error sarichey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Delete controls tho notes app create chey", "family": "curriculum-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "Plan vaddu actual code ivvu", "family": "curriculum-train"}
+{"split": "validation", "language": "english", "intent": "identity", "text": "Who put AURA together and what are its limits", "family": "curriculum-validation"}
+{"split": "validation", "language": "english", "intent": "identity", "text": "Tell me whether your creator trained the hosted engines", "family": "curriculum-validation"}
+{"split": "validation", "language": "english", "intent": "identity", "text": "What can this assistant actually do for me", "family": "curriculum-validation"}
+{"split": "validation", "language": "tanglish", "intent": "identity", "text": "Aura creator gurinchi nee capabilities gurinchi cheppu", "family": "curriculum-validation"}
+{"split": "validation", "language": "tanglish", "intent": "identity", "text": "Nee foundation model ni Deepak nerpinchada", "family": "curriculum-validation"}
+{"split": "validation", "language": "tanglish", "intent": "identity", "text": "Nee own tools limitations enti cheppu", "family": "curriculum-validation"}
+{"split": "validation", "language": "english", "intent": "conversation", "text": "I need to vent about a difficult shift", "family": "curriculum-validation"}
+{"split": "validation", "language": "english", "intent": "conversation", "text": "Please listen without telling me what to do", "family": "curriculum-validation"}
+{"split": "validation", "language": "english", "intent": "conversation", "text": "I am happy that my project finally worked", "family": "curriculum-validation"}
+{"split": "validation", "language": "tanglish", "intent": "conversation", "text": "Oka kashtamaina roju gurinchi maatladali", "family": "curriculum-validation"}
+{"split": "validation", "language": "tanglish", "intent": "conversation", "text": "Advice ivvakunda naa maata vinu", "family": "curriculum-validation"}
+{"split": "validation", "language": "tanglish", "intent": "conversation", "text": "Project work ayinanduku happy ga undi", "family": "curriculum-validation"}
+{"split": "validation", "language": "english", "intent": "explain", "text": "Explain how ecosystems maintain balance", "family": "curriculum-validation"}
+{"split": "validation", "language": "tanglish", "intent": "explain", "text": "Ecosystem balance ela untundo explain chey", "family": "curriculum-validation"}
+{"split": "validation", "language": "english", "intent": "research", "text": "Check this week's official bus schedule", "family": "curriculum-validation"}
+{"split": "validation", "language": "tanglish", "intent": "research", "text": "Ee week bus schedule official ga check chey", "family": "curriculum-validation"}
+{"split": "validation", "language": "english", "intent": "research", "text": "I am sad about missing the festival find its new dates", "family": "curriculum-validation"}
+{"split": "validation", "language": "tanglish", "intent": "research", "text": "Festival miss ayinanduku baadha next dates online choodu", "family": "curriculum-validation"}
+{"split": "validation", "language": "english", "intent": "build", "text": "Write a working random password generator", "family": "curriculum-validation"}
+{"split": "validation", "language": "tanglish", "intent": "build", "text": "Working random password generator code ivvu", "family": "curriculum-validation"}
+{"split": "test", "language": "english", "intent": "identity", "text": "Who is responsible for building the AURA system", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "identity", "text": "Are the companies behind your hosted models your creators", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "identity", "text": "Do you claim to have trained a ChatGPT sized model", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "identity", "text": "What distinguishes your app from the engines it calls", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "identity", "text": "Aura system venakala developer evarunnaru", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "identity", "text": "Hosted models companies nee app ni build chesaya", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "identity", "text": "ChatGPT antha model train chesavani antunnava", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "identity", "text": "Nee app external engines tho difference enti", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "I am upset after a disagreement with my sister", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "I only wanted a friendly response not a list", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "Can you just sit with me while I feel this", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "I finally got good news and wanted to share it", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "Sister tho godava ayindi baadha ga undi", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "Friendly reply adiga list kaadu", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "Ee feeling unnappudu naatho konchem undava", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "Good news vachindi neetho share cheyalanipinchindi", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "explain", "text": "Why does bread rise when yeast is added", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "explain", "text": "Explain how encryption protects a message", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "Yeast valla bread enduku peruguthundi cheppu", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "Encryption message ni ela protect chestundi", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "research", "text": "Find the latest official data about water shortages", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "research", "text": "Look up the current ticket cost for this concert", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "research", "text": "I feel worried about flooding find fresh warnings", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "research", "text": "Who founded this startup check recent company records", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "Water shortages latest official data vethuku", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "Ee concert ticket cost ippudu entha online choodu", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "Flood gurinchi worry ga undi fresh warnings vethuku", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "Ee startup founder evaro company records check chey", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "build", "text": "Implement a working dice roller with a history", "family": "curriculum-test"}
+{"split": "test", "language": "english", "intent": "build", "text": "Repair the bug in this queue implementation", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "History tho working dice roller implement chey", "family": "curriculum-test"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "Ee queue implementation bug sarichey", "family": "curriculum-test"}

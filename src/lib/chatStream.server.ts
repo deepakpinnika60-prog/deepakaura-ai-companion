@@ -7,10 +7,11 @@
  */
 import type { ChatMessage } from "@/lib/omniroute/router.server";
 import type { SearchResult } from "@/lib/websearch.server";
-import { checkMath, needsPanel, suggestedFollowups } from "@/lib/chatQuality";
+import { checkMath, needsPanel, suggestedFollowups, unverifiedResearchReply } from "@/lib/chatQuality";
 import { wantsLivePage, livePageIssues, needsAnswerReview, CANVAS_DIRECTIVE } from "@/lib/chatIntent";
 import { missingPictureMarkdown, stripConceptAnchor } from "@/lib/heroPictures";
 import { withAbort } from "./auraAsync";
+import { cleanAnswerCitations, createAnswerFormatter } from "./auraAnswerFormat";
 export { wantsLivePage } from "@/lib/chatIntent";
 
 export function streamChatResponse(opts: {
@@ -24,6 +25,7 @@ export function streamChatResponse(opts: {
   deadlineMs?: number;
   appBuild?: boolean;
   pictureSubject?: string;
+  reviewEvidence?: boolean;
   prepare?: (send: (event: unknown) => void, signal: AbortSignal) => Promise<{ context: string; sources?: SearchResult[]; reply?: string }>;
 }): Response {
   const enc = new TextEncoder();
@@ -34,6 +36,7 @@ export function streamChatResponse(opts: {
       const send = (o: unknown) => { signal.throwIfAborted(); controller.enqueue(enc.encode(JSON.stringify(o) + "\n")); };
       if (opts.sources.length) send({ type: "sources", sources: opts.sources });
       let emitted = false;
+      let flushPending: (() => string) | undefined;
       try {
         send({ type: "status", text: opts.thinking ? "Deep reasoning…" : "Thinking…" });
         // Retrieval starts immediately while the model's local instructions load.
@@ -47,6 +50,7 @@ export function streamChatResponse(opts: {
         ]), signal);
         if (prepared?.reply) { send({ type: "delta", text: prepared.reply }); send({ type: "done" }); return; }
         if (prepared?.sources?.length) send({ type: "sources", sources: prepared.sources });
+        const sourceCount = (prepared?.sources ?? opts.sources).length;
         const { wikiPictures, usablePicture } = await import("@/lib/wikiPictures.server");
         const askUser = [...opts.messages].reverse().find(m => m.role === "user");
         const askText = typeof askUser?.content === "string" ? askUser.content : "";
@@ -96,7 +100,7 @@ export function streamChatResponse(opts: {
         const stream = fleetStream({ messages: safe, maxTokens: opts.maxTokens, signal, task: opts.thinking && task === "general" ? "reasoning" : task, tier: opts.tier, thinking: opts.thinking, ...(opts.deadlineMs ? { deadlineMs: opts.deadlineMs } : {}), onModel: info => send({ type: "meta", ...info }) });
 
         // Only code and answers that need an independent check are drafted silently; ordinary explanations stream live.
-        if (task === "code" || needsAnswerReview(question, task, opts.thinking === true, []) || (task === "reasoning" && /\d\s*[-+*/^×÷%]\s*\d|\b(calculate|compute|solve|how (many|much)|percent|equation|integral|derive)\b|లెక్క/i.test(question))) {
+        if (opts.reviewEvidence || task === "code" || needsAnswerReview(question, task, opts.thinking === true, []) || (task === "reasoning" && /\d\s*[-+*/^×÷%]\s*\d|\b(calculate|compute|solve|how (many|much)|percent|equation|integral|derive)\b|లెక్క/i.test(question))) {
           // Stage 3: draft silently, verify with an independent pass, then show.
           let draft = "";
           // Deep reasoning: multi-path deliberation (self-consistency + per-step verification + backtracking).
@@ -112,10 +116,11 @@ export function streamChatResponse(opts: {
           if (draft.trim()) {
             const issues = task === "code" ? [...checkCode(draft), ...livePageIssues(question, draft)] : checkMath(draft);
             let answer = draft;
-            if (opts.appBuild || (!(preVerified && !issues.length) && needsAnswerReview(question, task, opts.thinking === true, issues))) {
+            if (opts.reviewEvidence || opts.appBuild || (!(preVerified && !issues.length) && needsAnswerReview(question, task, opts.thinking === true, issues))) {
               send({ type: "status", text: task === "code" ? "Checking generated code…" : "Checking the answer…" });
               const checked = await verify({ question, draft, issues, signal, tier: opts.tier, task, evidence: appContract || prepared?.context || "", ...(opts.appBuild ? { appBuild: true } : {}) });
               answer = checked.answer;
+              if (opts.reviewEvidence && (checked.review === "unavailable" || !prepared?.context?.trim())) answer = unverifiedResearchReply(question);
               if (checked.review === "unavailable" && task === "code") throw new Error("The answer review did not finish. Please retry; no unreviewed draft was shown.");
             }
             const remaining = task === "code" ? [...checkCode(answer), ...livePageIssues(question, answer)] : checkMath(answer);
@@ -127,19 +132,22 @@ export function streamChatResponse(opts: {
               answer = /Tanglish/.test(lang) ? "Ee calculation ni nammakanga verify cheyalekapoyanu." : /Telugu/.test(lang) ? "ఈ లెక్కను నమ్మకంగా నిర్ధారించలేకపోయాను." : "I couldn't reliably verify this calculation.";
             }
             emitted = true;
-            const clean = scrub(answer);
+            const clean = cleanAnswerCitations(scrub(answer), sourceCount);
             send({ type: "delta", text: clean + (task === "code" ? "" : extraPictures(clean)) });
           }
         } else {
           let full = "";
           const scrubber = createScrubber();
+          const formatter = createAnswerFormatter(sourceCount);
+          flushPending = () => formatter.push(scrubber.flush()) + formatter.flush();
           for await (const text of stream) {
             emitted = true;
             full += text;
-            const out = scrubber.push(text);
+            const out = formatter.push(scrubber.push(text));
             if (out) send({ type: "delta", text: out });
           }
-          const tail = scrubber.flush();
+          const tail = flushPending();
+          flushPending = undefined;
           if (tail) send({ type: "delta", text: tail });
           const extra = emitted ? extraPictures(full) : "";
           if (extra) send({ type: "delta", text: extra });
@@ -147,12 +155,15 @@ export function streamChatResponse(opts: {
         if (!emitted) {
           const full = await withAbort(opts.fallback(), signal);
           if (!full.trim()) throw new Error("The AI service returned an empty answer.");
-          send({ type: "delta", text: full + (task === "code" || !full.trim() ? "" : extraPictures(full)) });
+          const clean = cleanAnswerCitations(scrub(full), sourceCount);
+          send({ type: "delta", text: clean + (task === "code" || !clean.trim() ? "" : extraPictures(clean)) });
         }
         send({ type: "followups", questions: suggestedFollowups(question, task) });
         send({ type: "done" });
       } catch (err) {
         if (!cancel.signal.aborted && !opts.signal.aborted) {
+          const pending = flushPending?.();
+          if (pending) controller.enqueue(enc.encode(JSON.stringify({ type: "delta", text: pending }) + "\n"));
           // The execution deadline is already aborted: enqueue its terminal error without using send().
           controller.enqueue(enc.encode(JSON.stringify({ type: "error", error: signal.aborted ? "The answer did not finish in time. Please retry." : err instanceof Error ? err.message : "AI request failed" }) + "\n"));
         }
