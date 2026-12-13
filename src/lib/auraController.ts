@@ -16,6 +16,7 @@ export function controllerFeatures(text: string): Float64Array {
     const slot = h % weights.dimensions;
     x[slot] = (x[slot] ?? 0) + 1;
   };
+  if (weights.wordBigrams) for (let i = 0; i + 1 < words.length; i++) add(`b:${words[i]}:${words[i + 1]}`);
   for (const word of words) {
     add(`w:${word}`);
     const padded = `^${word}$`;
@@ -48,7 +49,9 @@ export function predictController(text: string) {
   const input = controllerFeatures(text);
   const bounded = text.slice(0, weights.maxChars);
   const letters = bounded.match(/\p{L}/gu) ?? [];
-  const usable = input.some(n => n !== 0) && /[a-z]/i.test(bounded) && letters.every(c => /\p{Script=Latin}/u.test(c));
+  const words = bounded.normalize("NFKC").toLowerCase().match(/\p{L}+/gu) ?? [];
+  const known = words.filter(word => weights.vocabulary.includes(word)).length;
+  const usable = text.length <= weights.maxChars && known >= 1 && known / Math.max(1, words.length) >= .5 && input.some(n => n !== 0) && /[a-z]/i.test(bounded) && letters.every(c => /\p{Script=Latin}/u.test(c));
   const hidden = weights.hiddenBias.map((bias, column) => Math.tanh(input.reduce((sum, value, row) => sum + value * (weights.inputWeights[row]?.[column] ?? 0), bias)));
   const language = decision<ControllerLanguage>(weights.languages, distribution(hidden, weights.languageWeights, weights.languageBias));
   const intent = decision<ControllerIntent>(weights.intents, distribution(hidden, weights.intentWeights, weights.intentBias), weights.intentMinConfidence, weights.intentMinMargin);

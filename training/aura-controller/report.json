@@ -3,675 +3,2054 @@
   "seed": 20261213,
   "epochs": 700,
   "selectedEpoch": 700,
-  "validationLoss": 0.3960365913338018,
+  "validationLoss": 0.4444848902847915,
   "temperatures": [
-    0.75,
+    1.0,
     0.75
   ],
-  "parameters": 12512,
+  "parameters": 49592,
   "datasetOrigin": "developer-authored synthetic; no private chats",
-  "datasetSha256": "d4f5051a86676f207d5d0027b8c761a34c847c4cb2ed4a828b2fa6b5c62d6a06",
-  "artifactSha256": "19106b6091b4c2b2ad0ec2302878898e79457b55cd72977d34e56c701a2e24b2",
-  "artifactBytes": 126550,
-  "initialLoss": 2.6858997483318987,
-  "finalLoss": 0.0543917292769259,
+  "datasetSha256": "bbc2551554c06eb6c91d097071282afea8572aba63e61342beb48664816d5525",
+  "artifactSha256": "3d693a765f14cf2ebba7810fde46c93c8c05af4d87cebef3da8554c9f06dafd8",
+  "artifactBytes": 475926,
+  "initialLoss": 2.7365494638485064,
+  "finalLoss": 0.047660035053693546,
+  "protocol": {
+    "checkpointSplit": "selection",
+    "temperatureAndThresholdSplit": "calibration",
+    "topicGrouped": true,
+    "previousTests": "regression",
+    "negativeGateMinimumPrecisionLower95": 0.95
+  },
+  "majorityBaseline": {
+    "language": 0.4692737430167598,
+    "intent": 0.21787709497206703
+  },
   "metrics": {
     "train": {
-      "count": 356,
+      "count": 716,
       "languageAccuracy": 1.0,
-      "languageAcceptedCount": 356,
+      "languageDetails": {
+        "accuracy": 1.0,
+        "balancedAccuracy": 1.0,
+        "acceptedCount": 709,
+        "coverage": 0.9902234636871509,
+        "acceptedAccuracy": 1.0,
+        "acceptedPrecisionLower95": 0.994611061445487,
+        "logLoss": 0.015838855415403592,
+        "brierScore": 0.0011472598732186563,
+        "expectedCalibrationError": 0.01546330370363067,
+        "labels": [
+          "english",
+          "tanglish",
+          "other"
+        ],
+        "confusionMatrix": [
+          [
+            336,
+            0,
+            0
+          ],
+          [
+            0,
+            332,
+            0
+          ],
+          [
+            0,
+            0,
+            48
+          ]
+        ]
+      },
+      "languageAcceptedCount": 709,
       "languageAcceptedAccuracy": 1.0,
       "intentAccuracy": 1.0,
-      "intentAcceptedCount": 344,
-      "negativeAcceptedCount": 122,
-      "negativeAcceptedAccuracy": 1.0
+      "intentDetails": {
+        "accuracy": 1.0,
+        "balancedAccuracy": 1.0,
+        "acceptedCount": 657,
+        "coverage": 0.9175977653631285,
+        "acceptedAccuracy": 1.0,
+        "acceptedPrecisionLower95": 0.9941870190354744,
+        "logLoss": 0.009140332492563987,
+        "brierScore": 0.0003946907407665904,
+        "expectedCalibrationError": 0.009003553206018249,
+        "labels": [
+          "conversation",
+          "explain",
+          "research",
+          "build",
+          "identity"
+        ],
+        "confusionMatrix": [
+          [
+            156,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            148,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            148,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            148,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            116
+          ]
+        ]
+      },
+      "intentAcceptedCount": 657,
+      "negativeAcceptedCount": 249,
+      "negativeAcceptedAccuracy": 1.0,
+      "negativePrecisionLower95": 0.9848068475849985
     },
-    "validation": {
-      "count": 32,
-      "languageAccuracy": 0.9375,
-      "languageAcceptedCount": 29,
+    "selection": {
+      "count": 72,
+      "languageAccuracy": 0.9722222222222222,
+      "languageDetails": {
+        "accuracy": 0.9722222222222222,
+        "balancedAccuracy": 0.9068627450980392,
+        "acceptedCount": 59,
+        "coverage": 0.8194444444444444,
+        "acceptedAccuracy": 1.0,
+        "acceptedPrecisionLower95": 0.9388706294732116,
+        "logLoss": 0.08784793484874484,
+        "brierScore": 0.04066675525832539,
+        "expectedCalibrationError": 0.05557324915390547,
+        "labels": [
+          "english",
+          "tanglish",
+          "other"
+        ],
+        "confusionMatrix": [
+          [
+            33,
+            1,
+            0
+          ],
+          [
+            0,
+            34,
+            0
+          ],
+          [
+            1,
+            0,
+            3
+          ]
+        ]
+      },
+      "languageAcceptedCount": 59,
       "languageAcceptedAccuracy": 1.0,
-      "intentAccuracy": 0.90625,
-      "intentAcceptedCount": 15,
-      "negativeAcceptedCount": 6,
-      "negativeAcceptedAccuracy": 1.0
+      "intentAccuracy": 0.8888888888888888,
+      "intentDetails": {
+        "accuracy": 0.8888888888888888,
+        "balancedAccuracy": 0.878974358974359,
+        "acceptedCount": 29,
+        "coverage": 0.4027777777777778,
+        "acceptedAccuracy": 1.0,
+        "acceptedPrecisionLower95": 0.8830302015002593,
+        "logLoss": 0.32541771829306854,
+        "brierScore": 0.14985490251357694,
+        "expectedCalibrationError": 0.07226630553783432,
+        "labels": [
+          "conversation",
+          "explain",
+          "research",
+          "build",
+          "identity"
+        ],
+        "confusionMatrix": [
+          [
+            17,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            4,
+            6,
+            2,
+            1,
+            0
+          ],
+          [
+            1,
+            0,
+            14,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            13,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            14
+          ]
+        ]
+      },
+      "intentAcceptedCount": 29,
+      "negativeAcceptedCount": 11,
+      "negativeAcceptedAccuracy": 1.0,
+      "negativePrecisionLower95": 0.7411670330319683
+    },
+    "calibration": {
+      "count": 80,
+      "languageAccuracy": 0.9,
+      "languageDetails": {
+        "accuracy": 0.9,
+        "balancedAccuracy": 0.9,
+        "acceptedCount": 72,
+        "coverage": 0.9,
+        "acceptedAccuracy": 1.0,
+        "acceptedPrecisionLower95": 0.9493488274035422,
+        "logLoss": 0.17881986766975014,
+        "brierScore": 0.12114813779340236,
+        "expectedCalibrationError": 0.08503771525145606,
+        "labels": [
+          "english",
+          "tanglish",
+          "other"
+        ],
+        "confusionMatrix": [
+          [
+            40,
+            0,
+            0
+          ],
+          [
+            8,
+            32,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "languageAcceptedCount": 72,
+      "languageAcceptedAccuracy": 1.0,
+      "intentAccuracy": 1.0,
+      "intentDetails": {
+        "accuracy": 1.0,
+        "balancedAccuracy": 1.0,
+        "acceptedCount": 49,
+        "coverage": 0.6125,
+        "acceptedAccuracy": 1.0,
+        "acceptedPrecisionLower95": 0.9273021807795035,
+        "logLoss": 0.05566052366276264,
+        "brierScore": 0.013969760449027518,
+        "expectedCalibrationError": 0.05043598465256732,
+        "labels": [
+          "conversation",
+          "explain",
+          "research",
+          "build",
+          "identity"
+        ],
+        "confusionMatrix": [
+          [
+            16,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            16,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            16,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            16,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            16
+          ]
+        ]
+      },
+      "intentAcceptedCount": 49,
+      "negativeAcceptedCount": 16,
+      "negativeAcceptedAccuracy": 1.0,
+      "negativePrecisionLower95": 0.8063923194655636
     },
     "test": {
-      "count": 32,
+      "count": 80,
       "languageAccuracy": 1.0,
-      "languageAcceptedCount": 30,
+      "languageDetails": {
+        "accuracy": 1.0,
+        "balancedAccuracy": 1.0,
+        "acceptedCount": 70,
+        "coverage": 0.875,
+        "acceptedAccuracy": 1.0,
+        "acceptedPrecisionLower95": 0.947976937589733,
+        "logLoss": 0.05759338817812894,
+        "brierScore": 0.024955387007700662,
+        "expectedCalibrationError": 0.04832132071659131,
+        "labels": [
+          "english",
+          "tanglish",
+          "other"
+        ],
+        "confusionMatrix": [
+          [
+            40,
+            0,
+            0
+          ],
+          [
+            0,
+            40,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "languageAcceptedCount": 70,
       "languageAcceptedAccuracy": 1.0,
-      "intentAccuracy": 0.8125,
-      "intentAcceptedCount": 11,
-      "negativeAcceptedCount": 4,
-      "negativeAcceptedAccuracy": 1.0
+      "intentAccuracy": 0.825,
+      "intentDetails": {
+        "accuracy": 0.825,
+        "balancedAccuracy": 0.825,
+        "acceptedCount": 2,
+        "coverage": 0.025,
+        "acceptedAccuracy": 1.0,
+        "acceptedPrecisionLower95": 0.3423802275066531,
+        "logLoss": 0.45217477115211036,
+        "brierScore": 0.25942639226557385,
+        "expectedCalibrationError": 0.10439564625487113,
+        "labels": [
+          "conversation",
+          "explain",
+          "research",
+          "build",
+          "identity"
+        ],
+        "confusionMatrix": [
+          [
+            6,
+            10,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            16,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            16,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            0,
+            12,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            16
+          ]
+        ]
+      },
+      "intentAcceptedCount": 2,
+      "negativeAcceptedCount": 2,
+      "negativeAcceptedAccuracy": 1.0,
+      "negativePrecisionLower95": 0.3423802275066531
     },
     "regression": {
-      "count": 40,
-      "languageAccuracy": 0.95,
-      "languageAcceptedCount": 34,
+      "count": 72,
+      "languageAccuracy": 0.9722222222222222,
+      "languageDetails": {
+        "accuracy": 0.9722222222222222,
+        "balancedAccuracy": 0.9166666666666666,
+        "acceptedCount": 55,
+        "coverage": 0.7638888888888888,
+        "acceptedAccuracy": 1.0,
+        "acceptedPrecisionLower95": 0.9347150988829136,
+        "logLoss": 0.10517893960247295,
+        "brierScore": 0.04640564183769051,
+        "expectedCalibrationError": 0.05113753198925968,
+        "labels": [
+          "english",
+          "tanglish",
+          "other"
+        ],
+        "confusionMatrix": [
+          [
+            32,
+            0,
+            0
+          ],
+          [
+            0,
+            32,
+            0
+          ],
+          [
+            0,
+            2,
+            6
+          ]
+        ]
+      },
+      "languageAcceptedCount": 55,
       "languageAcceptedAccuracy": 1.0,
-      "intentAccuracy": 0.65,
-      "intentAcceptedCount": 12,
-      "negativeAcceptedCount": 5,
-      "negativeAcceptedAccuracy": 1.0
+      "intentAccuracy": 0.7222222222222222,
+      "intentDetails": {
+        "accuracy": 0.7222222222222222,
+        "balancedAccuracy": 0.7214285714285713,
+        "acceptedCount": 18,
+        "coverage": 0.25,
+        "acceptedAccuracy": 1.0,
+        "acceptedPrecisionLower95": 0.8241207763533424,
+        "logLoss": 0.7147255690667678,
+        "brierScore": 0.3787290661665838,
+        "expectedCalibrationError": 0.09658481482131856,
+        "labels": [
+          "conversation",
+          "explain",
+          "research",
+          "build",
+          "identity"
+        ],
+        "confusionMatrix": [
+          [
+            14,
+            2,
+            1,
+            0,
+            1
+          ],
+          [
+            1,
+            6,
+            2,
+            2,
+            3
+          ],
+          [
+            2,
+            2,
+            13,
+            1,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            13,
+            0
+          ],
+          [
+            0,
+            2,
+            0,
+            0,
+            6
+          ]
+        ]
+      },
+      "intentAcceptedCount": 18,
+      "negativeAcceptedCount": 8,
+      "negativeAcceptedAccuracy": 1.0,
+      "negativePrecisionLower95": 0.6755924351161198
     }
   },
   "testCases": [
     {
       "split": "test",
       "language": "english",
-      "intent": "identity",
-      "text": "Who is responsible for building the AURA system",
-      "family": "curriculum-test",
+      "intent": "conversation",
+      "text": "a pottery class left me feeling emotional. Stay with me, don't make a plan",
+      "family": "scenario:a pottery class",
       "languageProbabilities": [
-        0.99992794,
-        6.365e-05,
-        8.41e-06
+        0.99841779,
+        0.00093408,
+        0.00064813
       ],
       "intentProbabilities": [
-        0.00062257,
-        0.00134128,
-        0.1114608,
-        0.02801545,
-        0.8585599
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "identity",
-      "text": "Are the companies behind your hosted models your creators",
-      "family": "curriculum-test",
-      "languageProbabilities": [
-        0.99975049,
-        8.964e-05,
-        0.00015987
-      ],
-      "intentProbabilities": [
-        8.63e-06,
-        1.863e-05,
-        0.00024181,
-        4.128e-05,
-        0.99968965
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "identity",
-      "text": "Do you claim to have trained a ChatGPT sized model",
-      "family": "curriculum-test",
-      "languageProbabilities": [
-        0.99871503,
-        0.00122486,
-        6.011e-05
-      ],
-      "intentProbabilities": [
-        0.23736783,
-        0.01808028,
-        0.07949297,
-        0.00149915,
-        0.66355977
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "identity",
-      "text": "What distinguishes your app from the engines it calls",
-      "family": "curriculum-test",
-      "languageProbabilities": [
-        0.9997019,
-        0.00012273,
-        0.00017537
-      ],
-      "intentProbabilities": [
-        0.00070383,
-        0.00227128,
-        0.00682324,
-        0.00091902,
-        0.98928263
+        0.40567257,
+        0.57042143,
+        0.00087998,
+        0.01675508,
+        0.00627094
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
-      "intent": "identity",
-      "text": "Aura system venakala developer evarunnaru",
-      "family": "curriculum-test",
+      "intent": "conversation",
+      "text": "a pottery class valla emotional ga unna naatho undu plan cheyyaku",
+      "family": "scenario:a pottery class",
       "languageProbabilities": [
-        0.01589239,
-        0.98310899,
-        0.00099862
+        1.097e-05,
+        0.9997968,
+        0.00019223
       ],
       "intentProbabilities": [
-        0.00092662,
-        0.00208571,
-        0.00041534,
-        0.00064988,
-        0.99592245
-      ]
-    },
-    {
-      "split": "test",
-      "language": "tanglish",
-      "intent": "identity",
-      "text": "Hosted models companies nee app ni build chesaya",
-      "family": "curriculum-test",
-      "languageProbabilities": [
-        0.00899621,
-        0.9444073,
-        0.04659649
-      ],
-      "intentProbabilities": [
-        0.00570932,
-        0.00029533,
-        0.00236832,
-        0.28217746,
-        0.70944956
-      ]
-    },
-    {
-      "split": "test",
-      "language": "tanglish",
-      "intent": "identity",
-      "text": "ChatGPT antha model train chesavani antunnava",
-      "family": "curriculum-test",
-      "languageProbabilities": [
-        0.00081083,
-        0.99853551,
-        0.00065366
-      ],
-      "intentProbabilities": [
-        0.00069543,
-        0.95972271,
-        0.00219279,
-        0.00072755,
-        0.03666151
-      ]
-    },
-    {
-      "split": "test",
-      "language": "tanglish",
-      "intent": "identity",
-      "text": "Nee app external engines tho difference enti",
-      "family": "curriculum-test",
-      "languageProbabilities": [
-        0.00253714,
-        0.98884896,
-        0.0086139
-      ],
-      "intentProbabilities": [
-        0.00790599,
-        0.83771086,
-        0.01670772,
-        0.01004112,
-        0.12763431
+        0.39165908,
+        0.56873095,
+        0.00450878,
+        0.01133358,
+        0.02376761
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "conversation",
-      "text": "I am upset after a disagreement with my sister",
-      "family": "curriculum-test",
+      "text": "a choir audition left me feeling emotional. Stay with me, don't make a plan",
+      "family": "scenario:a choir audition",
       "languageProbabilities": [
-        0.99356972,
-        0.00034861,
-        0.00608167
+        0.99637877,
+        0.00268363,
+        0.0009376
       ],
       "intentProbabilities": [
-        0.99209491,
-        0.00100511,
-        0.00527882,
-        0.00130003,
-        0.00032114
+        0.45179798,
+        0.45903205,
+        0.00226153,
+        0.06307637,
+        0.02383206
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "conversation",
+      "text": "a choir audition valla emotional ga unna naatho undu plan cheyyaku",
+      "family": "scenario:a choir audition",
+      "languageProbabilities": [
+        9.52e-06,
+        0.99982334,
+        0.00016714
+      ],
+      "intentProbabilities": [
+        0.41309454,
+        0.45075579,
+        0.01393914,
+        0.05060553,
+        0.07160501
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "conversation",
-      "text": "I only wanted a friendly response not a list",
-      "family": "curriculum-test",
+      "text": "a gardening project left me feeling emotional. Stay with me, don't make a plan",
+      "family": "scenario:a gardening project",
       "languageProbabilities": [
-        0.99992651,
-        2.533e-05,
-        4.815e-05
+        0.99889079,
+        0.00051324,
+        0.00059596
       ],
       "intentProbabilities": [
-        0.83694222,
-        0.10502224,
-        0.03276143,
-        0.01080266,
-        0.01447145
+        0.39651356,
+        0.58873066,
+        0.00090901,
+        0.01277371,
+        0.00107304
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "conversation",
+      "text": "a gardening project valla emotional ga unna naatho undu plan cheyyaku",
+      "family": "scenario:a gardening project",
+      "languageProbabilities": [
+        4.909e-05,
+        0.99953116,
+        0.00041975
+      ],
+      "intentProbabilities": [
+        0.37897914,
+        0.60620459,
+        0.00356561,
+        0.00772514,
+        0.00352552
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "conversation",
-      "text": "Can you just sit with me while I feel this",
-      "family": "curriculum-test",
+      "text": "a charity event left me feeling emotional. Stay with me, don't make a plan",
+      "family": "scenario:a charity event",
       "languageProbabilities": [
-        0.9999905,
-        7.34e-06,
-        2.15e-06
+        0.99436499,
+        0.00494487,
+        0.00069015
       ],
       "intentProbabilities": [
-        0.63493918,
-        0.00065928,
-        0.08091659,
-        0.00950678,
-        0.27397818
+        0.2643628,
+        0.706346,
+        0.00317399,
+        0.0195426,
+        0.0065746
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "conversation",
+      "text": "a charity event valla emotional ga unna naatho undu plan cheyyaku",
+      "family": "scenario:a charity event",
+      "languageProbabilities": [
+        2.76e-06,
+        0.99994633,
+        5.091e-05
+      ],
+      "intentProbabilities": [
+        0.29755665,
+        0.64515167,
+        0.01800307,
+        0.01400087,
+        0.02528775
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "conversation",
-      "text": "I finally got good news and wanted to share it",
-      "family": "curriculum-test",
+      "text": "a broken bicycle left me feeling emotional. Stay with me, don't make a plan",
+      "family": "scenario:a broken bicycle",
       "languageProbabilities": [
-        0.99739342,
-        0.00258046,
-        2.611e-05
+        0.99830873,
+        0.00081356,
+        0.00087771
       ],
       "intentProbabilities": [
-        0.94928245,
-        0.01965266,
-        0.00982024,
-        0.00554247,
-        0.01570218
+        0.22596542,
+        0.73603527,
+        0.00104002,
+        0.0348915,
+        0.00206779
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "conversation",
-      "text": "Sister tho godava ayindi baadha ga undi",
-      "family": "curriculum-test",
+      "text": "a broken bicycle valla emotional ga unna naatho undu plan cheyyaku",
+      "family": "scenario:a broken bicycle",
       "languageProbabilities": [
-        0.33149945,
-        0.63727326,
-        0.03122729
+        1.837e-05,
+        0.99959386,
+        0.00038777
       ],
       "intentProbabilities": [
-        0.65442174,
-        0.03782337,
-        0.20794561,
-        0.0218836,
-        0.07792568
+        0.21597643,
+        0.74489937,
+        0.00520022,
+        0.0270464,
+        0.00687759
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "conversation",
+      "text": "a lost notebook left me feeling emotional. Stay with me, don't make a plan",
+      "family": "scenario:a lost notebook",
+      "languageProbabilities": [
+        0.9980627,
+        0.00111018,
+        0.00082711
+      ],
+      "intentProbabilities": [
+        0.69166924,
+        0.28535921,
+        0.00095368,
+        0.01868593,
+        0.00333193
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "conversation",
-      "text": "Friendly reply adiga list kaadu",
-      "family": "curriculum-test",
+      "text": "a lost notebook valla emotional ga unna naatho undu plan cheyyaku",
+      "family": "scenario:a lost notebook",
       "languageProbabilities": [
-        0.06261982,
-        0.92474314,
-        0.01263704
+        1.085e-05,
+        0.99977122,
+        0.00021793
       ],
       "intentProbabilities": [
-        0.95824593,
-        0.03541472,
-        0.00504856,
-        0.00052864,
-        0.00076215
+        0.62710871,
+        0.33870024,
+        0.0061052,
+        0.01477794,
+        0.01330791
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "conversation",
+      "text": "a team transfer left me feeling emotional. Stay with me, don't make a plan",
+      "family": "scenario:a team transfer",
+      "languageProbabilities": [
+        0.99889792,
+        0.00068617,
+        0.00041591
+      ],
+      "intentProbabilities": [
+        0.56804057,
+        0.36501655,
+        0.00088359,
+        0.06121453,
+        0.00484476
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "conversation",
-      "text": "Ee feeling unnappudu naatho konchem undava",
-      "family": "curriculum-test",
+      "text": "a team transfer valla emotional ga unna naatho undu plan cheyyaku",
+      "family": "scenario:a team transfer",
       "languageProbabilities": [
-        6.23e-06,
-        0.99998501,
-        8.76e-06
+        2.126e-05,
+        0.99975573,
+        0.000223
       ],
       "intentProbabilities": [
-        0.9589674,
-        0.00319608,
-        0.00228751,
-        0.00099482,
-        0.03455419
+        0.51490098,
+        0.40738431,
+        0.00571607,
+        0.05244099,
+        0.01955765
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "conversation",
+      "text": "a neighbourhood meeting left me feeling emotional. Stay with me, don't make a plan",
+      "family": "scenario:a neighbourhood meeting",
+      "languageProbabilities": [
+        0.99728059,
+        0.00206803,
+        0.00065139
+      ],
+      "intentProbabilities": [
+        0.54033394,
+        0.42475938,
+        0.00145438,
+        0.01285097,
+        0.02060132
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "conversation",
-      "text": "Good news vachindi neetho share cheyalanipinchindi",
-      "family": "curriculum-test",
+      "text": "a neighbourhood meeting valla emotional ga unna naatho undu plan cheyyaku",
+      "family": "scenario:a neighbourhood meeting",
       "languageProbabilities": [
-        5.26e-06,
-        0.99998058,
-        1.416e-05
+        1.896e-05,
+        0.99983458,
+        0.00014646
       ],
       "intentProbabilities": [
-        0.02036178,
-        0.13359331,
-        0.45590613,
-        0.00063111,
-        0.38950767
+        0.47977611,
+        0.43749674,
+        0.00870523,
+        0.00906399,
+        0.06495793
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "explain",
-      "text": "Why does bread rise when yeast is added",
-      "family": "curriculum-test",
+      "text": "What should I consider for a pottery class? I want an explanation, not an application",
+      "family": "scenario:a pottery class",
       "languageProbabilities": [
-        0.99990178,
-        6.03e-06,
-        9.219e-05
+        0.99918107,
+        0.0001309,
+        0.00068803
       ],
       "intentProbabilities": [
-        0.00788521,
-        0.02082516,
-        0.70393232,
-        0.01563313,
-        0.25172419
-      ]
-    },
-    {
-      "split": "test",
-      "language": "english",
-      "intent": "explain",
-      "text": "Explain how encryption protects a message",
-      "family": "curriculum-test",
-      "languageProbabilities": [
-        0.98083059,
-        0.00369917,
-        0.01547024
-      ],
-      "intentProbabilities": [
-        0.0002329,
-        0.9995516,
-        4.02e-06,
-        0.00018626,
-        2.522e-05
+        0.03200985,
+        0.82998359,
+        0.00162185,
+        0.10667911,
+        0.02970561
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "explain",
-      "text": "Yeast valla bread enduku peruguthundi cheppu",
-      "family": "curriculum-test",
+      "text": "a pottery class ki em consider cheyali explanation kavali application kaadu",
+      "family": "scenario:a pottery class",
       "languageProbabilities": [
-        0.00020054,
-        0.99974662,
-        5.284e-05
+        0.00529293,
+        0.98243198,
+        0.01227509
       ],
       "intentProbabilities": [
-        0.02908664,
-        0.46723646,
-        0.10002062,
-        0.00796195,
-        0.39569433
+        0.01546056,
+        0.83400373,
+        0.00238364,
+        0.11773572,
+        0.03041635
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "explain",
+      "text": "What should I consider for a choir audition? I want an explanation, not an application",
+      "family": "scenario:a choir audition",
+      "languageProbabilities": [
+        0.9983736,
+        0.00039945,
+        0.00122695
+      ],
+      "intentProbabilities": [
+        0.05284415,
+        0.57567301,
+        0.00445266,
+        0.27841266,
+        0.08861752
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "explain",
-      "text": "Encryption message ni ela protect chestundi",
-      "family": "curriculum-test",
+      "text": "a choir audition ki em consider cheyali explanation kavali application kaadu",
+      "family": "scenario:a choir audition",
       "languageProbabilities": [
-        2.898e-05,
-        0.99826805,
-        0.00170297
+        0.00472142,
+        0.98403878,
+        0.01123979
       ],
       "intentProbabilities": [
-        0.02684032,
-        0.95367457,
-        0.00786096,
-        0.01077351,
-        0.00085064
+        0.02086943,
+        0.54115311,
+        0.00741697,
+        0.34028482,
+        0.09027567
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "explain",
+      "text": "What should I consider for a gardening project? I want an explanation, not an application",
+      "family": "scenario:a gardening project",
+      "languageProbabilities": [
+        0.99940961,
+        6.723e-05,
+        0.00052316
+      ],
+      "intentProbabilities": [
+        0.04318703,
+        0.87753692,
+        0.00162954,
+        0.0708544,
+        0.00679211
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "explain",
+      "text": "a gardening project ki em consider cheyali explanation kavali application kaadu",
+      "family": "scenario:a gardening project",
+      "languageProbabilities": [
+        0.01793165,
+        0.9606068,
+        0.02146156
+      ],
+      "intentProbabilities": [
+        0.01613345,
+        0.90144086,
+        0.00200162,
+        0.07500836,
+        0.00541571
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "explain",
+      "text": "What should I consider for a charity event? I want an explanation, not an application",
+      "family": "scenario:a charity event",
+      "languageProbabilities": [
+        0.99856657,
+        0.00057101,
+        0.00086242
+      ],
+      "intentProbabilities": [
+        0.02881608,
+        0.83067945,
+        0.00471823,
+        0.10066488,
+        0.03512135
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "explain",
+      "text": "a charity event ki em consider cheyali explanation kavali application kaadu",
+      "family": "scenario:a charity event",
+      "languageProbabilities": [
+        0.00142521,
+        0.99487837,
+        0.00369642
+      ],
+      "intentProbabilities": [
+        0.00999718,
+        0.82161834,
+        0.00778937,
+        0.13012422,
+        0.03047089
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "explain",
+      "text": "What should I consider for a broken bicycle? I want an explanation, not an application",
+      "family": "scenario:a broken bicycle",
+      "languageProbabilities": [
+        0.9990829,
+        0.00010902,
+        0.00080808
+      ],
+      "intentProbabilities": [
+        0.0198534,
+        0.81373697,
+        0.00160419,
+        0.15420563,
+        0.0105998
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "explain",
+      "text": "a broken bicycle ki em consider cheyali explanation kavali application kaadu",
+      "family": "scenario:a broken bicycle",
+      "languageProbabilities": [
+        0.00735093,
+        0.97356625,
+        0.01908282
+      ],
+      "intentProbabilities": [
+        0.00808807,
+        0.7913286,
+        0.00258412,
+        0.18824626,
+        0.00975296
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "explain",
+      "text": "What should I consider for a lost notebook? I want an explanation, not an application",
+      "family": "scenario:a lost notebook",
+      "languageProbabilities": [
+        0.99912435,
+        0.00013408,
+        0.00074157
+      ],
+      "intentProbabilities": [
+        0.0774922,
+        0.7021779,
+        0.00321271,
+        0.18215676,
+        0.03496043
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "explain",
+      "text": "a lost notebook ki em consider cheyali explanation kavali application kaadu",
+      "family": "scenario:a lost notebook",
+      "languageProbabilities": [
+        0.00532616,
+        0.98328584,
+        0.011388
+      ],
+      "intentProbabilities": [
+        0.0340133,
+        0.67509993,
+        0.00503662,
+        0.25048001,
+        0.03537014
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "explain",
+      "text": "What should I consider for a team transfer? I want an explanation, not an application",
+      "family": "scenario:a team transfer",
+      "languageProbabilities": [
+        0.99934798,
+        0.00011656,
+        0.00053545
+      ],
+      "intentProbabilities": [
+        0.05200967,
+        0.57371917,
+        0.00196683,
+        0.34106775,
+        0.03123658
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "explain",
+      "text": "a team transfer ki em consider cheyali explanation kavali application kaadu",
+      "family": "scenario:a team transfer",
+      "languageProbabilities": [
+        0.00853825,
+        0.97945779,
+        0.01200396
+      ],
+      "intentProbabilities": [
+        0.01984836,
+        0.55537112,
+        0.00282967,
+        0.39688523,
+        0.02506562
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "explain",
+      "text": "What should I consider for a neighbourhood meeting? I want an explanation, not an application",
+      "family": "scenario:a neighbourhood meeting",
+      "languageProbabilities": [
+        0.99934738,
+        0.00021312,
+        0.00043949
+      ],
+      "intentProbabilities": [
+        0.05616211,
+        0.77105816,
+        0.00277941,
+        0.07606548,
+        0.09393484
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "explain",
+      "text": "a neighbourhood meeting ki em consider cheyali explanation kavali application kaadu",
+      "family": "scenario:a neighbourhood meeting",
+      "languageProbabilities": [
+        0.00574977,
+        0.98854812,
+        0.00570211
+      ],
+      "intentProbabilities": [
+        0.02208486,
+        0.76900066,
+        0.00472381,
+        0.09647408,
+        0.1077166
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "research",
-      "text": "Find the latest official data about water shortages",
-      "family": "curriculum-test",
+      "text": "Get fresh primary-source evidence about a pottery class, even though I feel nervous",
+      "family": "scenario:a pottery class",
       "languageProbabilities": [
-        0.99978733,
-        0.00011403,
-        9.863e-05
+        0.98894263,
+        0.0091919,
+        0.00186548
       ],
       "intentProbabilities": [
-        0.00016833,
-        0.00039219,
-        0.99862404,
-        0.0003948,
-        0.00042065
+        0.27439519,
+        0.00885786,
+        0.64144172,
+        0.00815934,
+        0.06714589
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "research",
+      "text": "a pottery class nervous ga unna fresh primary sources evidence techuko",
+      "family": "scenario:a pottery class",
+      "languageProbabilities": [
+        0.31640153,
+        0.65245601,
+        0.03114247
+      ],
+      "intentProbabilities": [
+        0.29123556,
+        0.06770552,
+        0.51872482,
+        0.01880175,
+        0.10353234
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "research",
-      "text": "Look up the current ticket cost for this concert",
-      "family": "curriculum-test",
+      "text": "Get fresh primary-source evidence about a choir audition, even though I feel nervous",
+      "family": "scenario:a choir audition",
       "languageProbabilities": [
-        0.99980458,
-        0.00012897,
-        6.644e-05
+        0.98119143,
+        0.01686598,
+        0.0019426
       ],
       "intentProbabilities": [
-        0.0007381,
-        0.00084975,
-        0.97781687,
-        0.01814633,
-        0.00244896
+        0.11764408,
+        0.00396572,
+        0.77826141,
+        0.01132825,
+        0.08880054
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "research",
+      "text": "a choir audition nervous ga unna fresh primary sources evidence techuko",
+      "family": "scenario:a choir audition",
+      "languageProbabilities": [
+        0.19009376,
+        0.78909002,
+        0.02081622
+      ],
+      "intentProbabilities": [
+        0.10128764,
+        0.02501143,
+        0.69285199,
+        0.03254739,
+        0.14830154
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "research",
-      "text": "I feel worried about flooding find fresh warnings",
-      "family": "curriculum-test",
+      "text": "Get fresh primary-source evidence about a gardening project, even though I feel nervous",
+      "family": "scenario:a gardening project",
       "languageProbabilities": [
-        0.9988332,
-        0.00088011,
-        0.00028669
+        0.99437205,
+        0.00437321,
+        0.00125474
       ],
       "intentProbabilities": [
-        0.08937777,
-        0.00244015,
-        0.36490165,
-        0.00580301,
-        0.53747742
+        0.35666529,
+        0.01923639,
+        0.59815246,
+        0.0090933,
+        0.01685256
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "research",
+      "text": "a gardening project nervous ga unna fresh primary sources evidence techuko",
+      "family": "scenario:a gardening project",
+      "languageProbabilities": [
+        0.42534573,
+        0.53671595,
+        0.03793832
+      ],
+      "intentProbabilities": [
+        0.40981022,
+        0.10452828,
+        0.44898067,
+        0.01810256,
+        0.01857827
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "research",
-      "text": "Who founded this startup check recent company records",
-      "family": "curriculum-test",
+      "text": "Get fresh primary-source evidence about a charity event, even though I feel nervous",
+      "family": "scenario:a charity event",
       "languageProbabilities": [
-        0.9854904,
-        0.01348712,
-        0.00102248
+        0.95628575,
+        0.04144525,
+        0.002269
       ],
       "intentProbabilities": [
-        0.00038846,
-        0.00040451,
-        0.99870648,
-        4.498e-05,
-        0.00045558
+        0.09161684,
+        0.00507161,
+        0.86872436,
+        0.0041604,
+        0.03042679
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "research",
-      "text": "Water shortages latest official data vethuku",
-      "family": "curriculum-test",
+      "text": "a charity event nervous ga unna fresh primary sources evidence techuko",
+      "family": "scenario:a charity event",
       "languageProbabilities": [
-        0.05191783,
-        0.93916515,
-        0.00891702
+        0.08016242,
+        0.91041421,
+        0.00942337
       ],
       "intentProbabilities": [
-        0.00013426,
-        0.00085705,
-        0.99844643,
-        0.00043323,
-        0.00012904
+        0.06991492,
+        0.03582898,
+        0.837783,
+        0.0087779,
+        0.04769519
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "research",
+      "text": "Get fresh primary-source evidence about a broken bicycle, even though I feel nervous",
+      "family": "scenario:a broken bicycle",
+      "languageProbabilities": [
+        0.99140859,
+        0.00654725,
+        0.00204416
+      ],
+      "intentProbabilities": [
+        0.17300813,
+        0.01139853,
+        0.77730385,
+        0.01563908,
+        0.02265041
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "research",
-      "text": "Ee concert ticket cost ippudu entha online choodu",
-      "family": "curriculum-test",
+      "text": "a broken bicycle nervous ga unna fresh primary sources evidence techuko",
+      "family": "scenario:a broken bicycle",
       "languageProbabilities": [
-        0.00046801,
-        0.99920764,
-        0.00032435
+        0.38586484,
+        0.57316341,
+        0.04097175
       ],
       "intentProbabilities": [
-        0.0009263,
-        0.04457324,
-        0.93549202,
-        0.01856155,
-        0.00044689
+        0.1691043,
+        0.09557597,
+        0.64465994,
+        0.05277399,
+        0.0378858
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "research",
+      "text": "Get fresh primary-source evidence about a lost notebook, even though I feel nervous",
+      "family": "scenario:a lost notebook",
+      "languageProbabilities": [
+        0.99161798,
+        0.00668395,
+        0.00169807
+      ],
+      "intentProbabilities": [
+        0.29349595,
+        0.00429101,
+        0.66793848,
+        0.00713097,
+        0.02714359
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "research",
-      "text": "Flood gurinchi worry ga undi fresh warnings vethuku",
-      "family": "curriculum-test",
+      "text": "a lost notebook nervous ga unna fresh primary sources evidence techuko",
+      "family": "scenario:a lost notebook",
       "languageProbabilities": [
-        0.00066412,
-        0.9993097,
-        2.618e-05
+        0.31214805,
+        0.65510719,
+        0.03274475
       ],
       "intentProbabilities": [
-        0.04010071,
-        0.03789122,
-        0.19851183,
-        0.00212668,
-        0.72136955
+        0.32186328,
+        0.02970596,
+        0.57292722,
+        0.02150181,
+        0.05400174
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "research",
+      "text": "Get fresh primary-source evidence about a team transfer, even though I feel nervous",
+      "family": "scenario:a team transfer",
+      "languageProbabilities": [
+        0.99398691,
+        0.00507,
+        0.00094309
+      ],
+      "intentProbabilities": [
+        0.31235903,
+        0.00648794,
+        0.61631403,
+        0.02582253,
+        0.03901647
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "research",
-      "text": "Ee startup founder evaro company records check chey",
-      "family": "curriculum-test",
+      "text": "a team transfer nervous ga unna fresh primary sources evidence techuko",
+      "family": "scenario:a team transfer",
       "languageProbabilities": [
-        8.49e-05,
-        0.99977536,
-        0.00013974
+        0.43397904,
+        0.54108087,
+        0.02494009
       ],
       "intentProbabilities": [
-        0.01545222,
-        0.0281529,
-        0.94638408,
-        0.00353169,
-        0.00647912
+        0.30334409,
+        0.05885978,
+        0.47993868,
+        0.08062742,
+        0.07723002
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "research",
+      "text": "Get fresh primary-source evidence about a neighbourhood meeting, even though I feel nervous",
+      "family": "scenario:a neighbourhood meeting",
+      "languageProbabilities": [
+        0.98386265,
+        0.01482529,
+        0.00131207
+      ],
+      "intentProbabilities": [
+        0.28064143,
+        0.00750601,
+        0.56707506,
+        0.00510552,
+        0.13967199
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "research",
+      "text": "a neighbourhood meeting nervous ga unna fresh primary sources evidence techuko",
+      "family": "scenario:a neighbourhood meeting",
+      "languageProbabilities": [
+        0.26815243,
+        0.71573088,
+        0.01611669
+      ],
+      "intentProbabilities": [
+        0.25386094,
+        0.05689563,
+        0.44836197,
+        0.01124468,
+        0.22963679
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "build",
-      "text": "Implement a working dice roller with a history",
-      "family": "curriculum-test",
+      "text": "Return executable code for managing a pottery class, rather than steps",
+      "family": "scenario:a pottery class",
       "languageProbabilities": [
-        0.99989496,
-        3.981e-05,
-        6.523e-05
+        0.98678403,
+        0.01047771,
+        0.00273826
       ],
       "intentProbabilities": [
-        0.0287295,
-        0.02561996,
-        0.00011939,
-        0.94502502,
-        0.00050613
+        0.00687942,
+        0.54704484,
+        0.01232755,
+        0.41882031,
+        0.01492788
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "build",
+      "text": "a pottery class manage chese executable code ivvu steps kaadu",
+      "family": "scenario:a pottery class",
+      "languageProbabilities": [
+        0.05505082,
+        0.91737086,
+        0.02757832
+      ],
+      "intentProbabilities": [
+        0.02182674,
+        0.0579763,
+        0.01872642,
+        0.89286905,
+        0.00860149
       ]
     },
     {
       "split": "test",
       "language": "english",
       "intent": "build",
-      "text": "Repair the bug in this queue implementation",
-      "family": "curriculum-test",
+      "text": "Return executable code for managing a choir audition, rather than steps",
+      "family": "scenario:a choir audition",
       "languageProbabilities": [
-        0.99935246,
-        2.916e-05,
-        0.00061838
+        0.97695774,
+        0.02017165,
+        0.00287061
       ],
       "intentProbabilities": [
-        0.00396141,
-        0.03919062,
-        0.10451342,
-        0.85084794,
-        0.00148661
+        0.00255921,
+        0.22194358,
+        0.01892732,
+        0.7229394,
+        0.03363048
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "build",
-      "text": "History tho working dice roller implement chey",
-      "family": "curriculum-test",
+      "text": "a choir audition manage chese executable code ivvu steps kaadu",
+      "family": "scenario:a choir audition",
       "languageProbabilities": [
-        0.11444798,
-        0.88457574,
-        0.00097628
+        0.02883735,
+        0.95587215,
+        0.01529049
       ],
       "intentProbabilities": [
-        0.00639403,
-        0.02150194,
-        0.00050042,
-        0.9714148,
-        0.00018881
+        0.0075782,
+        0.01588376,
+        0.01743913,
+        0.95008968,
+        0.00900924
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "build",
+      "text": "Return executable code for managing a gardening project, rather than steps",
+      "family": "scenario:a gardening project",
+      "languageProbabilities": [
+        0.9941381,
+        0.00397563,
+        0.00188628
+      ],
+      "intentProbabilities": [
+        0.00884383,
+        0.68979285,
+        0.01245983,
+        0.28629513,
+        0.00260837
       ]
     },
     {
       "split": "test",
       "language": "tanglish",
       "intent": "build",
-      "text": "Ee queue implementation bug sarichey",
-      "family": "curriculum-test",
+      "text": "a gardening project manage chese executable code ivvu steps kaadu",
+      "family": "scenario:a gardening project",
       "languageProbabilities": [
-        0.08228008,
-        0.76208729,
-        0.15563263
+        0.17536928,
+        0.78238484,
+        0.04224589
       ],
       "intentProbabilities": [
-        5.77e-05,
-        0.00173782,
-        0.00166051,
-        0.99650172,
-        4.225e-05
+        0.03920186,
+        0.13483374,
+        0.02207539,
+        0.80217987,
+        0.00170914
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "build",
+      "text": "Return executable code for managing a charity event, rather than steps",
+      "family": "scenario:a charity event",
+      "languageProbabilities": [
+        0.95216394,
+        0.04551802,
+        0.00231804
+      ],
+      "intentProbabilities": [
+        0.00263313,
+        0.63106465,
+        0.03986543,
+        0.31486456,
+        0.01157224
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "build",
+      "text": "a charity event manage chese executable code ivvu steps kaadu",
+      "family": "scenario:a charity event",
+      "languageProbabilities": [
+        0.01006712,
+        0.98525477,
+        0.00467811
+      ],
+      "intentProbabilities": [
+        0.0114395,
+        0.08411746,
+        0.08794104,
+        0.80868893,
+        0.00781307
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "build",
+      "text": "Return executable code for managing a broken bicycle, rather than steps",
+      "family": "scenario:a broken bicycle",
+      "languageProbabilities": [
+        0.98938593,
+        0.00715576,
+        0.00345831
+      ],
+      "intentProbabilities": [
+        0.00252696,
+        0.44738216,
+        0.00952134,
+        0.53783841,
+        0.00273113
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "build",
+      "text": "a broken bicycle manage chese executable code ivvu steps kaadu",
+      "family": "scenario:a broken bicycle",
+      "languageProbabilities": [
+        0.07284536,
+        0.89254087,
+        0.03461377
+      ],
+      "intentProbabilities": [
+        0.00903805,
+        0.04793723,
+        0.0139865,
+        0.92744469,
+        0.00159354
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "build",
+      "text": "Return executable code for managing a lost notebook, rather than steps",
+      "family": "scenario:a lost notebook",
+      "languageProbabilities": [
+        0.99008262,
+        0.00771768,
+        0.0021997
+      ],
+      "intentProbabilities": [
+        0.01119331,
+        0.37322147,
+        0.01858497,
+        0.58477637,
+        0.01222387
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "build",
+      "text": "a lost notebook manage chese executable code ivvu steps kaadu",
+      "family": "scenario:a lost notebook",
+      "languageProbabilities": [
+        0.05795682,
+        0.91261291,
+        0.02943027
+      ],
+      "intentProbabilities": [
+        0.02860164,
+        0.02617289,
+        0.02436045,
+        0.91777957,
+        0.00308545
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "build",
+      "text": "Return executable code for managing a team transfer, rather than steps",
+      "family": "scenario:a team transfer",
+      "languageProbabilities": [
+        0.99041471,
+        0.00762446,
+        0.00196084
+      ],
+      "intentProbabilities": [
+        0.00530901,
+        0.19789909,
+        0.00728257,
+        0.7833738,
+        0.00613552
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "build",
+      "text": "a team transfer manage chese executable code ivvu steps kaadu",
+      "family": "scenario:a team transfer",
+      "languageProbabilities": [
+        0.09187234,
+        0.88617894,
+        0.02194873
+      ],
+      "intentProbabilities": [
+        0.00788055,
+        0.01493116,
+        0.00582574,
+        0.96948974,
+        0.0018728
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "build",
+      "text": "Return executable code for managing a neighbourhood meeting, rather than steps",
+      "family": "scenario:a neighbourhood meeting",
+      "languageProbabilities": [
+        0.97895718,
+        0.01886108,
+        0.00218173
+      ],
+      "intentProbabilities": [
+        0.01518401,
+        0.51249456,
+        0.03021223,
+        0.37831604,
+        0.06379315
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "build",
+      "text": "a neighbourhood meeting manage chese executable code ivvu steps kaadu",
+      "family": "scenario:a neighbourhood meeting",
+      "languageProbabilities": [
+        0.08009947,
+        0.90749267,
+        0.01240786
+      ],
+      "intentProbabilities": [
+        0.06244887,
+        0.1115629,
+        0.04258032,
+        0.74018677,
+        0.04322114
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "identity",
+      "text": "For a pottery class, tell me about your own tools and your developer, not another company",
+      "family": "scenario:a pottery class",
+      "languageProbabilities": [
+        0.99993193,
+        8.6e-06,
+        5.947e-05
+      ],
+      "intentProbabilities": [
+        0.00920243,
+        0.01031774,
+        0.01608514,
+        0.00524305,
+        0.95915163
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "identity",
+      "text": "a pottery class ki nee own tools nee developer gurinchi cheppu vere company kaadu",
+      "family": "scenario:a pottery class",
+      "languageProbabilities": [
+        0.0025581,
+        0.99629463,
+        0.00114727
+      ],
+      "intentProbabilities": [
+        0.00748598,
+        0.05028161,
+        0.04500323,
+        0.00150621,
+        0.89572296
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "identity",
+      "text": "For a choir audition, tell me about your own tools and your developer, not another company",
+      "family": "scenario:a choir audition",
+      "languageProbabilities": [
+        0.99990917,
+        1.846e-05,
+        7.237e-05
+      ],
+      "intentProbabilities": [
+        0.00373629,
+        0.00294892,
+        0.01397592,
+        0.00490686,
+        0.97443202
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "identity",
+      "text": "a choir audition ki nee own tools nee developer gurinchi cheppu vere company kaadu",
+      "family": "scenario:a choir audition",
+      "languageProbabilities": [
+        0.00187758,
+        0.99727395,
+        0.00084847
+      ],
+      "intentProbabilities": [
+        0.0027916,
+        0.01585642,
+        0.04526785,
+        0.00196922,
+        0.93411491
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "identity",
+      "text": "For a gardening project, tell me about your own tools and your developer, not another company",
+      "family": "scenario:a gardening project",
+      "languageProbabilities": [
+        0.9999517,
+        4.52e-06,
+        4.378e-05
+      ],
+      "intentProbabilities": [
+        0.04192828,
+        0.04522759,
+        0.05417031,
+        0.01498206,
+        0.84369177
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "identity",
+      "text": "a gardening project ki nee own tools nee developer gurinchi cheppu vere company kaadu",
+      "family": "scenario:a gardening project",
+      "languageProbabilities": [
+        0.00882784,
+        0.98909895,
+        0.00207321
+      ],
+      "intentProbabilities": [
+        0.03083357,
+        0.22671817,
+        0.14419978,
+        0.00400326,
+        0.59424522
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "identity",
+      "text": "For a charity event, tell me about your own tools and your developer, not another company",
+      "family": "scenario:a charity event",
+      "languageProbabilities": [
+        0.99991811,
+        2.753e-05,
+        5.436e-05
+      ],
+      "intentProbabilities": [
+        0.00496208,
+        0.00856072,
+        0.0360089,
+        0.00430151,
+        0.94616679
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "identity",
+      "text": "a charity event ki nee own tools nee developer gurinchi cheppu vere company kaadu",
+      "family": "scenario:a charity event",
+      "languageProbabilities": [
+        0.00068725,
+        0.99896015,
+        0.00035259
+      ],
+      "intentProbabilities": [
+        0.0046618,
+        0.0501953,
+        0.13395803,
+        0.00174609,
+        0.80943878
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "identity",
+      "text": "For a broken bicycle, tell me about your own tools and your developer, not another company",
+      "family": "scenario:a broken bicycle",
+      "languageProbabilities": [
+        0.99994068,
+        5.32e-06,
+        5.4e-05
+      ],
+      "intentProbabilities": [
+        0.0117804,
+        0.02789276,
+        0.04214855,
+        0.01792964,
+        0.90024865
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "identity",
+      "text": "a broken bicycle ki nee own tools nee developer gurinchi cheppu vere company kaadu",
+      "family": "scenario:a broken bicycle",
+      "languageProbabilities": [
+        0.00352216,
+        0.99468832,
+        0.00178952
+      ],
+      "intentProbabilities": [
+        0.01009869,
+        0.12674452,
+        0.12569083,
+        0.00639295,
+        0.73107301
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "identity",
+      "text": "For a lost notebook, tell me about your own tools and your developer, not another company",
+      "family": "scenario:a lost notebook",
+      "languageProbabilities": [
+        0.99992476,
+        1.023e-05,
+        6.501e-05
+      ],
+      "intentProbabilities": [
+        0.02285847,
+        0.00988071,
+        0.0330809,
+        0.00995715,
+        0.92422278
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "identity",
+      "text": "a lost notebook ki nee own tools nee developer gurinchi cheppu vere company kaadu",
+      "family": "scenario:a lost notebook",
+      "languageProbabilities": [
+        0.0026589,
+        0.99623934,
+        0.00110175
+      ],
+      "intentProbabilities": [
+        0.01422561,
+        0.03206655,
+        0.08079643,
+        0.00256242,
+        0.87034899
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "identity",
+      "text": "For a team transfer, tell me about your own tools and your developer, not another company",
+      "family": "scenario:a team transfer",
+      "languageProbabilities": [
+        0.99993086,
+        9.81e-06,
+        5.934e-05
+      ],
+      "intentProbabilities": [
+        0.01905292,
+        0.00973486,
+        0.02378754,
+        0.01925889,
+        0.9281658
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "identity",
+      "text": "a team transfer ki nee own tools nee developer gurinchi cheppu vere company kaadu",
+      "family": "scenario:a team transfer",
+      "languageProbabilities": [
+        0.00431347,
+        0.99445754,
+        0.00122899
+      ],
+      "intentProbabilities": [
+        0.01296028,
+        0.04277486,
+        0.06492194,
+        0.00679446,
+        0.87254847
+      ]
+    },
+    {
+      "split": "test",
+      "language": "english",
+      "intent": "identity",
+      "text": "For a neighbourhood meeting, tell me about your own tools and your developer, not another company",
+      "family": "scenario:a neighbourhood meeting",
+      "languageProbabilities": [
+        0.99992926,
+        2.018e-05,
+        5.056e-05
+      ],
+      "intentProbabilities": [
+        0.00548815,
+        0.00399583,
+        0.00972579,
+        0.00177272,
+        0.97901752
+      ]
+    },
+    {
+      "split": "test",
+      "language": "tanglish",
+      "intent": "identity",
+      "text": "a neighbourhood meeting ki nee own tools nee developer gurinchi cheppu vere company kaadu",
+      "family": "scenario:a neighbourhood meeting",
+      "languageProbabilities": [
+        0.00333367,
+        0.99592352,
+        0.00074281
+      ],
+      "intentProbabilities": [
+        0.00501983,
+        0.01851815,
+        0.02930121,
+        0.0006135,
+        0.94654731
       ]
     }
   ],
   "limitations": [
-    "Small synthetic dataset, not independent certification",
+    "Synthetic topic/template curriculum, not independent human certification",
     "Not a generative language model",
-    "Intent negative gate disabled unless at least eight validation negatives pass with zero errors",
+    "Intent gate requires calibration precision lower 95% bound >= .95, not just zero observed errors",
     "No conversational weights, SFT or DPO training performed",
-    "Unknown languages and ambiguous short inputs may abstain"
+    "Unknown languages and ambiguous short inputs may abstain",
+    "Same author and template families across splits limit external generalization claims"
   ]
 }

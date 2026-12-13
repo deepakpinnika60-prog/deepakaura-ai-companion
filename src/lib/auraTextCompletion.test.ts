@@ -22,4 +22,8 @@ describe('shared text completion', () => {
     mocks.draft=''; await expect(completeAuraText(options())).rejects.toThrow('empty');
     mocks.draft='partial'; mocks.failure=true; await expect(completeAuraText(options())).rejects.toThrow('incomplete');
   });
+  it('rejects excessive output rather than reporting it complete', async () => {
+    mocks.draft='x'.repeat(70_000);
+    await expect(completeAuraText(options())).rejects.toThrow('output limit');
+  });
 });

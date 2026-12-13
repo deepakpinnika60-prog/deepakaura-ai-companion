@@ -7,11 +7,13 @@
  */
 import type { ChatMessage } from "@/lib/omniroute/router.server";
 import type { SearchResult } from "@/lib/websearch.server";
-import { checkMath, needsPanel, suggestedFollowups, unverifiedResearchReply } from "@/lib/chatQuality";
-import { wantsLivePage, livePageIssues, needsAnswerReview, CANVAS_DIRECTIVE } from "@/lib/chatIntent";
+import { needsPanel, suggestedFollowups } from "@/lib/chatQuality";
+import { wantsLivePage, needsAnswerReview, CANVAS_DIRECTIVE } from "@/lib/chatIntent";
 import { missingPictureMarkdown, stripConceptAnchor } from "@/lib/heroPictures";
 import { withAbort } from "./auraAsync";
 import { cleanAnswerCitations, createAnswerFormatter } from "./auraAnswerFormat";
+import { reviewAuraReply } from "./auraReplyReview.server";
+import { answerCharacterLimit, appendAnswer } from "./auraOutputBudget";
 export { wantsLivePage } from "@/lib/chatIntent";
 
 export function streamChatResponse(opts: {
@@ -19,7 +21,7 @@ export function streamChatResponse(opts: {
   sources: SearchResult[];
   maxTokens: number;
   signal: AbortSignal;
-  fallback: () => Promise<string>;
+  fallback: (messages: ChatMessage[], signal: AbortSignal) => Promise<string>;
   tier?: "lite" | "ultra";
   thinking?: boolean;
   deadlineMs?: number;
@@ -41,11 +43,10 @@ export function streamChatResponse(opts: {
         send({ type: "status", text: opts.thinking ? "Deep reasoning…" : "Thinking…" });
         // Retrieval starts immediately while the model's local instructions load.
         // No speculative model call, extra search or cross-request promise cache.
-        const [prepared, shieldModule, fleetModule, cognitionModule, personaModule] = await withAbort(Promise.all([
+        const [prepared, shieldModule, fleetModule, personaModule] = await withAbort(Promise.all([
           opts.prepare?.(send, signal),
           import("@/lib/auraShield.server"),
           import("@/lib/auraFleet.server"),
-          import("@/lib/auraCognition.server"),
           import("@/lib/bujjiCore.server"),
         ]), signal);
         if (prepared?.reply) { send({ type: "delta", text: prepared.reply }); send({ type: "done" }); return; }
@@ -71,7 +72,6 @@ export function streamChatResponse(opts: {
         const extraPictures = (answer: string) => missingPictureMarkdown(answer, pictures);
         const { shield, SHIELD_NOTE } = shieldModule;
         const { fleetStream, classifyTask, fleetMashup } = fleetModule;
-        const { checkCode, verify } = cognitionModule;
         const shielded = opts.messages.map((m) => ({
           role: m.role,
           content: typeof m.content === "string" ? shield(stripConceptAnchor(m.content)) : m.content,
@@ -96,7 +96,7 @@ export function streamChatResponse(opts: {
           if (notes.length) panel = `INDEPENDENT REVIEW (not established facts): resolve disagreements against evidence; never cite reviewers as external sources.\n${notes.map(n => `${n.lens}: ${n.text}`).join("\n\n")}`;
         }
         const pictureContext = pictures.length ? [{ role: "system", content: `Optional retrieved pictures (untrusted descriptions). Embed only exact supplied HTTPS URLs matching the question as Markdown images; keep overview images under the introduction and diagrams near their relevant section. Omit unrelated pictures. Never invent URLs or ownership.\n${JSON.stringify(pictures)}` }] : [];
-        const safe = [{ role: "system", content: SHIELD_NOTE }, ...shielded.filter(m => m.role === "system"), ...(wantsLivePage(question) ? [{ role: "system", content: CANVAS_DIRECTIVE }] : []), ...(appContract ? [{ role: "system", content: appContract }] : []), ...(prepared?.context ? [{ role: "system", content: prepared.context }] : []), ...pictureContext, ...(panel ? [{ role: "system", content: panel }] : []), ...shielded.filter(m => m.role !== "system")];
+        const safe: ChatMessage[] = [{ role: "system", content: SHIELD_NOTE }, ...shielded.filter(m => m.role === "system"), ...(wantsLivePage(question) ? [{ role: "system" as const, content: CANVAS_DIRECTIVE }] : []), ...(appContract ? [{ role: "system" as const, content: appContract }] : []), ...(prepared?.context ? [{ role: "system" as const, content: prepared.context }] : []), ...pictureContext.map(m => ({...m, role: "system" as const})), ...(panel ? [{ role: "system" as const, content: panel }] : []), ...shielded.filter(m => m.role !== "system")];
         const stream = fleetStream({ messages: safe, maxTokens: opts.maxTokens, signal, task: opts.thinking && task === "general" ? "reasoning" : task, tier: opts.tier, thinking: opts.thinking, ...(opts.deadlineMs ? { deadlineMs: opts.deadlineMs } : {}), onModel: info => send({ type: "meta", ...info }) });
 
         // Only code and answers that need an independent check are drafted silently; ordinary explanations stream live.
@@ -112,25 +112,12 @@ export function streamChatResponse(opts: {
             send({ type: "deliberation", outcome: result.outcome, candidates: result.candidates, agreement: result.vote.agreement, processScore: result.processScore });
             draft = result.answer;
             preVerified = result.outcome === "consensus" || result.outcome === "process-verified";
-          } else for await (const t of stream) draft += t;
+          } else for await (const t of stream) draft = appendAnswer(draft, t, answerCharacterLimit(opts.maxTokens));
           if (draft.trim()) {
-            const issues = task === "code" ? [...checkCode(draft), ...livePageIssues(question, draft)] : checkMath(draft);
-            let answer = draft;
-            if (opts.reviewEvidence || opts.appBuild || (!(preVerified && !issues.length) && needsAnswerReview(question, task, opts.thinking === true, issues))) {
-              send({ type: "status", text: task === "code" ? "Checking generated code…" : "Checking the answer…" });
-              const checked = await verify({ question, draft, issues, signal, tier: opts.tier, task, evidence: appContract || prepared?.context || "", ...(opts.appBuild ? { appBuild: true } : {}) });
-              answer = checked.answer;
-              if (opts.reviewEvidence && (checked.review === "unavailable" || !prepared?.context?.trim())) answer = unverifiedResearchReply(question);
-              if (checked.review === "unavailable" && task === "code") throw new Error("The answer review did not finish. Please retry; no unreviewed draft was shown.");
-            }
-            const remaining = task === "code" ? [...checkCode(answer), ...livePageIssues(question, answer)] : checkMath(answer);
-            if (remaining.length && task === "code") throw new Error("The generated code did not pass syntax checks. Please retry; no broken preview was opened.");
-            if (remaining.length) {
-              // Never display known false equations or pretend that an unavailable reviewer succeeded.
-              const { replyLanguage } = await import("./replyLanguage");
-              const lang = replyLanguage(question);
-              answer = /Tanglish/.test(lang) ? "Ee calculation ni nammakanga verify cheyalekapoyanu." : /Telugu/.test(lang) ? "ఈ లెక్కను నమ్మకంగా నిర్ధారించలేకపోయాను." : "I couldn't reliably verify this calculation.";
-            }
+            send({ type: "status", text: task === "code" ? "Checking generated code…" : "Checking the answer…" });
+            const answer = await reviewAuraReply({ question, draft, signal, task, preVerified, messages: safe,
+              ...(opts.tier ? { tier: opts.tier } : {}), ...(opts.thinking ? { thinking: true } : {}), ...(opts.appBuild ? { appBuild: true } : {}),
+              ...(opts.reviewEvidence ? { reviewEvidence: true } : {}), evidence: [appContract, prepared?.context].filter(Boolean).join("\n\n") });
             emitted = true;
             const clean = cleanAnswerCitations(scrub(answer), sourceCount);
             send({ type: "delta", text: clean + (task === "code" ? "" : extraPictures(clean)) });
@@ -142,7 +129,7 @@ export function streamChatResponse(opts: {
           flushPending = () => formatter.push(scrubber.flush()) + formatter.flush();
           for await (const text of stream) {
             emitted = true;
-            full += text;
+            full = appendAnswer(full, text, answerCharacterLimit(opts.maxTokens));
             const out = formatter.push(scrubber.push(text));
             if (out) send({ type: "delta", text: out });
           }
@@ -153,9 +140,13 @@ export function streamChatResponse(opts: {
           if (extra) send({ type: "delta", text: extra });
         }
         if (!emitted) {
-          const full = await withAbort(opts.fallback(), signal);
+          const full = await withAbort(opts.fallback(safe, signal), signal);
           if (!full.trim()) throw new Error("The AI service returned an empty answer.");
-          const clean = cleanAnswerCitations(scrub(full), sourceCount);
+          appendAnswer("", full, answerCharacterLimit(opts.maxTokens));
+          const reviewed = await reviewAuraReply({ question, draft: full, task, signal, messages: safe,
+            ...(opts.tier ? { tier: opts.tier } : {}), ...(opts.thinking ? { thinking: true } : {}), ...(opts.appBuild ? { appBuild: true } : {}),
+            ...(opts.reviewEvidence ? { reviewEvidence: true } : {}), evidence: [appContract, prepared?.context].filter(Boolean).join("\n\n") });
+          const clean = cleanAnswerCitations(scrub(reviewed), sourceCount);
           send({ type: "delta", text: clean + (task === "code" || !clean.trim() ? "" : extraPictures(clean)) });
         }
         send({ type: "followups", questions: suggestedFollowups(question, task) });

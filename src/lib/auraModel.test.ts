@@ -12,6 +12,11 @@ describe("AURA model core", () => {
     expect(scoreReply({ id: "a", prompt: "hi", mustNot: ["As an AI"], maxChars: 50 }, "As an AI I can help")).toEqual(['contains "As an AI"']);
     expect(scoreReply({ id: "b", prompt: "hi", expectScript: "english" }, "Hey, what's up?")).toEqual([]);
   });
+  it("keeps script checks separate from learned language confidence", () => {
+    expect(scoreReply({id:"native",prompt:"",expectScript:"english"},"తెలుగు జవాబు")).toEqual(["script telugu != english"]);
+    expect(scoreReply({id:"empty",prompt:"",expectScript:"english"},"123")).toEqual(["script other != english"]);
+    expect(scoreReply({id:"wrong",prompt:"",expectScript:"telugu"},"Latin text")).not.toEqual([]);
+  });
   it("selects nothing from an empty policy", () => expect(selectExemplars(EMPTY_POLICY, "hello")).toEqual([]));
   it("honors a zero-character evaluation limit", () => expect(scoreReply({ id: "empty", prompt: "", maxChars: 0 }, "text")).toEqual(["length 4 > 0"]));
   it("does not retrieve examples with an invalid selection budget", () => {

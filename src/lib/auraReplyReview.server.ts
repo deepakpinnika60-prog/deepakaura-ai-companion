@@ -1,0 +1,42 @@
+import type { FleetMsg, Task } from "./auraFleet.server";
+import { checkCode, verify } from "./auraCognition.server";
+import { checkMath, unverifiedResearchReply } from "./chatQuality";
+import { livePageIssues, needsAnswerReview } from "./chatIntent";
+import { replyLanguage } from "./replyLanguage";
+
+/** One post-completion contract for streaming drafts, fallbacks and JSON text.
+ * A critic is a bounded model review, never independent proof or weight training.
+ */
+export async function reviewAuraReply(opts: {
+  question: string; draft: string; task: Task; signal: AbortSignal;
+  tier?: "lite" | "ultra"; evidence?: string; reviewEvidence?: boolean;
+  thinking?: boolean; appBuild?: boolean; preVerified?: boolean;
+  messages?: FleetMsg[];
+}): Promise<string> {
+  opts.signal.throwIfAborted();
+  if (!opts.draft.trim()) throw new Error("The AI service returned an empty answer.");
+  const checks = (answer: string) => opts.task === "code" ? [...checkCode(answer), ...livePageIssues(opts.question, answer)] : checkMath(answer);
+  const issues = checks(opts.draft);
+  let answer = opts.draft;
+  const required = opts.reviewEvidence || opts.appBuild || opts.task === "code" || (!(opts.preVerified && !issues.length) && needsAnswerReview(opts.question, opts.task, opts.thinking === true, issues));
+  if (opts.reviewEvidence && !opts.evidence?.trim()) return unverifiedResearchReply(opts.question);
+  if (required) {
+    const checked = await verify({ question: opts.question, draft: opts.draft, issues, signal: opts.signal, task: opts.task,
+      ...(opts.tier ? { tier: opts.tier } : {}), ...(opts.evidence ? { evidence: opts.evidence } : {}), ...(opts.appBuild ? { appBuild: true } : {}), ...(opts.messages ? {messages:opts.messages} : {}) });
+    if (checked.review === "unavailable") {
+      if (opts.reviewEvidence) return unverifiedResearchReply(opts.question);
+      if (opts.task === "code") throw new Error("The answer review did not finish. Please retry; no unreviewed draft was shown.");
+      // A required review must not silently become a successful review.
+      const language = replyLanguage(opts.question);
+      return /Tanglish/.test(language) ? "Ee answer ni nammakanga verify cheyalekapoyanu." : /Telugu/.test(language) ? "ఈ జవాబును నమ్మకంగా నిర్ధారించలేకపోయాను." : "I couldn't reliably verify this answer.";
+    }
+    answer = checked.answer;
+  }
+  const remaining = checks(answer);
+  if (remaining.length && opts.task === "code") throw new Error("The generated code did not pass syntax checks. Please retry; no broken preview was opened.");
+  if (remaining.length) {
+    const language = replyLanguage(opts.question);
+    return /Tanglish/.test(language) ? "Ee calculation ni nammakanga verify cheyalekapoyanu." : /Telugu/.test(language) ? "ఈ లెక్కను నమ్మకంగా నిర్ధారించలేకపోయాను." : "I couldn't reliably verify this calculation.";
+  }
+  return answer;
+}

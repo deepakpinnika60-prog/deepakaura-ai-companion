@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { decideChatActions, parseChatDecision } from './auraChatDecision.server';
 import { providerTokenBudget } from './chatFoundations';
 import { reconcileMemories } from './memoryGraph';
@@ -26,6 +26,14 @@ describe('chat decisions, consent and fail-safe defaults', () => {
   it('honors cancellation rather than silently restarting', async () => {
     const ctl = new AbortController();ctl.abort();
     await expect(decideChatActions({query:'Explain Saturn',enabled:true,tier:'lite',signal:ctl.signal},async()=>{throw new Error('cancel');})).rejects.toThrow();
+  });
+  it('enforces the classifier deadline even if the evaluator ignores its signal', async () => {
+    vi.useFakeTimers();
+    try {
+      const result=decideChatActions({query:'Explain Saturn',enabled:true,tier:'lite',signal:new AbortController().signal},async()=>new Promise<string>(()=>{}));
+      await vi.advanceTimersByTimeAsync(4001);
+      expect(await result).toEqual({research:false,pictures:false,subject:''});
+    } finally { vi.useRealTimers(); }
   });
   it('caps small-provider output while keeping large coding budgets', () => {
     expect(providerTokenBudget('crowllm','model',8192)).toBe(2048);

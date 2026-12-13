@@ -12,10 +12,12 @@ import unicodedata
 import numpy as np
 from dataset import rows
 from curriculum import curriculum_rows
+from scenarios import scenario_rows
+from evaluation import head_metrics, validate_splits, wilson_lower
 import argparse
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-DIM, HIDDEN, EPOCHS, SEED = 512, 24, 700, 20261213
+DIM, HIDDEN, EPOCHS, SEED = 1024, 48, 700, 20261213
 LANGUAGES = ["english", "tanglish", "other"]
 INTENTS = ["conversation", "explain", "research", "build", "identity"]
 
@@ -33,7 +35,10 @@ def fnv(text):
 
 def features(text):
     x = np.zeros(DIM)
-    for word in normalize(text).split():
+    words = normalize(text).split()
+    for left, right in zip(words, words[1:]):
+        x[fnv("b:" + left + ":" + right)] += 1
+    for word in words:
         x[fnv("w:" + word)] += 1
         padded = "^" + word + "$"
         for n in range(2, 5):
@@ -52,14 +57,14 @@ def main():
     out = parser.parse_args().output_dir
     (out / "src/lib").mkdir(parents=True, exist_ok=True)
     (out / "training/aura-controller").mkdir(parents=True, exist_ok=True)
-    legacy = rows()
-    # V1 tests are historical regressions; never optimize on them.
+    legacy = rows() + curriculum_rows()
+    # All previously published tests are historical, never new unseen scores.
     for row in legacy:
         if row["split"] == "test": row["split"] = "regression"
-    data = legacy + curriculum_rows()
-    normalized = [normalize(r["text"]) for r in data]
-    assert len(normalized) == len(set(normalized)), "Duplicate/leaking split utterance"
-    splits = {s: [r for r in data if r["split"] == s] for s in ["train", "validation", "test", "regression"]}
+        if row["split"] == "validation": row["split"] = "selection"
+    data = legacy + scenario_rows()
+    validate_splits(data, normalize)
+    splits = {s: [r for r in data if r["split"] == s] for s in ["train", "selection", "calibration", "test", "regression"]}
     train = splits["train"]
     X = np.array([features(r["text"]) for r in train])
     targets = [np.array([labels.index(r[key]) for r in train]) for key, labels in [("language", LANGUAGES), ("intent", INTENTS)]]
@@ -73,7 +78,7 @@ def main():
     best_loss = float("inf")
     best_epoch = 0
     best_parameters = None
-    validation = splits["validation"]
+    validation = splits["selection"]
     vx = np.array([features(r["text"]) for r in validation])
     for epoch in range(1, EPOCHS + 1):
         hidden = np.tanh(X @ p[0] + p[1])
@@ -110,7 +115,9 @@ def main():
     p = best_parameters
     # Evaluate the exact rounded artifact that TypeScript serves, not float64 originals.
     p = [np.round(a, 6) for a in p]
-    # Temperature calibration uses validation only; the test set is untouched.
+    # Calibration never sees checkpoint selection rows or test rows.
+    validation = splits["calibration"]
+    vx = np.array([features(r["text"]) for r in validation])
     vh = np.tanh(vx @ p[0] + p[1])
     temperatures = []
     for head, (key, labels) in enumerate([("language", LANGUAGES), ("intent", INTENTS)]):
@@ -143,6 +150,8 @@ def main():
             pred = predictions[head]
             correct = [labels[int(pred[j].argmax())] == row[key] for j, row in enumerate(examples)]
             metrics[split][key + "Accuracy"] = sum(correct) / len(correct)
+            target = np.array([labels.index(r[key]) for r in examples])
+            metrics[split][key + "Details"] = head_metrics(pred, target, language_threshold if key == "language" else .97, .20 if key == "language" else .50, labels)
             if key == "language":
                 ranked = np.sort(pred, axis=1)
                 accepted = (ranked[:, -1] >= language_threshold) & ((ranked[:, -1] - ranked[:, -2]) >= .20)
@@ -156,15 +165,16 @@ def main():
                 metrics[split]["intentAcceptedCount"] = int(accepted.sum())
                 metrics[split]["negativeAcceptedCount"] = int(safe_negative.sum())
                 metrics[split]["negativeAcceptedAccuracy"] = float(np.mean(np.array(correct)[safe_negative])) if safe_negative.any() else None
+                metrics[split]["negativePrecisionLower95"] = wilson_lower(int(np.array(correct)[safe_negative].sum()), int(safe_negative.sum()))
         if split == "test":
             for j, row in enumerate(examples):
                 cases.append({**row, "languageProbabilities": predictions[0][j].round(8).tolist(), "intentProbabilities": predictions[1][j].round(8).tolist()})
     # Fixed conservative acceptance policy, NOT chosen on the test set.
     # Intent is shadow-only until independently reviewed; never authorizes actions.
-    artifact = {"version": 2, "kind": "supervised-mlp-controller", "dimensions": DIM,
+    artifact = {"version": 3, "kind": "supervised-mlp-controller", "dimensions": DIM, "wordBigrams": True,
                 "hiddenSize": HIDDEN, "maxChars": 2048, "minConfidence": language_threshold,
                 "minMargin": .20, "intentMinConfidence": .97, "intentMinMargin": .50,
-                "negativeGateEnabled": metrics["validation"]["negativeAcceptedCount"] >= 8 and metrics["validation"]["negativeAcceptedAccuracy"] == 1.0,
+                "negativeGateEnabled": metrics["calibration"]["negativePrecisionLower95"] >= .95,
                 "vocabulary": sorted(set(w for r in train for w in normalize(r["text"]).split())),
                 "languages": LANGUAGES, "intents": INTENTS,
                 "inputWeights": p[0].tolist(), "hiddenBias": p[1].tolist(),
@@ -179,8 +189,10 @@ def main():
               "datasetSha256": hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest(),
               "artifactSha256": hashlib.sha256(encoded.encode()).hexdigest(),
               "artifactBytes": len(encoded.encode()), "initialLoss": losses[0], "finalLoss": losses[best_epoch-1],
+              "protocol": {"checkpointSplit": "selection", "temperatureAndThresholdSplit": "calibration", "topicGrouped": True, "previousTests": "regression", "negativeGateMinimumPrecisionLower95": .95},
+              "majorityBaseline": {key: max(sum(r[key] == label for r in train) for label in labels) / len(train) for key, labels in [("language", LANGUAGES), ("intent", INTENTS)]},
               "metrics": metrics, "testCases": cases,
-              "limitations": ["Small synthetic dataset, not independent certification", "Not a generative language model", "Intent negative gate disabled unless at least eight validation negatives pass with zero errors", "No conversational weights, SFT or DPO training performed", "Unknown languages and ambiguous short inputs may abstain"]}
+              "limitations": ["Synthetic topic/template curriculum, not independent human certification", "Not a generative language model", "Intent gate requires calibration precision lower 95% bound >= .95, not just zero observed errors", "No conversational weights, SFT or DPO training performed", "Unknown languages and ambiguous short inputs may abstain", "Same author and template families across splits limit external generalization claims"]}
     (out / "training/aura-controller/report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     (out / "training/aura-controller/dataset.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in data))
     print(json.dumps({k: v for k, v in report.items() if k not in ["testCases"]}, indent=2))

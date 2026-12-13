@@ -18,7 +18,10 @@ describe("trained AURA controller", () => {
     const unique = new Set(data.map(r => r.text.normalize("NFKC").toLowerCase().replace(/[^\p{L}]+/gu, " ").trim()));
     expect(unique.size).toBe(data.length);
     expect(data.filter(r => r.split === "test")).toHaveLength(report.metrics.test.count);
-    expect(data.filter(r => r.split === "regression")).toHaveLength(40);
+    expect(data.filter(r => r.split === "regression")).toHaveLength(report.metrics.regression.count);
+    expect(data.filter(r => r.split === "calibration")).toHaveLength(report.metrics.calibration.count);
+    expect(report.protocol.checkpointSplit).toBe("selection");
+    expect(report.protocol.temperatureAndThresholdSplit).toBe("calibration");
     expect(report.metrics.train.count).toBeGreaterThan(300);
   });
 
@@ -65,8 +68,14 @@ describe("trained AURA controller", () => {
   });
 
   it("does not promote a classifier with insufficient validation coverage", () => {
-    expect(report.metrics.validation.negativeAcceptedCount).toBeLessThan(8);
+    expect(report.metrics.calibration.negativePrecisionLower95).toBeLessThan(.95);
     for (const row of report.testCases) expect(controllerWithholdsTools(row.text)).toBe(false);
+  });
+
+  it.each(["qzxv plmok xyzt", "notaword ".repeat(400), "explain photosynthesis ".repeat(200)])("withholds acceptance for unknown or truncated inputs: %s", text => {
+    expect(predictController(text).language.accepted).toBe(false);
+    expect(predictController(text).intent.accepted).toBe(false);
+    expect(controllerWithholdsTools(text)).toBe(false);
   });
 
   it("leaves tools and dedicated coding authorization with existing verified routing", () => {

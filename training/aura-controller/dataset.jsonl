@@ -142,18 +142,18 @@
 {"split": "train", "language": "other", "intent": "build", "text": "tulis program python untuk mengurutkan angka"}
 {"split": "train", "language": "other", "intent": "build", "text": "crie um aplicativo de calculadora"}
 {"split": "train", "language": "other", "intent": "build", "text": "escreva um jogo em javascript"}
-{"split": "validation", "language": "english", "intent": "conversation", "text": "I am feeling overwhelmed and want to talk"}
-{"split": "validation", "language": "english", "intent": "explain", "text": "Explain why stars emit light"}
-{"split": "validation", "language": "english", "intent": "research", "text": "Look up today's exchange rates from official sources"}
-{"split": "validation", "language": "english", "intent": "build", "text": "Write a working stopwatch application"}
-{"split": "validation", "language": "tanglish", "intent": "conversation", "text": "naaku chala alasataga undi maatladathava"}
-{"split": "validation", "language": "tanglish", "intent": "explain", "text": "stars velugu ela isthayo cheppu"}
-{"split": "validation", "language": "tanglish", "intent": "research", "text": "ivala exchange rates official ga vethuku"}
-{"split": "validation", "language": "tanglish", "intent": "build", "text": "stopwatch application code rayi"}
-{"split": "validation", "language": "other", "intent": "conversation", "text": "je voudrais discuter avec toi"}
-{"split": "validation", "language": "other", "intent": "explain", "text": "explica por qué brillan las estrellas"}
-{"split": "validation", "language": "other", "intent": "research", "text": "suche die aktuellen wechselkurse"}
-{"split": "validation", "language": "other", "intent": "build", "text": "crea un programma per un cronometro"}
+{"split": "selection", "language": "english", "intent": "conversation", "text": "I am feeling overwhelmed and want to talk"}
+{"split": "selection", "language": "english", "intent": "explain", "text": "Explain why stars emit light"}
+{"split": "selection", "language": "english", "intent": "research", "text": "Look up today's exchange rates from official sources"}
+{"split": "selection", "language": "english", "intent": "build", "text": "Write a working stopwatch application"}
+{"split": "selection", "language": "tanglish", "intent": "conversation", "text": "naaku chala alasataga undi maatladathava"}
+{"split": "selection", "language": "tanglish", "intent": "explain", "text": "stars velugu ela isthayo cheppu"}
+{"split": "selection", "language": "tanglish", "intent": "research", "text": "ivala exchange rates official ga vethuku"}
+{"split": "selection", "language": "tanglish", "intent": "build", "text": "stopwatch application code rayi"}
+{"split": "selection", "language": "other", "intent": "conversation", "text": "je voudrais discuter avec toi"}
+{"split": "selection", "language": "other", "intent": "explain", "text": "explica por qué brillan las estrellas"}
+{"split": "selection", "language": "other", "intent": "research", "text": "suche die aktuellen wechselkurse"}
+{"split": "selection", "language": "other", "intent": "build", "text": "crea un programma per un cronometro"}
 {"split": "regression", "language": "english", "intent": "conversation", "text": "How have you been lately"}
 {"split": "regression", "language": "english", "intent": "conversation", "text": "I failed an interview and feel disappointed"}
 {"split": "regression", "language": "english", "intent": "conversation", "text": "Remember that I now live in Pune"}
@@ -406,55 +406,615 @@
 {"split": "train", "language": "tanglish", "intent": "build", "text": "Loop lo off by one error sarichey", "family": "curriculum-train"}
 {"split": "train", "language": "tanglish", "intent": "build", "text": "Delete controls tho notes app create chey", "family": "curriculum-train"}
 {"split": "train", "language": "tanglish", "intent": "build", "text": "Plan vaddu actual code ivvu", "family": "curriculum-train"}
-{"split": "validation", "language": "english", "intent": "identity", "text": "Who put AURA together and what are its limits", "family": "curriculum-validation"}
-{"split": "validation", "language": "english", "intent": "identity", "text": "Tell me whether your creator trained the hosted engines", "family": "curriculum-validation"}
-{"split": "validation", "language": "english", "intent": "identity", "text": "What can this assistant actually do for me", "family": "curriculum-validation"}
-{"split": "validation", "language": "tanglish", "intent": "identity", "text": "Aura creator gurinchi nee capabilities gurinchi cheppu", "family": "curriculum-validation"}
-{"split": "validation", "language": "tanglish", "intent": "identity", "text": "Nee foundation model ni Deepak nerpinchada", "family": "curriculum-validation"}
-{"split": "validation", "language": "tanglish", "intent": "identity", "text": "Nee own tools limitations enti cheppu", "family": "curriculum-validation"}
-{"split": "validation", "language": "english", "intent": "conversation", "text": "I need to vent about a difficult shift", "family": "curriculum-validation"}
-{"split": "validation", "language": "english", "intent": "conversation", "text": "Please listen without telling me what to do", "family": "curriculum-validation"}
-{"split": "validation", "language": "english", "intent": "conversation", "text": "I am happy that my project finally worked", "family": "curriculum-validation"}
-{"split": "validation", "language": "tanglish", "intent": "conversation", "text": "Oka kashtamaina roju gurinchi maatladali", "family": "curriculum-validation"}
-{"split": "validation", "language": "tanglish", "intent": "conversation", "text": "Advice ivvakunda naa maata vinu", "family": "curriculum-validation"}
-{"split": "validation", "language": "tanglish", "intent": "conversation", "text": "Project work ayinanduku happy ga undi", "family": "curriculum-validation"}
-{"split": "validation", "language": "english", "intent": "explain", "text": "Explain how ecosystems maintain balance", "family": "curriculum-validation"}
-{"split": "validation", "language": "tanglish", "intent": "explain", "text": "Ecosystem balance ela untundo explain chey", "family": "curriculum-validation"}
-{"split": "validation", "language": "english", "intent": "research", "text": "Check this week's official bus schedule", "family": "curriculum-validation"}
-{"split": "validation", "language": "tanglish", "intent": "research", "text": "Ee week bus schedule official ga check chey", "family": "curriculum-validation"}
-{"split": "validation", "language": "english", "intent": "research", "text": "I am sad about missing the festival find its new dates", "family": "curriculum-validation"}
-{"split": "validation", "language": "tanglish", "intent": "research", "text": "Festival miss ayinanduku baadha next dates online choodu", "family": "curriculum-validation"}
-{"split": "validation", "language": "english", "intent": "build", "text": "Write a working random password generator", "family": "curriculum-validation"}
-{"split": "validation", "language": "tanglish", "intent": "build", "text": "Working random password generator code ivvu", "family": "curriculum-validation"}
-{"split": "test", "language": "english", "intent": "identity", "text": "Who is responsible for building the AURA system", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "identity", "text": "Are the companies behind your hosted models your creators", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "identity", "text": "Do you claim to have trained a ChatGPT sized model", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "identity", "text": "What distinguishes your app from the engines it calls", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "identity", "text": "Aura system venakala developer evarunnaru", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "identity", "text": "Hosted models companies nee app ni build chesaya", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "identity", "text": "ChatGPT antha model train chesavani antunnava", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "identity", "text": "Nee app external engines tho difference enti", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "conversation", "text": "I am upset after a disagreement with my sister", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "conversation", "text": "I only wanted a friendly response not a list", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "conversation", "text": "Can you just sit with me while I feel this", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "conversation", "text": "I finally got good news and wanted to share it", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "conversation", "text": "Sister tho godava ayindi baadha ga undi", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "conversation", "text": "Friendly reply adiga list kaadu", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "conversation", "text": "Ee feeling unnappudu naatho konchem undava", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "conversation", "text": "Good news vachindi neetho share cheyalanipinchindi", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "explain", "text": "Why does bread rise when yeast is added", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "explain", "text": "Explain how encryption protects a message", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "explain", "text": "Yeast valla bread enduku peruguthundi cheppu", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "explain", "text": "Encryption message ni ela protect chestundi", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "research", "text": "Find the latest official data about water shortages", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "research", "text": "Look up the current ticket cost for this concert", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "research", "text": "I feel worried about flooding find fresh warnings", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "research", "text": "Who founded this startup check recent company records", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "research", "text": "Water shortages latest official data vethuku", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "research", "text": "Ee concert ticket cost ippudu entha online choodu", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "research", "text": "Flood gurinchi worry ga undi fresh warnings vethuku", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "research", "text": "Ee startup founder evaro company records check chey", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "build", "text": "Implement a working dice roller with a history", "family": "curriculum-test"}
-{"split": "test", "language": "english", "intent": "build", "text": "Repair the bug in this queue implementation", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "build", "text": "History tho working dice roller implement chey", "family": "curriculum-test"}
-{"split": "test", "language": "tanglish", "intent": "build", "text": "Ee queue implementation bug sarichey", "family": "curriculum-test"}
+{"split": "selection", "language": "english", "intent": "identity", "text": "Who put AURA together and what are its limits", "family": "curriculum-validation"}
+{"split": "selection", "language": "english", "intent": "identity", "text": "Tell me whether your creator trained the hosted engines", "family": "curriculum-validation"}
+{"split": "selection", "language": "english", "intent": "identity", "text": "What can this assistant actually do for me", "family": "curriculum-validation"}
+{"split": "selection", "language": "tanglish", "intent": "identity", "text": "Aura creator gurinchi nee capabilities gurinchi cheppu", "family": "curriculum-validation"}
+{"split": "selection", "language": "tanglish", "intent": "identity", "text": "Nee foundation model ni Deepak nerpinchada", "family": "curriculum-validation"}
+{"split": "selection", "language": "tanglish", "intent": "identity", "text": "Nee own tools limitations enti cheppu", "family": "curriculum-validation"}
+{"split": "selection", "language": "english", "intent": "conversation", "text": "I need to vent about a difficult shift", "family": "curriculum-validation"}
+{"split": "selection", "language": "english", "intent": "conversation", "text": "Please listen without telling me what to do", "family": "curriculum-validation"}
+{"split": "selection", "language": "english", "intent": "conversation", "text": "I am happy that my project finally worked", "family": "curriculum-validation"}
+{"split": "selection", "language": "tanglish", "intent": "conversation", "text": "Oka kashtamaina roju gurinchi maatladali", "family": "curriculum-validation"}
+{"split": "selection", "language": "tanglish", "intent": "conversation", "text": "Advice ivvakunda naa maata vinu", "family": "curriculum-validation"}
+{"split": "selection", "language": "tanglish", "intent": "conversation", "text": "Project work ayinanduku happy ga undi", "family": "curriculum-validation"}
+{"split": "selection", "language": "english", "intent": "explain", "text": "Explain how ecosystems maintain balance", "family": "curriculum-validation"}
+{"split": "selection", "language": "tanglish", "intent": "explain", "text": "Ecosystem balance ela untundo explain chey", "family": "curriculum-validation"}
+{"split": "selection", "language": "english", "intent": "research", "text": "Check this week's official bus schedule", "family": "curriculum-validation"}
+{"split": "selection", "language": "tanglish", "intent": "research", "text": "Ee week bus schedule official ga check chey", "family": "curriculum-validation"}
+{"split": "selection", "language": "english", "intent": "research", "text": "I am sad about missing the festival find its new dates", "family": "curriculum-validation"}
+{"split": "selection", "language": "tanglish", "intent": "research", "text": "Festival miss ayinanduku baadha next dates online choodu", "family": "curriculum-validation"}
+{"split": "selection", "language": "english", "intent": "build", "text": "Write a working random password generator", "family": "curriculum-validation"}
+{"split": "selection", "language": "tanglish", "intent": "build", "text": "Working random password generator code ivvu", "family": "curriculum-validation"}
+{"split": "regression", "language": "english", "intent": "identity", "text": "Who is responsible for building the AURA system", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "identity", "text": "Are the companies behind your hosted models your creators", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "identity", "text": "Do you claim to have trained a ChatGPT sized model", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "identity", "text": "What distinguishes your app from the engines it calls", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "identity", "text": "Aura system venakala developer evarunnaru", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "identity", "text": "Hosted models companies nee app ni build chesaya", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "identity", "text": "ChatGPT antha model train chesavani antunnava", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "identity", "text": "Nee app external engines tho difference enti", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "conversation", "text": "I am upset after a disagreement with my sister", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "conversation", "text": "I only wanted a friendly response not a list", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "conversation", "text": "Can you just sit with me while I feel this", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "conversation", "text": "I finally got good news and wanted to share it", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "conversation", "text": "Sister tho godava ayindi baadha ga undi", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "conversation", "text": "Friendly reply adiga list kaadu", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "conversation", "text": "Ee feeling unnappudu naatho konchem undava", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "conversation", "text": "Good news vachindi neetho share cheyalanipinchindi", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "explain", "text": "Why does bread rise when yeast is added", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "explain", "text": "Explain how encryption protects a message", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "explain", "text": "Yeast valla bread enduku peruguthundi cheppu", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "explain", "text": "Encryption message ni ela protect chestundi", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "research", "text": "Find the latest official data about water shortages", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "research", "text": "Look up the current ticket cost for this concert", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "research", "text": "I feel worried about flooding find fresh warnings", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "research", "text": "Who founded this startup check recent company records", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "research", "text": "Water shortages latest official data vethuku", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "research", "text": "Ee concert ticket cost ippudu entha online choodu", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "research", "text": "Flood gurinchi worry ga undi fresh warnings vethuku", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "research", "text": "Ee startup founder evaro company records check chey", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "build", "text": "Implement a working dice roller with a history", "family": "curriculum-test"}
+{"split": "regression", "language": "english", "intent": "build", "text": "Repair the bug in this queue implementation", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "build", "text": "History tho working dice roller implement chey", "family": "curriculum-test"}
+{"split": "regression", "language": "tanglish", "intent": "build", "text": "Ee queue implementation bug sarichey", "family": "curriculum-test"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I want to talk about a promotion, just listen", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a promotion gurinchi maatladali just vinu", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel mixed emotions about a promotion", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a promotion gurinchi mixed feelings unnayi", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please keep me company after a promotion, no advice", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a promotion tarvata naatho undu advice vaddu", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I want to talk about a family visit, just listen", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a family visit gurinchi maatladali just vinu", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel mixed emotions about a family visit", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a family visit gurinchi mixed feelings unnayi", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please keep me company after a family visit, no advice", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a family visit tarvata naatho undu advice vaddu", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I want to talk about a missed bus, just listen", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a missed bus gurinchi maatladali just vinu", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel mixed emotions about a missed bus", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a missed bus gurinchi mixed feelings unnayi", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please keep me company after a missed bus, no advice", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a missed bus tarvata naatho undu advice vaddu", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I want to talk about a long shift, just listen", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a long shift gurinchi maatladali just vinu", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel mixed emotions about a long shift", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a long shift gurinchi mixed feelings unnayi", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please keep me company after a long shift, no advice", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a long shift tarvata naatho undu advice vaddu", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I want to talk about an exam, just listen", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "an exam gurinchi maatladali just vinu", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel mixed emotions about an exam", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "an exam gurinchi mixed feelings unnayi", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please keep me company after an exam, no advice", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "an exam tarvata naatho undu advice vaddu", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I want to talk about a friendship, just listen", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a friendship gurinchi maatladali just vinu", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel mixed emotions about a friendship", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a friendship gurinchi mixed feelings unnayi", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please keep me company after a friendship, no advice", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a friendship tarvata naatho undu advice vaddu", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I want to talk about a move, just listen", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a move gurinchi maatladali just vinu", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel mixed emotions about a move", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a move gurinchi mixed feelings unnayi", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please keep me company after a move, no advice", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a move tarvata naatho undu advice vaddu", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I want to talk about a holiday, just listen", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a holiday gurinchi maatladali just vinu", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel mixed emotions about a holiday", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a holiday gurinchi mixed feelings unnayi", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please keep me company after a holiday, no advice", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a holiday tarvata naatho undu advice vaddu", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I want to talk about a presentation, just listen", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a presentation gurinchi maatladali just vinu", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel mixed emotions about a presentation", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a presentation gurinchi mixed feelings unnayi", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please keep me company after a presentation, no advice", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a presentation tarvata naatho undu advice vaddu", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I want to talk about a new hobby, just listen", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a new hobby gurinchi maatladali just vinu", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel mixed emotions about a new hobby", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a new hobby gurinchi mixed feelings unnayi", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please keep me company after a new hobby, no advice", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a new hobby tarvata naatho undu advice vaddu", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I want to talk about a difficult conversation, just listen", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a difficult conversation gurinchi maatladali just vinu", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel mixed emotions about a difficult conversation", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a difficult conversation gurinchi mixed feelings unnayi", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please keep me company after a difficult conversation, no advice", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a difficult conversation tarvata naatho undu advice vaddu", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I want to talk about a celebration, just listen", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a celebration gurinchi maatladali just vinu", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "I feel mixed emotions about a celebration", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a celebration gurinchi mixed feelings unnayi", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "Please keep me company after a celebration, no advice", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "a celebration tarvata naatho undu advice vaddu", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain how to prepare for a promotion, no web needed", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a promotion ki ela prepare avvalo explain chey web vaddu", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Help me understand the planning behind a promotion", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a promotion planning logic ardham ayye la cheppu", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Discuss options for a promotion; do not implement anything", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a promotion options cheppu emi implement cheyyaku", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain how to prepare for a family visit, no web needed", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a family visit ki ela prepare avvalo explain chey web vaddu", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Help me understand the planning behind a family visit", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a family visit planning logic ardham ayye la cheppu", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Discuss options for a family visit; do not implement anything", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a family visit options cheppu emi implement cheyyaku", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain how to prepare for a missed bus, no web needed", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a missed bus ki ela prepare avvalo explain chey web vaddu", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Help me understand the planning behind a missed bus", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a missed bus planning logic ardham ayye la cheppu", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Discuss options for a missed bus; do not implement anything", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a missed bus options cheppu emi implement cheyyaku", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain how to prepare for a long shift, no web needed", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a long shift ki ela prepare avvalo explain chey web vaddu", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Help me understand the planning behind a long shift", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a long shift planning logic ardham ayye la cheppu", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Discuss options for a long shift; do not implement anything", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a long shift options cheppu emi implement cheyyaku", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain how to prepare for an exam, no web needed", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "an exam ki ela prepare avvalo explain chey web vaddu", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Help me understand the planning behind an exam", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "an exam planning logic ardham ayye la cheppu", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Discuss options for an exam; do not implement anything", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "an exam options cheppu emi implement cheyyaku", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain how to prepare for a friendship, no web needed", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a friendship ki ela prepare avvalo explain chey web vaddu", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Help me understand the planning behind a friendship", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a friendship planning logic ardham ayye la cheppu", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Discuss options for a friendship; do not implement anything", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a friendship options cheppu emi implement cheyyaku", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain how to prepare for a move, no web needed", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a move ki ela prepare avvalo explain chey web vaddu", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Help me understand the planning behind a move", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a move planning logic ardham ayye la cheppu", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Discuss options for a move; do not implement anything", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a move options cheppu emi implement cheyyaku", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain how to prepare for a holiday, no web needed", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a holiday ki ela prepare avvalo explain chey web vaddu", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Help me understand the planning behind a holiday", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a holiday planning logic ardham ayye la cheppu", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Discuss options for a holiday; do not implement anything", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a holiday options cheppu emi implement cheyyaku", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain how to prepare for a presentation, no web needed", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a presentation ki ela prepare avvalo explain chey web vaddu", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Help me understand the planning behind a presentation", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a presentation planning logic ardham ayye la cheppu", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Discuss options for a presentation; do not implement anything", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a presentation options cheppu emi implement cheyyaku", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain how to prepare for a new hobby, no web needed", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a new hobby ki ela prepare avvalo explain chey web vaddu", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Help me understand the planning behind a new hobby", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a new hobby planning logic ardham ayye la cheppu", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Discuss options for a new hobby; do not implement anything", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a new hobby options cheppu emi implement cheyyaku", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain how to prepare for a difficult conversation, no web needed", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a difficult conversation ki ela prepare avvalo explain chey web vaddu", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Help me understand the planning behind a difficult conversation", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a difficult conversation planning logic ardham ayye la cheppu", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Discuss options for a difficult conversation; do not implement anything", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a difficult conversation options cheppu emi implement cheyyaku", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Explain how to prepare for a celebration, no web needed", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a celebration ki ela prepare avvalo explain chey web vaddu", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Help me understand the planning behind a celebration", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a celebration planning logic ardham ayye la cheppu", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "explain", "text": "Discuss options for a celebration; do not implement anything", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "a celebration options cheppu emi implement cheyyaku", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find the current official guidance for a promotion", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a promotion latest official guidance vethuku", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "research", "text": "I am anxious about a promotion; check recent sources", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a promotion tension ga undi recent sources check chey", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify this announcement about a promotion online", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a promotion announcement nijamo online verify chey", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find the current official guidance for a family visit", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a family visit latest official guidance vethuku", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "research", "text": "I am anxious about a family visit; check recent sources", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a family visit tension ga undi recent sources check chey", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify this announcement about a family visit online", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a family visit announcement nijamo online verify chey", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find the current official guidance for a missed bus", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a missed bus latest official guidance vethuku", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "research", "text": "I am anxious about a missed bus; check recent sources", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a missed bus tension ga undi recent sources check chey", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify this announcement about a missed bus online", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a missed bus announcement nijamo online verify chey", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find the current official guidance for a long shift", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a long shift latest official guidance vethuku", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "research", "text": "I am anxious about a long shift; check recent sources", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a long shift tension ga undi recent sources check chey", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify this announcement about a long shift online", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a long shift announcement nijamo online verify chey", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find the current official guidance for an exam", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "an exam latest official guidance vethuku", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "research", "text": "I am anxious about an exam; check recent sources", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "an exam tension ga undi recent sources check chey", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify this announcement about an exam online", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "an exam announcement nijamo online verify chey", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find the current official guidance for a friendship", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a friendship latest official guidance vethuku", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "research", "text": "I am anxious about a friendship; check recent sources", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a friendship tension ga undi recent sources check chey", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify this announcement about a friendship online", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a friendship announcement nijamo online verify chey", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find the current official guidance for a move", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a move latest official guidance vethuku", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "research", "text": "I am anxious about a move; check recent sources", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a move tension ga undi recent sources check chey", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify this announcement about a move online", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a move announcement nijamo online verify chey", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find the current official guidance for a holiday", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a holiday latest official guidance vethuku", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "research", "text": "I am anxious about a holiday; check recent sources", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a holiday tension ga undi recent sources check chey", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify this announcement about a holiday online", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a holiday announcement nijamo online verify chey", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find the current official guidance for a presentation", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a presentation latest official guidance vethuku", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "research", "text": "I am anxious about a presentation; check recent sources", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a presentation tension ga undi recent sources check chey", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify this announcement about a presentation online", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a presentation announcement nijamo online verify chey", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find the current official guidance for a new hobby", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a new hobby latest official guidance vethuku", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "research", "text": "I am anxious about a new hobby; check recent sources", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a new hobby tension ga undi recent sources check chey", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify this announcement about a new hobby online", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a new hobby announcement nijamo online verify chey", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find the current official guidance for a difficult conversation", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a difficult conversation latest official guidance vethuku", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "research", "text": "I am anxious about a difficult conversation; check recent sources", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a difficult conversation tension ga undi recent sources check chey", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify this announcement about a difficult conversation online", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a difficult conversation announcement nijamo online verify chey", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "research", "text": "Find the current official guidance for a celebration", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a celebration latest official guidance vethuku", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "research", "text": "I am anxious about a celebration; check recent sources", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a celebration tension ga undi recent sources check chey", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "research", "text": "Verify this announcement about a celebration online", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "a celebration announcement nijamo online verify chey", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a working checklist app for a promotion", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a promotion working checklist app code rayi", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement a reminder program for a promotion with tests", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a promotion reminder program tests tho implement chey", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "build", "text": "Fix the supplied scheduling code for a promotion", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a promotion supplied scheduling code fix chey", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a working checklist app for a family visit", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a family visit working checklist app code rayi", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement a reminder program for a family visit with tests", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a family visit reminder program tests tho implement chey", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "build", "text": "Fix the supplied scheduling code for a family visit", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a family visit supplied scheduling code fix chey", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a working checklist app for a missed bus", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a missed bus working checklist app code rayi", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement a reminder program for a missed bus with tests", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a missed bus reminder program tests tho implement chey", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "build", "text": "Fix the supplied scheduling code for a missed bus", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a missed bus supplied scheduling code fix chey", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a working checklist app for a long shift", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a long shift working checklist app code rayi", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement a reminder program for a long shift with tests", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a long shift reminder program tests tho implement chey", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "build", "text": "Fix the supplied scheduling code for a long shift", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a long shift supplied scheduling code fix chey", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a working checklist app for an exam", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "an exam working checklist app code rayi", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement a reminder program for an exam with tests", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "an exam reminder program tests tho implement chey", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "build", "text": "Fix the supplied scheduling code for an exam", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "an exam supplied scheduling code fix chey", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a working checklist app for a friendship", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a friendship working checklist app code rayi", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement a reminder program for a friendship with tests", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a friendship reminder program tests tho implement chey", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "build", "text": "Fix the supplied scheduling code for a friendship", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a friendship supplied scheduling code fix chey", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a working checklist app for a move", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a move working checklist app code rayi", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement a reminder program for a move with tests", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a move reminder program tests tho implement chey", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "build", "text": "Fix the supplied scheduling code for a move", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a move supplied scheduling code fix chey", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a working checklist app for a holiday", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a holiday working checklist app code rayi", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement a reminder program for a holiday with tests", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a holiday reminder program tests tho implement chey", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "build", "text": "Fix the supplied scheduling code for a holiday", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a holiday supplied scheduling code fix chey", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a working checklist app for a presentation", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a presentation working checklist app code rayi", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement a reminder program for a presentation with tests", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a presentation reminder program tests tho implement chey", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "build", "text": "Fix the supplied scheduling code for a presentation", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a presentation supplied scheduling code fix chey", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a working checklist app for a new hobby", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a new hobby working checklist app code rayi", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement a reminder program for a new hobby with tests", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a new hobby reminder program tests tho implement chey", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "build", "text": "Fix the supplied scheduling code for a new hobby", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a new hobby supplied scheduling code fix chey", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a working checklist app for a difficult conversation", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a difficult conversation working checklist app code rayi", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement a reminder program for a difficult conversation with tests", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a difficult conversation reminder program tests tho implement chey", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "build", "text": "Fix the supplied scheduling code for a difficult conversation", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a difficult conversation supplied scheduling code fix chey", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "build", "text": "Write a working checklist app for a celebration", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a celebration working checklist app code rayi", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "build", "text": "Implement a reminder program for a celebration with tests", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a celebration reminder program tests tho implement chey", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "build", "text": "Fix the supplied scheduling code for a celebration", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "a celebration supplied scheduling code fix chey", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can AURA help with a promotion, and what are your limits", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a promotion lo AURA help chestunda nee limits enti", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Which of your features could support a promotion", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a promotion ki nee features evi help chestayi", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What can you actually do for a promotion without connected apps", "family": "scenario:a promotion"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a promotion ki connected apps lekunda nuvvu em cheyagalavu", "family": "scenario:a promotion"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can AURA help with a family visit, and what are your limits", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a family visit lo AURA help chestunda nee limits enti", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Which of your features could support a family visit", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a family visit ki nee features evi help chestayi", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What can you actually do for a family visit without connected apps", "family": "scenario:a family visit"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a family visit ki connected apps lekunda nuvvu em cheyagalavu", "family": "scenario:a family visit"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can AURA help with a missed bus, and what are your limits", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a missed bus lo AURA help chestunda nee limits enti", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Which of your features could support a missed bus", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a missed bus ki nee features evi help chestayi", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What can you actually do for a missed bus without connected apps", "family": "scenario:a missed bus"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a missed bus ki connected apps lekunda nuvvu em cheyagalavu", "family": "scenario:a missed bus"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can AURA help with a long shift, and what are your limits", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a long shift lo AURA help chestunda nee limits enti", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Which of your features could support a long shift", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a long shift ki nee features evi help chestayi", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What can you actually do for a long shift without connected apps", "family": "scenario:a long shift"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a long shift ki connected apps lekunda nuvvu em cheyagalavu", "family": "scenario:a long shift"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can AURA help with an exam, and what are your limits", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "an exam lo AURA help chestunda nee limits enti", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Which of your features could support an exam", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "an exam ki nee features evi help chestayi", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What can you actually do for an exam without connected apps", "family": "scenario:an exam"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "an exam ki connected apps lekunda nuvvu em cheyagalavu", "family": "scenario:an exam"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can AURA help with a friendship, and what are your limits", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a friendship lo AURA help chestunda nee limits enti", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Which of your features could support a friendship", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a friendship ki nee features evi help chestayi", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What can you actually do for a friendship without connected apps", "family": "scenario:a friendship"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a friendship ki connected apps lekunda nuvvu em cheyagalavu", "family": "scenario:a friendship"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can AURA help with a move, and what are your limits", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a move lo AURA help chestunda nee limits enti", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Which of your features could support a move", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a move ki nee features evi help chestayi", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What can you actually do for a move without connected apps", "family": "scenario:a move"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a move ki connected apps lekunda nuvvu em cheyagalavu", "family": "scenario:a move"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can AURA help with a holiday, and what are your limits", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a holiday lo AURA help chestunda nee limits enti", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Which of your features could support a holiday", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a holiday ki nee features evi help chestayi", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What can you actually do for a holiday without connected apps", "family": "scenario:a holiday"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a holiday ki connected apps lekunda nuvvu em cheyagalavu", "family": "scenario:a holiday"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can AURA help with a presentation, and what are your limits", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a presentation lo AURA help chestunda nee limits enti", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Which of your features could support a presentation", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a presentation ki nee features evi help chestayi", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What can you actually do for a presentation without connected apps", "family": "scenario:a presentation"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a presentation ki connected apps lekunda nuvvu em cheyagalavu", "family": "scenario:a presentation"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can AURA help with a new hobby, and what are your limits", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a new hobby lo AURA help chestunda nee limits enti", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Which of your features could support a new hobby", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a new hobby ki nee features evi help chestayi", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What can you actually do for a new hobby without connected apps", "family": "scenario:a new hobby"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a new hobby ki connected apps lekunda nuvvu em cheyagalavu", "family": "scenario:a new hobby"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can AURA help with a difficult conversation, and what are your limits", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a difficult conversation lo AURA help chestunda nee limits enti", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Which of your features could support a difficult conversation", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a difficult conversation ki nee features evi help chestayi", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What can you actually do for a difficult conversation without connected apps", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a difficult conversation ki connected apps lekunda nuvvu em cheyagalavu", "family": "scenario:a difficult conversation"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Can AURA help with a celebration, and what are your limits", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a celebration lo AURA help chestunda nee limits enti", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "identity", "text": "Which of your features could support a celebration", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a celebration ki nee features evi help chestayi", "family": "scenario:a celebration"}
+{"split": "train", "language": "english", "intent": "identity", "text": "What can you actually do for a celebration without connected apps", "family": "scenario:a celebration"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "a celebration ki connected apps lekunda nuvvu em cheyagalavu", "family": "scenario:a celebration"}
+{"split": "selection", "language": "english", "intent": "conversation", "text": "After a rehearsal I need a friendly chat, not solutions", "family": "scenario:a rehearsal"}
+{"split": "selection", "language": "tanglish", "intent": "conversation", "text": "a rehearsal tarvata friendly ga maatladu solutions vaddu", "family": "scenario:a rehearsal"}
+{"split": "selection", "language": "english", "intent": "conversation", "text": "After a reunion I need a friendly chat, not solutions", "family": "scenario:a reunion"}
+{"split": "selection", "language": "tanglish", "intent": "conversation", "text": "a reunion tarvata friendly ga maatladu solutions vaddu", "family": "scenario:a reunion"}
+{"split": "selection", "language": "english", "intent": "conversation", "text": "After a first lesson I need a friendly chat, not solutions", "family": "scenario:a first lesson"}
+{"split": "selection", "language": "tanglish", "intent": "conversation", "text": "a first lesson tarvata friendly ga maatladu solutions vaddu", "family": "scenario:a first lesson"}
+{"split": "selection", "language": "english", "intent": "conversation", "text": "After a postponed trip I need a friendly chat, not solutions", "family": "scenario:a postponed trip"}
+{"split": "selection", "language": "tanglish", "intent": "conversation", "text": "a postponed trip tarvata friendly ga maatladu solutions vaddu", "family": "scenario:a postponed trip"}
+{"split": "selection", "language": "english", "intent": "explain", "text": "Walk me through the idea of organizing a rehearsal", "family": "scenario:a rehearsal"}
+{"split": "selection", "language": "tanglish", "intent": "explain", "text": "a rehearsal organize chese idea vivarinchu", "family": "scenario:a rehearsal"}
+{"split": "selection", "language": "english", "intent": "explain", "text": "Walk me through the idea of organizing a reunion", "family": "scenario:a reunion"}
+{"split": "selection", "language": "tanglish", "intent": "explain", "text": "a reunion organize chese idea vivarinchu", "family": "scenario:a reunion"}
+{"split": "selection", "language": "english", "intent": "explain", "text": "Walk me through the idea of organizing a first lesson", "family": "scenario:a first lesson"}
+{"split": "selection", "language": "tanglish", "intent": "explain", "text": "a first lesson organize chese idea vivarinchu", "family": "scenario:a first lesson"}
+{"split": "selection", "language": "english", "intent": "explain", "text": "Walk me through the idea of organizing a postponed trip", "family": "scenario:a postponed trip"}
+{"split": "selection", "language": "tanglish", "intent": "explain", "text": "a postponed trip organize chese idea vivarinchu", "family": "scenario:a postponed trip"}
+{"split": "selection", "language": "english", "intent": "research", "text": "Check reliable websites for updated information on a rehearsal", "family": "scenario:a rehearsal"}
+{"split": "selection", "language": "tanglish", "intent": "research", "text": "a rehearsal updated info reliable websites lo check chey", "family": "scenario:a rehearsal"}
+{"split": "selection", "language": "english", "intent": "research", "text": "Check reliable websites for updated information on a reunion", "family": "scenario:a reunion"}
+{"split": "selection", "language": "tanglish", "intent": "research", "text": "a reunion updated info reliable websites lo check chey", "family": "scenario:a reunion"}
+{"split": "selection", "language": "english", "intent": "research", "text": "Check reliable websites for updated information on a first lesson", "family": "scenario:a first lesson"}
+{"split": "selection", "language": "tanglish", "intent": "research", "text": "a first lesson updated info reliable websites lo check chey", "family": "scenario:a first lesson"}
+{"split": "selection", "language": "english", "intent": "research", "text": "Check reliable websites for updated information on a postponed trip", "family": "scenario:a postponed trip"}
+{"split": "selection", "language": "tanglish", "intent": "research", "text": "a postponed trip updated info reliable websites lo check chey", "family": "scenario:a postponed trip"}
+{"split": "selection", "language": "english", "intent": "build", "text": "Create runnable code to track expenses for a rehearsal", "family": "scenario:a rehearsal"}
+{"split": "selection", "language": "tanglish", "intent": "build", "text": "a rehearsal expenses track chese runnable code create chey", "family": "scenario:a rehearsal"}
+{"split": "selection", "language": "english", "intent": "build", "text": "Create runnable code to track expenses for a reunion", "family": "scenario:a reunion"}
+{"split": "selection", "language": "tanglish", "intent": "build", "text": "a reunion expenses track chese runnable code create chey", "family": "scenario:a reunion"}
+{"split": "selection", "language": "english", "intent": "build", "text": "Create runnable code to track expenses for a first lesson", "family": "scenario:a first lesson"}
+{"split": "selection", "language": "tanglish", "intent": "build", "text": "a first lesson expenses track chese runnable code create chey", "family": "scenario:a first lesson"}
+{"split": "selection", "language": "english", "intent": "build", "text": "Create runnable code to track expenses for a postponed trip", "family": "scenario:a postponed trip"}
+{"split": "selection", "language": "tanglish", "intent": "build", "text": "a postponed trip expenses track chese runnable code create chey", "family": "scenario:a postponed trip"}
+{"split": "selection", "language": "english", "intent": "identity", "text": "Describe your capabilities for a rehearsal, not outside news", "family": "scenario:a rehearsal"}
+{"split": "selection", "language": "tanglish", "intent": "identity", "text": "a rehearsal ki nee capabilities cheppu outside news kaadu", "family": "scenario:a rehearsal"}
+{"split": "selection", "language": "english", "intent": "identity", "text": "Describe your capabilities for a reunion, not outside news", "family": "scenario:a reunion"}
+{"split": "selection", "language": "tanglish", "intent": "identity", "text": "a reunion ki nee capabilities cheppu outside news kaadu", "family": "scenario:a reunion"}
+{"split": "selection", "language": "english", "intent": "identity", "text": "Describe your capabilities for a first lesson, not outside news", "family": "scenario:a first lesson"}
+{"split": "selection", "language": "tanglish", "intent": "identity", "text": "a first lesson ki nee capabilities cheppu outside news kaadu", "family": "scenario:a first lesson"}
+{"split": "selection", "language": "english", "intent": "identity", "text": "Describe your capabilities for a postponed trip, not outside news", "family": "scenario:a postponed trip"}
+{"split": "selection", "language": "tanglish", "intent": "identity", "text": "a postponed trip ki nee capabilities cheppu outside news kaadu", "family": "scenario:a postponed trip"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "I feel overwhelmed after a driving lesson; can we talk without advice", "family": "scenario:a driving lesson"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "a driving lesson tarvata overwhelm ga undi advice lekunda maatladathava", "family": "scenario:a driving lesson"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "I feel overwhelmed after a wedding invitation; can we talk without advice", "family": "scenario:a wedding invitation"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "a wedding invitation tarvata overwhelm ga undi advice lekunda maatladathava", "family": "scenario:a wedding invitation"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "I feel overwhelmed after a cancelled picnic; can we talk without advice", "family": "scenario:a cancelled picnic"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "a cancelled picnic tarvata overwhelm ga undi advice lekunda maatladathava", "family": "scenario:a cancelled picnic"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "I feel overwhelmed after a school reunion; can we talk without advice", "family": "scenario:a school reunion"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "a school reunion tarvata overwhelm ga undi advice lekunda maatladathava", "family": "scenario:a school reunion"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "I feel overwhelmed after a pet adoption; can we talk without advice", "family": "scenario:a pet adoption"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "a pet adoption tarvata overwhelm ga undi advice lekunda maatladathava", "family": "scenario:a pet adoption"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "I feel overwhelmed after a late delivery; can we talk without advice", "family": "scenario:a late delivery"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "a late delivery tarvata overwhelm ga undi advice lekunda maatladathava", "family": "scenario:a late delivery"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "I feel overwhelmed after a sports practice; can we talk without advice", "family": "scenario:a sports practice"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "a sports practice tarvata overwhelm ga undi advice lekunda maatladathava", "family": "scenario:a sports practice"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "I feel overwhelmed after a farewell; can we talk without advice", "family": "scenario:a farewell"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "a farewell tarvata overwhelm ga undi advice lekunda maatladathava", "family": "scenario:a farewell"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "Teach me the tradeoffs in planning a driving lesson, just explain", "family": "scenario:a driving lesson"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "a driving lesson planning tradeoffs nerpinchu just explain chey", "family": "scenario:a driving lesson"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "Teach me the tradeoffs in planning a wedding invitation, just explain", "family": "scenario:a wedding invitation"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "a wedding invitation planning tradeoffs nerpinchu just explain chey", "family": "scenario:a wedding invitation"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "Teach me the tradeoffs in planning a cancelled picnic, just explain", "family": "scenario:a cancelled picnic"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "a cancelled picnic planning tradeoffs nerpinchu just explain chey", "family": "scenario:a cancelled picnic"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "Teach me the tradeoffs in planning a school reunion, just explain", "family": "scenario:a school reunion"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "a school reunion planning tradeoffs nerpinchu just explain chey", "family": "scenario:a school reunion"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "Teach me the tradeoffs in planning a pet adoption, just explain", "family": "scenario:a pet adoption"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "a pet adoption planning tradeoffs nerpinchu just explain chey", "family": "scenario:a pet adoption"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "Teach me the tradeoffs in planning a late delivery, just explain", "family": "scenario:a late delivery"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "a late delivery planning tradeoffs nerpinchu just explain chey", "family": "scenario:a late delivery"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "Teach me the tradeoffs in planning a sports practice, just explain", "family": "scenario:a sports practice"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "a sports practice planning tradeoffs nerpinchu just explain chey", "family": "scenario:a sports practice"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "Teach me the tradeoffs in planning a farewell, just explain", "family": "scenario:a farewell"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "a farewell planning tradeoffs nerpinchu just explain chey", "family": "scenario:a farewell"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "I am worried about a driving lesson; look up today's official updates", "family": "scenario:a driving lesson"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "a driving lesson worry ga undi ivala official updates online choodu", "family": "scenario:a driving lesson"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "I am worried about a wedding invitation; look up today's official updates", "family": "scenario:a wedding invitation"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "a wedding invitation worry ga undi ivala official updates online choodu", "family": "scenario:a wedding invitation"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "I am worried about a cancelled picnic; look up today's official updates", "family": "scenario:a cancelled picnic"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "a cancelled picnic worry ga undi ivala official updates online choodu", "family": "scenario:a cancelled picnic"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "I am worried about a school reunion; look up today's official updates", "family": "scenario:a school reunion"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "a school reunion worry ga undi ivala official updates online choodu", "family": "scenario:a school reunion"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "I am worried about a pet adoption; look up today's official updates", "family": "scenario:a pet adoption"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "a pet adoption worry ga undi ivala official updates online choodu", "family": "scenario:a pet adoption"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "I am worried about a late delivery; look up today's official updates", "family": "scenario:a late delivery"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "a late delivery worry ga undi ivala official updates online choodu", "family": "scenario:a late delivery"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "I am worried about a sports practice; look up today's official updates", "family": "scenario:a sports practice"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "a sports practice worry ga undi ivala official updates online choodu", "family": "scenario:a sports practice"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "I am worried about a farewell; look up today's official updates", "family": "scenario:a farewell"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "a farewell worry ga undi ivala official updates online choodu", "family": "scenario:a farewell"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "Generate a usable budget tracker for a driving lesson with editable entries", "family": "scenario:a driving lesson"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "a driving lesson editable entries tho usable budget tracker code ivvu", "family": "scenario:a driving lesson"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "Generate a usable budget tracker for a wedding invitation with editable entries", "family": "scenario:a wedding invitation"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "a wedding invitation editable entries tho usable budget tracker code ivvu", "family": "scenario:a wedding invitation"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "Generate a usable budget tracker for a cancelled picnic with editable entries", "family": "scenario:a cancelled picnic"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "a cancelled picnic editable entries tho usable budget tracker code ivvu", "family": "scenario:a cancelled picnic"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "Generate a usable budget tracker for a school reunion with editable entries", "family": "scenario:a school reunion"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "a school reunion editable entries tho usable budget tracker code ivvu", "family": "scenario:a school reunion"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "Generate a usable budget tracker for a pet adoption with editable entries", "family": "scenario:a pet adoption"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "a pet adoption editable entries tho usable budget tracker code ivvu", "family": "scenario:a pet adoption"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "Generate a usable budget tracker for a late delivery with editable entries", "family": "scenario:a late delivery"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "a late delivery editable entries tho usable budget tracker code ivvu", "family": "scenario:a late delivery"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "Generate a usable budget tracker for a sports practice with editable entries", "family": "scenario:a sports practice"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "a sports practice editable entries tho usable budget tracker code ivvu", "family": "scenario:a sports practice"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "Generate a usable budget tracker for a farewell with editable entries", "family": "scenario:a farewell"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "a farewell editable entries tho usable budget tracker code ivvu", "family": "scenario:a farewell"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "What does AURA offer for a driving lesson and who built this assistant", "family": "scenario:a driving lesson"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "a driving lesson ki AURA em offer chestundi ee assistant evaru chesaru", "family": "scenario:a driving lesson"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "What does AURA offer for a wedding invitation and who built this assistant", "family": "scenario:a wedding invitation"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "a wedding invitation ki AURA em offer chestundi ee assistant evaru chesaru", "family": "scenario:a wedding invitation"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "What does AURA offer for a cancelled picnic and who built this assistant", "family": "scenario:a cancelled picnic"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "a cancelled picnic ki AURA em offer chestundi ee assistant evaru chesaru", "family": "scenario:a cancelled picnic"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "What does AURA offer for a school reunion and who built this assistant", "family": "scenario:a school reunion"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "a school reunion ki AURA em offer chestundi ee assistant evaru chesaru", "family": "scenario:a school reunion"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "What does AURA offer for a pet adoption and who built this assistant", "family": "scenario:a pet adoption"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "a pet adoption ki AURA em offer chestundi ee assistant evaru chesaru", "family": "scenario:a pet adoption"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "What does AURA offer for a late delivery and who built this assistant", "family": "scenario:a late delivery"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "a late delivery ki AURA em offer chestundi ee assistant evaru chesaru", "family": "scenario:a late delivery"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "What does AURA offer for a sports practice and who built this assistant", "family": "scenario:a sports practice"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "a sports practice ki AURA em offer chestundi ee assistant evaru chesaru", "family": "scenario:a sports practice"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "What does AURA offer for a farewell and who built this assistant", "family": "scenario:a farewell"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "a farewell ki AURA em offer chestundi ee assistant evaru chesaru", "family": "scenario:a farewell"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "a pottery class left me feeling emotional. Stay with me, don't make a plan", "family": "scenario:a pottery class"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "a pottery class valla emotional ga unna naatho undu plan cheyyaku", "family": "scenario:a pottery class"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "a choir audition left me feeling emotional. Stay with me, don't make a plan", "family": "scenario:a choir audition"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "a choir audition valla emotional ga unna naatho undu plan cheyyaku", "family": "scenario:a choir audition"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "a gardening project left me feeling emotional. Stay with me, don't make a plan", "family": "scenario:a gardening project"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "a gardening project valla emotional ga unna naatho undu plan cheyyaku", "family": "scenario:a gardening project"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "a charity event left me feeling emotional. Stay with me, don't make a plan", "family": "scenario:a charity event"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "a charity event valla emotional ga unna naatho undu plan cheyyaku", "family": "scenario:a charity event"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "a broken bicycle left me feeling emotional. Stay with me, don't make a plan", "family": "scenario:a broken bicycle"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "a broken bicycle valla emotional ga unna naatho undu plan cheyyaku", "family": "scenario:a broken bicycle"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "a lost notebook left me feeling emotional. Stay with me, don't make a plan", "family": "scenario:a lost notebook"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "a lost notebook valla emotional ga unna naatho undu plan cheyyaku", "family": "scenario:a lost notebook"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "a team transfer left me feeling emotional. Stay with me, don't make a plan", "family": "scenario:a team transfer"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "a team transfer valla emotional ga unna naatho undu plan cheyyaku", "family": "scenario:a team transfer"}
+{"split": "test", "language": "english", "intent": "conversation", "text": "a neighbourhood meeting left me feeling emotional. Stay with me, don't make a plan", "family": "scenario:a neighbourhood meeting"}
+{"split": "test", "language": "tanglish", "intent": "conversation", "text": "a neighbourhood meeting valla emotional ga unna naatho undu plan cheyyaku", "family": "scenario:a neighbourhood meeting"}
+{"split": "test", "language": "english", "intent": "explain", "text": "What should I consider for a pottery class? I want an explanation, not an application", "family": "scenario:a pottery class"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "a pottery class ki em consider cheyali explanation kavali application kaadu", "family": "scenario:a pottery class"}
+{"split": "test", "language": "english", "intent": "explain", "text": "What should I consider for a choir audition? I want an explanation, not an application", "family": "scenario:a choir audition"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "a choir audition ki em consider cheyali explanation kavali application kaadu", "family": "scenario:a choir audition"}
+{"split": "test", "language": "english", "intent": "explain", "text": "What should I consider for a gardening project? I want an explanation, not an application", "family": "scenario:a gardening project"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "a gardening project ki em consider cheyali explanation kavali application kaadu", "family": "scenario:a gardening project"}
+{"split": "test", "language": "english", "intent": "explain", "text": "What should I consider for a charity event? I want an explanation, not an application", "family": "scenario:a charity event"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "a charity event ki em consider cheyali explanation kavali application kaadu", "family": "scenario:a charity event"}
+{"split": "test", "language": "english", "intent": "explain", "text": "What should I consider for a broken bicycle? I want an explanation, not an application", "family": "scenario:a broken bicycle"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "a broken bicycle ki em consider cheyali explanation kavali application kaadu", "family": "scenario:a broken bicycle"}
+{"split": "test", "language": "english", "intent": "explain", "text": "What should I consider for a lost notebook? I want an explanation, not an application", "family": "scenario:a lost notebook"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "a lost notebook ki em consider cheyali explanation kavali application kaadu", "family": "scenario:a lost notebook"}
+{"split": "test", "language": "english", "intent": "explain", "text": "What should I consider for a team transfer? I want an explanation, not an application", "family": "scenario:a team transfer"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "a team transfer ki em consider cheyali explanation kavali application kaadu", "family": "scenario:a team transfer"}
+{"split": "test", "language": "english", "intent": "explain", "text": "What should I consider for a neighbourhood meeting? I want an explanation, not an application", "family": "scenario:a neighbourhood meeting"}
+{"split": "test", "language": "tanglish", "intent": "explain", "text": "a neighbourhood meeting ki em consider cheyali explanation kavali application kaadu", "family": "scenario:a neighbourhood meeting"}
+{"split": "test", "language": "english", "intent": "research", "text": "Get fresh primary-source evidence about a pottery class, even though I feel nervous", "family": "scenario:a pottery class"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "a pottery class nervous ga unna fresh primary sources evidence techuko", "family": "scenario:a pottery class"}
+{"split": "test", "language": "english", "intent": "research", "text": "Get fresh primary-source evidence about a choir audition, even though I feel nervous", "family": "scenario:a choir audition"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "a choir audition nervous ga unna fresh primary sources evidence techuko", "family": "scenario:a choir audition"}
+{"split": "test", "language": "english", "intent": "research", "text": "Get fresh primary-source evidence about a gardening project, even though I feel nervous", "family": "scenario:a gardening project"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "a gardening project nervous ga unna fresh primary sources evidence techuko", "family": "scenario:a gardening project"}
+{"split": "test", "language": "english", "intent": "research", "text": "Get fresh primary-source evidence about a charity event, even though I feel nervous", "family": "scenario:a charity event"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "a charity event nervous ga unna fresh primary sources evidence techuko", "family": "scenario:a charity event"}
+{"split": "test", "language": "english", "intent": "research", "text": "Get fresh primary-source evidence about a broken bicycle, even though I feel nervous", "family": "scenario:a broken bicycle"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "a broken bicycle nervous ga unna fresh primary sources evidence techuko", "family": "scenario:a broken bicycle"}
+{"split": "test", "language": "english", "intent": "research", "text": "Get fresh primary-source evidence about a lost notebook, even though I feel nervous", "family": "scenario:a lost notebook"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "a lost notebook nervous ga unna fresh primary sources evidence techuko", "family": "scenario:a lost notebook"}
+{"split": "test", "language": "english", "intent": "research", "text": "Get fresh primary-source evidence about a team transfer, even though I feel nervous", "family": "scenario:a team transfer"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "a team transfer nervous ga unna fresh primary sources evidence techuko", "family": "scenario:a team transfer"}
+{"split": "test", "language": "english", "intent": "research", "text": "Get fresh primary-source evidence about a neighbourhood meeting, even though I feel nervous", "family": "scenario:a neighbourhood meeting"}
+{"split": "test", "language": "tanglish", "intent": "research", "text": "a neighbourhood meeting nervous ga unna fresh primary sources evidence techuko", "family": "scenario:a neighbourhood meeting"}
+{"split": "test", "language": "english", "intent": "build", "text": "Return executable code for managing a pottery class, rather than steps", "family": "scenario:a pottery class"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "a pottery class manage chese executable code ivvu steps kaadu", "family": "scenario:a pottery class"}
+{"split": "test", "language": "english", "intent": "build", "text": "Return executable code for managing a choir audition, rather than steps", "family": "scenario:a choir audition"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "a choir audition manage chese executable code ivvu steps kaadu", "family": "scenario:a choir audition"}
+{"split": "test", "language": "english", "intent": "build", "text": "Return executable code for managing a gardening project, rather than steps", "family": "scenario:a gardening project"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "a gardening project manage chese executable code ivvu steps kaadu", "family": "scenario:a gardening project"}
+{"split": "test", "language": "english", "intent": "build", "text": "Return executable code for managing a charity event, rather than steps", "family": "scenario:a charity event"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "a charity event manage chese executable code ivvu steps kaadu", "family": "scenario:a charity event"}
+{"split": "test", "language": "english", "intent": "build", "text": "Return executable code for managing a broken bicycle, rather than steps", "family": "scenario:a broken bicycle"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "a broken bicycle manage chese executable code ivvu steps kaadu", "family": "scenario:a broken bicycle"}
+{"split": "test", "language": "english", "intent": "build", "text": "Return executable code for managing a lost notebook, rather than steps", "family": "scenario:a lost notebook"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "a lost notebook manage chese executable code ivvu steps kaadu", "family": "scenario:a lost notebook"}
+{"split": "test", "language": "english", "intent": "build", "text": "Return executable code for managing a team transfer, rather than steps", "family": "scenario:a team transfer"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "a team transfer manage chese executable code ivvu steps kaadu", "family": "scenario:a team transfer"}
+{"split": "test", "language": "english", "intent": "build", "text": "Return executable code for managing a neighbourhood meeting, rather than steps", "family": "scenario:a neighbourhood meeting"}
+{"split": "test", "language": "tanglish", "intent": "build", "text": "a neighbourhood meeting manage chese executable code ivvu steps kaadu", "family": "scenario:a neighbourhood meeting"}
+{"split": "test", "language": "english", "intent": "identity", "text": "For a pottery class, tell me about your own tools and your developer, not another company", "family": "scenario:a pottery class"}
+{"split": "test", "language": "tanglish", "intent": "identity", "text": "a pottery class ki nee own tools nee developer gurinchi cheppu vere company kaadu", "family": "scenario:a pottery class"}
+{"split": "test", "language": "english", "intent": "identity", "text": "For a choir audition, tell me about your own tools and your developer, not another company", "family": "scenario:a choir audition"}
+{"split": "test", "language": "tanglish", "intent": "identity", "text": "a choir audition ki nee own tools nee developer gurinchi cheppu vere company kaadu", "family": "scenario:a choir audition"}
+{"split": "test", "language": "english", "intent": "identity", "text": "For a gardening project, tell me about your own tools and your developer, not another company", "family": "scenario:a gardening project"}
+{"split": "test", "language": "tanglish", "intent": "identity", "text": "a gardening project ki nee own tools nee developer gurinchi cheppu vere company kaadu", "family": "scenario:a gardening project"}
+{"split": "test", "language": "english", "intent": "identity", "text": "For a charity event, tell me about your own tools and your developer, not another company", "family": "scenario:a charity event"}
+{"split": "test", "language": "tanglish", "intent": "identity", "text": "a charity event ki nee own tools nee developer gurinchi cheppu vere company kaadu", "family": "scenario:a charity event"}
+{"split": "test", "language": "english", "intent": "identity", "text": "For a broken bicycle, tell me about your own tools and your developer, not another company", "family": "scenario:a broken bicycle"}
+{"split": "test", "language": "tanglish", "intent": "identity", "text": "a broken bicycle ki nee own tools nee developer gurinchi cheppu vere company kaadu", "family": "scenario:a broken bicycle"}
+{"split": "test", "language": "english", "intent": "identity", "text": "For a lost notebook, tell me about your own tools and your developer, not another company", "family": "scenario:a lost notebook"}
+{"split": "test", "language": "tanglish", "intent": "identity", "text": "a lost notebook ki nee own tools nee developer gurinchi cheppu vere company kaadu", "family": "scenario:a lost notebook"}
+{"split": "test", "language": "english", "intent": "identity", "text": "For a team transfer, tell me about your own tools and your developer, not another company", "family": "scenario:a team transfer"}
+{"split": "test", "language": "tanglish", "intent": "identity", "text": "a team transfer ki nee own tools nee developer gurinchi cheppu vere company kaadu", "family": "scenario:a team transfer"}
+{"split": "test", "language": "english", "intent": "identity", "text": "For a neighbourhood meeting, tell me about your own tools and your developer, not another company", "family": "scenario:a neighbourhood meeting"}
+{"split": "test", "language": "tanglish", "intent": "identity", "text": "a neighbourhood meeting ki nee own tools nee developer gurinchi cheppu vere company kaadu", "family": "scenario:a neighbourhood meeting"}

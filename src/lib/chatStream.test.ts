@@ -32,6 +32,25 @@ describe("chat pipeline preflight",()=>{
     const text=await streamChatResponse({messages:[{role:"user",content:"Find the current price"}],sources:[],maxTokens:100,tier:"lite",reviewEvidence:true,signal:new AbortController().signal,fallback:async()=>"fallback",prepare:async()=>({context:"reference"})}).text();
     expect(text).not.toContain(mocks.draft);expect(text).toContain("couldn't confirm");expect(text).toContain('"type":"done"');
   });
+  it("uses evidence and verifies the empty-stream fallback before display", async () => {
+    mocks.reviewUnavailable = true;
+    const fallback = vi.fn(async (_messages: FleetMsg[], _signal: AbortSignal) => "A guessed fallback release is version 99.");
+    const text = await streamChatResponse({messages:[{role:"user",content:"Find the current official release"}],sources:[],maxTokens:100,tier:"lite",reviewEvidence:true,signal:new AbortController().signal,fallback,prepare:async()=>({context:"DATED SOURCE EVIDENCE"})}).text();
+    expect(fallback.mock.calls[0]?.[0]).toEqual(expect.arrayContaining([expect.objectContaining({content:"DATED SOURCE EVIDENCE"})]));
+    expect(mocks.review).toHaveBeenCalledOnce();
+    expect(text).not.toContain("version 99");
+    expect(text).toContain("couldn't confirm");
+  });
+  it("blocks known broken code on the empty-stream fallback", async () => {
+    mocks.reviewUnavailable=true;
+    const text=await streamChatResponse({messages:[{role:"user",content:"write code"}],sources:[],maxTokens:100,tier:"lite",signal:new AbortController().signal,fallback:async()=>"```js\nconst a = ;\n```"}).text();
+    expect(text).toContain('"type":"error"');expect(text).not.toContain('"type":"delta"');expect(text).not.toContain('"type":"done"');
+  });
+  it("does not announce completion for excessive output", async () => {
+    mocks.draft="x".repeat(70_000);
+    const text=await response("A general explanation").text();
+    expect(text).toContain("output limit");expect(text).not.toContain('"type":"done"');
+  });
   it("cleans known citations but keeps the evidence in the model input", async () => {
     mocks.draft="The source supports this statement [1].";
     const text=await streamChatResponse({messages:[{role:"user",content:"Explain this finding"}],sources:[],maxTokens:100,tier:"lite",signal:new AbortController().signal,fallback:async()=>"fallback",prepare:async()=>({context:"[1] Verified source text",sources:[{title:"Source",url:"https://example.org",snippet:"reference"}]})}).text();

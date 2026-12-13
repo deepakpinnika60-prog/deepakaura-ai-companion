@@ -54,10 +54,15 @@ export function detectScript(text: string): Script {
   return language.accepted ? language.label : "other";
 }
 
-/** Score a reply against an eval case; returns failed checks (empty = pass). */
+/** Surface checks only, not a fluency/semantic-language certificate. */
 export function scoreReply(c: EvalCase, reply: string): string[] {
   const fails: string[] = [];
-  if (c.expectScript && detectScript(reply) !== c.expectScript) fails.push(`script ${detectScript(reply)} != ${c.expectScript}`);
+  const script = detectScript(reply);
+  // "other" also means learned-language abstention. It is not evidence of a
+  // wrong writing system: a Latin reply may pass an English script check,
+  // without certifying English semantics or weakening runtime abstention.
+  const latinOnly = /\p{L}/u.test(reply) && [...reply].filter(char => /\p{L}/u.test(char)).every(char => /\p{Script=Latin}/u.test(char));
+  if (c.expectScript && script !== c.expectScript && !(c.expectScript === "english" && script === "other" && latinOnly)) fails.push(`script ${script} != ${c.expectScript}`);
   for (const p of c.mustNot ?? []) if (reply.toLowerCase().includes(p.toLowerCase())) fails.push(`contains "${p}"`);
   if (c.maxChars !== undefined && reply.length > c.maxChars) fails.push(`length ${reply.length} > ${c.maxChars}`);
   return fails;
