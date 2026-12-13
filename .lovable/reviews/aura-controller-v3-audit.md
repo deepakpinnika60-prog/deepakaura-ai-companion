@@ -73,6 +73,8 @@ chat. Lite returned its actual daily-limit rejection; the model picker confirmed
 Ultra was not active. No limits or account data were changed to force a pass.
 Thus this turn does not certify real-provider revised replies or phone reply
 quality. Automatic contracts exercise review, failure, bounds and transport parity.
+Final full suite: 932 tests passed, 2 existing tests skipped; 4 Python training
+contract tests passed; latest build entry is OK. Changes saved, not published.
 
 ## Primary methods consulted
 
