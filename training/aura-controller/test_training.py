@@ -44,5 +44,26 @@ class TrainingContracts(unittest.TestCase):
         self.assertAlmostEqual(float(np.linalg.norm(vector)), 1.0)
 
 
+class FreshBenchmarkContracts(unittest.TestCase):
+    def test_benchmark_is_large_fresh_and_balanced(self):
+        import json
+        from collections import Counter
+        from benchmark_controller import benchmark_rows
+        from benchmark import check_no_leakage
+        rows = benchmark_rows()
+        self.assertGreaterEqual(len(rows), 500)
+        check_no_leakage([json.loads(l) for l in open(__file__.replace("test_training.py", "dataset.jsonl"))])
+        intents = Counter(r["intent"] for r in rows)
+        for intent in ["conversation", "explain", "research", "build", "identity", "ambiguous"]:
+            self.assertGreaterEqual(intents[intent], 30)
+        self.assertGreaterEqual(Counter(r["language"] for r in rows)["other"], 30)
+
+    def test_leaked_row_is_rejected(self):
+        from benchmark_controller import benchmark_rows
+        from benchmark import check_no_leakage
+        with self.assertRaisesRegex(ValueError, "leaked"):
+            check_no_leakage([dict(benchmark_rows()[0], text=benchmark_rows()[0]["text"].upper() + "!")])
+
+
 if __name__ == "__main__":
     unittest.main()

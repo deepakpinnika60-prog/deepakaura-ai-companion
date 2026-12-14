@@ -1018,3 +1018,303 @@
 {"split": "test", "language": "tanglish", "intent": "identity", "text": "a team transfer ki nee own tools nee developer gurinchi cheppu vere company kaadu", "family": "scenario:a team transfer"}
 {"split": "test", "language": "english", "intent": "identity", "text": "For a neighbourhood meeting, tell me about your own tools and your developer, not another company", "family": "scenario:a neighbourhood meeting"}
 {"split": "test", "language": "tanglish", "intent": "identity", "text": "a neighbourhood meeting ki nee own tools nee developer gurinchi cheppu vere company kaadu", "family": "scenario:a neighbourhood meeting"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "hey whats up", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "lol that was so random", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "ugh mondays are the worst", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "my cat knocked my coffee over again", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "i got the job!!!", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "honestly i'm just bored rn", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "im so done with today", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "my mom keeps comparing me to my cousin", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "cant sleep, mind is racing", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "just wanted to say hi", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "miss my college days ngl", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "i failed my driving test again", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "you're actually kinda funny", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "feeling low, dont fix it just hang out", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "good night aura", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "i think my boss hates me", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "we broke up last week", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "weekend plans got cancelled sigh", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "it's raining and i love it", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "not in the mood to study", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "haha okay fair point", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "conversation", "text": "my little brother made me laugh today", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "whats the diff between ram and storage", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "why is the sky blue tho", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "how do vaccines actually work", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "explain recursion like im five", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "what does compound interest mean", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "why do we get hiccups", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "can u explain how wifi works", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "what is inflation in simple terms", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "how does a credit score get calculated", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "explain what an api is", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "why do onions make you cry", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "what's the point of unit tests", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "how do planes stay in the air", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "explain big o notation with an example", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "what causes earthquakes", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "how is a promise different from a callback", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "what is the meaning of opportunity cost", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "why does ice float on water", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "explain the water cycle quickly", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "how does git branching work conceptually", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "what makes a good resume in general", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "explain", "text": "how does a refrigerator keep food cold", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "whats the latest news on the election results", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "current gold rate in vijayawada today", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "is the metro running today in hyderabad", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "what did the rbi announce this week", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "latest iphone price in india right now", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "check if the exam date got postponed", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "who won yesterday's cricket match", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "any recent updates on the monsoon forecast", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "find reviews for the newest samsung phone", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "what are todays petrol prices", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "search for train tickets availability tomorrow", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "look up the current dollar to rupee rate", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "is there a holiday declared tomorrow", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "recent research on intermittent fasting results", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "whats trending on the stock market today", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "find the official notification for group 2 jobs", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "check the live score please", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "when is the next solar eclipse visible from india", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "latest covid guidelines for travel", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "find news about the new tax regime changes", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "what's the current population of india", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "research", "text": "check flight status for indigo 6e 512", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "code me a todo list in react", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "write a python function to check palindromes", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "make a snake game i can play", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "build a bmi calculator webpage", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "give me sql to find duplicate emails", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "write a bash script that backs up a folder", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "create a login form with validation", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "fix this: TypeError undefined is not a function", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "make a weather widget ui", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "generate a flappy bird clone", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "write a regex to validate phone numbers and the code using it", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "build a pomodoro timer app", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "create a tic tac toe game for two players", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "write me a script to rename files in bulk", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "convert this python code to javascript", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "debug my for loop it never ends", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "make a password generator tool", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "build a simple chat ui with html css js", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "implement binary search in java", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "write a node api endpoint for user signup", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "create a markdown previewer app", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "build", "text": "code a dice rolling app", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "who are you", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "are you chatgpt", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "what model are you running on", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "who made you aura", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "are you better than gemini", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "do you remember our past chats", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "can you see my screen", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "what can't you do", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "are you alive", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "is deepak your developer", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "what languages can you talk in", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "are my chats private with you", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "which company owns you", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "can you browse the internet yourself", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "do you have a name", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "what are your features", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "are you free to use", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "can you make phone calls", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "who trained the models you use", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "what version of aura is this", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "can you learn from me", "family": "v5-train"}
+{"split": "train", "language": "english", "intent": "identity", "text": "are you a bot or a person", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "emaindi ra ivala bore kodutundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "nenu job lo select ayyanu ra", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "amma tho godava ayyindi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "nidra pattatledu ra", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "em chestunnav ippudu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "chala lonely ga anipistundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "nuvvu baga matladutav", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "ivala mood baledu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "friends andaru busy ga unnaru", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "haha super ra", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "bus miss ayyindi malli", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "exam fail ayyanu bro", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "naa crush reply ivvatledu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "weekend plans cancel ayyayi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "vaana padutundi chala bagundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "boss tho problem undi ra", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "just hi cheppalani vachanu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "konchem time pass cheddam", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "inti gurthostundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "chala tired ga unna ivala", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "nuvvu naa best friend ra", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "conversation", "text": "nannu evaru ardham chesukoru", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "ram storage madhya difference enti", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "aakasam blue ga enduku untundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "vaccine ela pani chestundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "recursion simple ga cheppu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "compound interest ante enti", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "wifi ela work avutundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "inflation ante easy ga cheppu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "credit score ela calculate chestaru", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "api ante enti ra", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "ullipaya koste kallu enduku neellu vastayi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "unit tests enduku rayali", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "flight gaali lo ela untundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "big o notation example tho cheppu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "bhookampalu enduku vastayi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "promise callback madhya teda enti", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "ice neeti meeda enduku telutundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "water cycle short ga cheppu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "git branching concept ga ela untundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "fridge ela chalaga unchutundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "manchi resume lo em undali", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "interest rates penchithe em avutundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "explain", "text": "blockchain ante simple ga vivarinchu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "ivala gold rate enta undi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "metro ivala nadustunda check chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "rbi ee vaaram em announce chesindi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "iphone price ippudu enta undi india lo", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "exam date postpone ayyindha choodu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "ninna match evaru gelicharu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "monsoon latest update enti", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "kotha samsung phone reviews vethuku", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "ivala petrol rate enta", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "repu train tickets unnaya check chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "dollar rupee rate ippudu enta", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "repu holiday unda", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "stock market ivala ela undi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "group 2 notification official site lo choodu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "live score cheppu ra", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "next grahanam eppudu india lo kanipistundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "kotha tax regime changes news vethuku", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "indigo flight status check chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "election results latest enti", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "tirumala darshan tickets availability choodu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "ap weather ivala ela undi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "research", "text": "kotha movie reviews online lo choodu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "react lo todo list code rayi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "palindrome check chese python function rayi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "aadukune snake game chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "bmi calculator webpage build chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "duplicate emails kanukune sql ivvu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "folder backup bash script rayi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "validation tho login form create chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "ee error fix chey undefined is not a function", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "weather widget ui tayaru chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "flappy bird lanti game chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "pomodoro timer app build chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "iddaru aade tic tac toe game rayi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "files bulk rename script rayi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "ee python code ni javascript ki marchu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "naa loop aagatledu debug chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "password generator tool chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "html css js tho chat ui build chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "java lo binary search implement chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "user signup node api endpoint rayi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "dice roll app code chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "markdown previewer app tayaru chey", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "build", "text": "quiz game javascript lo rayi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nuvvu evaru", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nuvvu chatgpt aa", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "ee model meeda nadustunnav", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "ninnu evaru chesaru aura", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nuvvu gemini kante better aa", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "mana paatha chats gurthunnaya", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "naa screen chudagalava", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nuvvu em cheyyalevu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nuvvu bratiki unnava", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "deepak nee developer aa", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nuvvu e languages matladagalavu", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "naa chats private aa", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "ninnu e company own chestundi", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nuvve internet browse chestava", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nee peru enti", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nee features enti", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nuvvu free aa", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nuvvu phone call cheyagalava", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nuvvu vaade models evaru train chesaru", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "idi aura e version", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nuvvu naa nunchi nerchukuntava", "family": "v5-train"}
+{"split": "train", "language": "tanglish", "intent": "identity", "text": "nuvvu bot aa manishi aa", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "yaar aaj mood kharab hai", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "kya haal hai bhai", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "estoy aburrido hoy", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "conversation", "text": "je suis content aujourd'hui", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "explain", "text": "samjhao photosynthesis kaise hota hai", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "explain", "text": "inflation ka matlab kya hai", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "explain", "text": "explique la inflación en palabras simples", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "explain", "text": "pourquoi le ciel est bleu", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "research", "text": "aaj ka sone ka bhav kya hai", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "research", "text": "kal ka match kisne jeeta", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "research", "text": "busca el precio actual del oro", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "research", "text": "quelles sont les nouvelles du jour", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "build", "text": "ek python script likho jo files rename kare", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "build", "text": "mere liye todo app banao", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "build", "text": "escribe un programa en python para ordenar números", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "build", "text": "écris un code javascript pour un minuteur", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "identity", "text": "tum kaun ho", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "identity", "text": "tumhe kisne banaya", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "identity", "text": "quién te creó", "family": "v5-train"}
+{"split": "train", "language": "other", "intent": "identity", "text": "qui es tu exactement", "family": "v5-train"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "my day was a mess honestly", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "just chatting because i feel alone", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "yay finally finished my project", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "im nervous about tomorrow, keep me company", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "that joke was terrible lmao", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "conversation", "text": "feeling homesick tonight", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "why do leaves change colour", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "explain how a loan emi works", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "what is machine learning basically", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "how does the immune system fight germs", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "explain what dns does", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "explain", "text": "why does bread rise", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "what are the latest fuel prices in chennai", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "has the result for eamcet come out", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "current temperature in delhi right now", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "any news on the new metro line", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "look up today's sensex close", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "research", "text": "find the latest phone launches this month", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "write a function that reverses a linked list", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "make a calculator in python i can run", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "build a countdown timer page", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "create a hangman game", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "fix the null pointer bug in my code", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "build", "text": "write css for a responsive navbar", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "what exactly are you", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "who built aura", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "can you remember things about me", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "are you made by google", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "what are your limits", "family": "v5-calibration"}
+{"split": "calibration", "language": "english", "intent": "identity", "text": "do you have emotions", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "ivala chala chiraku ga undi", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "edo matladali anipistundi", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "project complete ayyindi ra", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "repu gurinchi bayam ga undi", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "nuvvu cheppina joke worst ra", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "conversation", "text": "intlo vaallu gurthostunnaru", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "aakulu rangu enduku marutayi", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "loan emi ela work avutundi", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "machine learning ante enti basically", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "immune system ela fight chestundi", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "dns em chestundo cheppu", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "explain", "text": "bread enduku pongutundi", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "chennai lo petrol rate ippudu enta", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "eamcet result vachinda", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "delhi lo ippudu temperature enta", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "kotha metro line news enti", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "ivala sensex enta daggara close ayyindi", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "research", "text": "ee nela kotha phones evi launch ayyayi", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "linked list reverse chese function rayi", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "python lo run chese calculator chey", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "countdown timer page build chey", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "hangman game chey", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "naa code lo null pointer bug fix chey", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "build", "text": "responsive navbar css rayi", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "nuvvu asalu enti", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "aura ni evaru build chesaru", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "naa gurinchi gurthupettukogalava", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "ninnu google chesinda", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "nee limits enti", "family": "v5-calibration"}
+{"split": "calibration", "language": "tanglish", "intent": "identity", "text": "neeku feelings unnaya", "family": "v5-calibration"}

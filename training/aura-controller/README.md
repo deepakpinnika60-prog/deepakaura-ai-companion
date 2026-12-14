@@ -117,3 +117,16 @@ Generative [SFT](https://huggingface.co/docs/trl/sft_trainer) and
 [DPO](https://huggingface.co/docs/trl/dpo_trainer) optimize a language model,
 not this controller's language/intent labels. These documents describe methods,
 not an AURA certification or an authorization to incur hosted training charges.
+
+## V5 (promoted)
+
+Added 240 train + 60 calibration rows (curriculum_v5.py: informal, misspelled,
+short, Tanglish, Hindi/Spanish/French). Fresh 520-row Benchmark 1
+(benchmark_controller.py, never fitted/selected/calibrated; leakage-checked by
+train.py). Same fresh benchmark, V4 -> V5: intent 65.9% -> 77.6%, macro-F1
+.658 -> .777, served coverage 16.3% -> 29.8%, accepted accuracy 97.5% -> 97.9%,
+language 91.7% -> 94.0%. Disclosed regressions: reused V4 test split
+82.5% -> 70.0%; ambiguous abstention 26/30 -> 23/30. Negative gate still off.
+Benchmark 2 (answer quality, 610 cases) lives in src/lib/answerBenchmark/ and
+needs an explicitly authorized live run; rubric-assisted categories need human review.
+Score any artifact: `python3 training/aura-controller/benchmark.py <weights.json>`.

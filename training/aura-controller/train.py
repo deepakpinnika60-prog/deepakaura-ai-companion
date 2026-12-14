@@ -13,6 +13,7 @@ import numpy as np
 from dataset import rows
 from curriculum import curriculum_rows
 from scenarios import scenario_rows
+from curriculum_v5 import v5_rows
 from evaluation import head_metrics, validate_splits, wilson_lower
 import argparse
 
@@ -125,8 +126,10 @@ def main():
     for row in legacy:
         if row["split"] == "test": row["split"] = "regression"
         if row["split"] == "validation": row["split"] = "selection"
-    data = legacy + scenario_rows()
+    data = legacy + scenario_rows() + v5_rows()
     validate_splits(data, normalize)
+    from benchmark import check_no_leakage
+    check_no_leakage(data)  # the fresh benchmark never enters any fitted split
     splits = {s: [r for r in data if r["split"] == s] for s in ["train", "selection", "calibration", "test", "regression"]}
     train = splits["train"]
     X = np.array([features(r["text"]) for r in train])
@@ -198,7 +201,7 @@ def main():
                 cases.append({**row, "languageProbabilities": predictions[0][j].round(8).tolist(), "intentProbabilities": predictions[1][j].round(8).tolist()})
     # Fixed conservative acceptance policy, NOT chosen on the test set.
     # Intent is shadow-only until independently reviewed; never authorizes actions.
-    artifact = {"version": 4, "kind": "supervised-mlp-controller", "dimensions": DIM, "wordBigrams": True,
+    artifact = {"version": 5, "kind": "supervised-mlp-controller", "dimensions": DIM, "wordBigrams": True,
                 "hiddenSize": hidden_size, "maxChars": 2048, "minConfidence": language_threshold,
                 "minMargin": .20, "intentMinConfidence": .97, "intentMinMargin": .50,
                 "negativeGateEnabled": metrics["calibration"]["negativePrecisionLower95"] >= .95,
