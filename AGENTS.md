@@ -43,3 +43,4 @@
 - Aura* file names only; /api/jarvis-chat path kept (live app/APK call it).
 - App builds use APP_BUILDER_DIRECTIVE (src/lib/appBuilder.ts, 24k tokens); apps load https images but connect-src stays 'none' — AI reaches them only via the window.aura bridge → /api/app-ai.
 - fleetStream continues finish_reason "length"; Live has googleSearch.
+- Chat turns are planned once by auraBrainV2 planTurn (tools: providers may only narrow; self-harm answered deterministically); only rated non-private turns become redacted learning candidates, admin-approved before export — safety and training must not depend on providers.

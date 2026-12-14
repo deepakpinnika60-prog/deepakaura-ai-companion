@@ -350,6 +350,55 @@ export type Database = {
         }
         Relationships: []
       }
+      aura_learning_examples: {
+        Row: {
+          answer: string
+          brain: NonNullable<Json>
+          created_at: string
+          dataset_version: string | null
+          id: string
+          message_key: string
+          model: string | null
+          prompt: string
+          provider: string | null
+          rating: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer: string
+          brain?: NonNullable<Json>
+          created_at?: string
+          dataset_version?: string | null
+          id?: string
+          message_key: string
+          model?: string | null
+          prompt: string
+          provider?: string | null
+          rating: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          answer?: string
+          brain?: NonNullable<Json>
+          created_at?: string
+          dataset_version?: string | null
+          id?: string
+          message_key?: string
+          model?: string | null
+          prompt?: string
+          provider?: string | null
+          rating?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       aura_live_sessions: {
         Row: {
           expires_at: string

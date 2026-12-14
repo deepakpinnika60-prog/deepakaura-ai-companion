@@ -2569,7 +2569,12 @@ function ChatMessages({
   const [ratings, setRatings] = useState<Record<string, "up" | "down">>({});
   const quality = useServerFn(workspaceAction);
   useEffect(() => { void quality({ data: { action: "list" } }).then(r => { if (r.quality) setRatings(Object.fromEntries(r.quality.filter(q => q.rating === "up" || q.rating === "down").map(q => [q.message_key, q.rating as "up" | "down"]))); }).catch(() => {}); }, [conversationId]);
-  const rate = async (message: Msg, rating: "up" | "down") => { const key = message.qualityKey ?? String(message.ts); try { await quality({ data: { action: "rate", key, rating } }); setRatings(current => ({ ...current, [key]: rating })); } catch { toast.error("Sign in to save your rating."); } };
+  const rate = async (message: Msg, rating: "up" | "down") => { const key = message.qualityKey ?? String(message.ts);
+    // Private (incognito) chats never become learning examples.
+    let privateChat = false; try { privateChat = localStorage.getItem("jarvis.incognito") === "1"; } catch { /* noop */ }
+    const at = messages.indexOf(message); const ask = at > 0 ? [...messages.slice(0, at)].reverse().find(m => m.role === "user") : undefined;
+    const example = !privateChat && ask?.content.trim() ? { prompt: ask.content.slice(0, 8000), answer: stripConceptAnchor(message.content).slice(0, 24000) } : {};
+    try { await quality({ data: { action: "rate", key, rating, ...example } }); setRatings(current => ({ ...current, [key]: rating })); } catch { toast.error("Sign in to save your rating."); } };
   const [menuIndex, setMenuIndex] = useState<number | null>(null);
   const [selectIndex, setSelectIndex] = useState<number | null>(null);
   const [editIndex, setEditIndex] = useState<number | null>(null);

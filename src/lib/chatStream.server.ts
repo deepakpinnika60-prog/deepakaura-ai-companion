@@ -28,6 +28,9 @@ export function streamChatResponse(opts: {
   appBuild?: boolean;
   pictureSubject?: string;
   reviewEvidence?: boolean;
+  /** AURA Brain V2 decision: the provider task chosen centrally for this turn. */
+  task?: import("./auraFleet.server").Task;
+  brain?: Record<string, unknown>;
   prepare?: (send: (event: unknown) => void, signal: AbortSignal) => Promise<{ context: string; sources?: SearchResult[]; reply?: string }>;
 }): Response {
   const enc = new TextEncoder();
@@ -36,6 +39,7 @@ export function streamChatResponse(opts: {
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (o: unknown) => { signal.throwIfAborted(); controller.enqueue(enc.encode(JSON.stringify(o) + "\n")); };
+      if (opts.brain) send({ type: "brain", ...opts.brain });
       if (opts.sources.length) send({ type: "sources", sources: opts.sources });
       let emitted = false;
       let flushPending: (() => string) | undefined;
@@ -79,7 +83,7 @@ export function streamChatResponse(opts: {
         const { scrub, createScrubber } = personaModule;
         const lastUser = [...shielded].reverse().find((m) => m.role === "user");
         const question = typeof lastUser?.content === "string" ? lastUser.content : "";
-        const task = opts.appBuild ? "code" : classifyTask(shielded);
+        const task = opts.appBuild ? "code" : opts.task ?? classifyTask(shielded);
         let appContract = "";
         if (opts.appBuild) {
           send({ type: "status", text: "Planning app screens and workflows…" });

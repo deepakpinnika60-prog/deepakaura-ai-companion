@@ -130,6 +130,20 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         }
         const query = lastUserText(history).trim();
         const hasImage = history.some(m => Array.isArray(m.content) && m.content.some(c => c.type === "image_url"));
+        // AURA Brain V2: one central turn plan for both streaming and non-streaming chat.
+        const { planTurn, crisisSupportReply, brainSummary } = await import("@/lib/auraBrainV2");
+        const { classifyTask } = await import("@/lib/auraFleet.server");
+        const privateContext = Boolean(body.projectId) || Boolean(body.knowledge?.length) || query.includes("DOCUMENT INTELLIGENCE MODE");
+        const plan = planTurn({ query, taskHint: classifyTask(history), signedIn: Boolean(signedIn), tier: paidPlan ? "ultra" : "lite", voice: body.voice === true,
+          hasImage: history.some(m => Array.isArray(m.content)), privateContext, dataInput: Boolean(body.dataInput), appBuild: body.appBuild === true || (!body.voice && wantsLivePage(query)),
+          grounding: body.grounding !== false, thinking: body.thinking === true });
+        const brain = brainSummary(plan);
+        console.info("[aura.brain]", JSON.stringify(brain));
+        if (plan.safety.crisis) {
+          const reply = crisisSupportReply(plan.language.label);
+          if (body.stream && !body.voice) return new Response(JSON.stringify({ type: "brain", ...brain }) + "\n" + JSON.stringify({ type: "delta", text: reply }) + "\n" + JSON.stringify({ type: "done" }) + "\n", { headers: { "Content-Type": "application/x-ndjson" } });
+          return Response.json({ reply, provider: "aura-brain", model: "aura-safety", brain });
+        }
         // AURA Local Brain: instant private answers, no provider call.
         if (!body.thinking && !body.dataInput && !hasImage && !body.auraModel?.includes("Ultra")) {
           const { localAnswer } = await import("@/lib/auraBrain");
@@ -144,7 +158,7 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         }
         const contextualQuery = contextualSearchQuery(query, history);
         const { decideChatActions } = await import("@/lib/auraChatDecision.server");
-        const toolDecision = await decideChatActions({ query: contextualQuery, enabled: Boolean(signedIn) && !body.voice && body.grounding !== false && !body.projectId && !body.knowledge?.length && !body.dataInput && !body.appBuild && !history.some(m => Array.isArray(m.content)), tier: paidPlan ? "ultra" : "lite", signal: request.signal });
+        const toolDecision = await decideChatActions({ query: contextualQuery, enabled: plan.permissions.research, tier: paidPlan ? "ultra" : "lite", signal: request.signal });
         const searchQuery = contextualQuery; // Preserve dates, comparisons and constraints; subject is only for pictures.
         // Saved research reserves its durable lookup budget before starting any provider request.
         // Incognito alone may share an ephemeral initial lookup; it must not write research state.
@@ -264,6 +278,8 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             appBuild,
             pictureSubject: toolDecision.pictures ? toolDecision.subject : "",
             reviewEvidence: toolDecision.research,
+            task: plan.providerTask,
+            brain,
             ...(appBuild ? { deadlineMs: 110_000 } : {}),
             thinking: body.thinking === true,
             signal: request.signal,
@@ -312,8 +328,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
           })();
           let content = result.content;
           const { reviewAuraReply } = await import("@/lib/auraReplyReview.server");
-          const { classifyTask } = await import("@/lib/auraFleet.server");
-          content = await reviewAuraReply({ question: query, draft: content, task: appBuild ? "code" : classifyTask(fullMessages),
+          content = await reviewAuraReply({ question: query, draft: content, task: appBuild ? "code" : plan.providerTask,
             signal: request.signal, tier: paidPlan ? "ultra" : "lite", appBuild, thinking: body.thinking === true, messages: fullMessages,
             reviewEvidence: toolDecision.research, evidence: toolDecision.research && !sources.length && !publicData ? "" : sections.join("\n\n") });
           return new Response(
@@ -322,6 +337,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
               provider: result.provider,
               model: result.model,
               truncated: !!result.truncated,
+              brain,
             }),
             { headers: { "Content-Type": "application/json" } },
           );

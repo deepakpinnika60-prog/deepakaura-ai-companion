@@ -314,3 +314,33 @@ export const saveAdminSettings = createServerFn({ method: "POST" })
     const { saveAppSettings } = await import("./appSettings.server");
     return saveAppSettings(data, String((context.claims as { email?: string }).email ?? "admin"));
   });
+
+/** AURA learning: admins review candidates and export approved, versioned SFT/DPO data. */
+export const reviewLearningExample = createServerFn({ method: "POST" })
+  .middleware([requireAuraAdmin])
+  .inputValidator((d: { id: string; status: "approved" | "rejected" | "candidate" }) => {
+    if (!/^[0-9a-f-]{36}$/i.test(d?.id ?? "") || !["approved", "rejected", "candidate"].includes(d?.status)) throw new Error("Invalid review.");
+    return d;
+  })
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("aura_learning_examples").update({ status: data.status, updated_at: new Date().toISOString() }).eq("id", data.id);
+    if (error) throw new Error("Couldn't update the example.");
+    return { ok: true };
+  });
+
+export const exportLearningDataset = createServerFn({ method: "POST" })
+  .middleware([requireAuraAdmin])
+  .inputValidator((d: { version: string }) => {
+    if (!/^[\w.-]{1,40}$/.test(d?.version ?? "")) throw new Error("Invalid dataset version.");
+    return d;
+  })
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin.from("aura_learning_examples").select("prompt,answer,rating,status,provider,model").eq("status", "approved").limit(5000);
+    if (error) throw new Error("Couldn't read learning examples.");
+    const { buildTrainingDataset } = await import("./auraLearning");
+    const dataset = buildTrainingDataset((rows ?? []).map(r => ({ ...r, rating: r.rating as "up" | "down" })), data.version);
+    await supabaseAdmin.from("aura_learning_examples").update({ dataset_version: data.version }).eq("status", "approved").is("dataset_version", null);
+    return dataset;
+  });
