@@ -9,6 +9,7 @@ export function publicGroundingAllowed(g: GroundingGate): boolean {
 /** Returns public-API context or null; never calls a provider when the gate is closed. */
 export async function publicGrounding(g: GroundingGate, deps?: { needs: (q: string) => boolean; fetch: (q: string) => Promise<string | null> }): Promise<string | null> {
   if (!publicGroundingAllowed(g)) return null;
-  const d = deps ?? await import("./publicApiGrounding.server").then(m => ({ needs: m.needsPublicApi, fetch: m.publicApiGrounding }));
+  const m = deps ? null : await import("./publicApiGrounding.server");
+  const d = deps ?? { needs: m!.needsPublicApi, fetch: m!.publicApiGrounding };
   return d.needs(g.query) ? d.fetch(g.query) : null;
 }
