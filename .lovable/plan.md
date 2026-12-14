@@ -27,6 +27,12 @@ Not inspected (C): UI chat client, `chatStream.server.ts` internals, `auraFleet.
 - No end-to-end answer-quality benchmark exists. All accuracy figures are classifier metrics on developer-written synthetic data.
 - The live check in `.lovable/reviews/aura-chat-ml-v4-live.json` stopped at a 429, so there is no live quality evidence.
 
+## Wider audit additions (verified)
+- `fleetStream` defaults to `tier: "ultra"` when the caller passes none (auraFleet.server.ts, `const tier = opts.tier ?? "ultra"`). `memory-extract.ts:48` and `app-ai.ts:40` show no tier in the call and may spend Ultra keys on Lite users (hypothesis until the spread args are checked).
+- `/api/public/error-report` takes unauthenticated posts into `reportError`. If that forwards to Telegram it can be used to spam the alerts (hypothesis).
+- No provider-weight fine-tuning or distillation exists anywhere in `src`. The only matches are model IDs in `omniroute/registry.ts`.
+- Scheduled jobs check `authenticateCronRequest` (verified for max-tasks).
+
 ## P0
 1. **Crisis safety path.** Add `src/lib/auraSafety.ts`, a deterministic multilingual risk classifier trained with the controller (new `crisis` intent in `curriculum.py`/`train.py`, recall-first threshold). Wire it before `localAnswer` in jarvis-chat.ts. It adds a verified helpline block and forces the empathetic route. Benefit: no unsafe miss. Risk: false positives. Metric: crisis recall ≥ 0.98 on a held-out set of 200 cases, false-positive rate < 3%.
 2. **Answer-quality benchmark.** Add `src/lib/evals/auraChatBench.ts` and `benchmarks/chat-cases.jsonl` (≥500 cases: idioms, kinship, age and math word problems, refusal over-gating, language mirroring, repetition), with a grader of deterministic checks plus pairwise judging by a different provider. Run it in vitest with recorded fixtures and live with a flag. Metric: pass rate per category, tracked per commit.
