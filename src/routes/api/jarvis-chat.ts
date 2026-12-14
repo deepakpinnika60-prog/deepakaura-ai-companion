@@ -232,8 +232,9 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
         // Built-in public data: independent of plugin connections and web-search toggle.
         let publicData: string | null = null;
         if (!body.stream && toolDecision.research && signedIn && !hasImage && !body.projectId && !body.knowledge?.length && !query.includes("DOCUMENT INTELLIGENCE MODE") && query && !query.startsWith("@")) {
-          const { publicApiGrounding } = await import("@/lib/publicApiGrounding.server");
-          publicData = await publicApiGrounding(searchQuery);
+          // Same gate as the streaming prepare(): only queries that need a public data API.
+          const { publicApiGrounding, needsPublicApi } = await import("@/lib/publicApiGrounding.server");
+          publicData = needsPublicApi(searchQuery) ? await publicApiGrounding(searchQuery) : null;
           if (publicData) sections.push(publicData);
         }
         if (!body.stream && !publicData && signedIn && !hasImage && !body.projectId && !body.knowledge?.length && !query.includes("DOCUMENT INTELLIGENCE MODE") && query && body.grounding !== false) {

@@ -23,3 +23,10 @@ describe("AURA learning data", () => {
     expect(d.counts.sftTrain + d.counts.sftHeldOut).toBe(1);
   });
 });
+
+describe("redactForTraining Indian identifiers", () => {
+  it("hides Aadhaar, PAN and IFSC", () => {
+    const out = redactForTraining("aadhaar 2345 6789 0123 pan ABCDE1234F ifsc SBIN0001234");
+    expect(out).not.toMatch(/2345|ABCDE1234F|SBIN0001234/);
+  });
+});
