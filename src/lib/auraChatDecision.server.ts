@@ -24,9 +24,11 @@ export function parseChatDecision(raw: string, query: string, enabled: boolean):
   } catch { return { ...NONE }; }
 }
 
-export async function decideChatActions(opts: { query: string; enabled: boolean; tier: 'lite' | 'ultra'; signal: AbortSignal }, evaluate?: (signal: AbortSignal) => Promise<string>): Promise<ChatDecision> {
+export async function decideChatActions(opts: { query: string; enabled: boolean; tier: 'lite' | 'ultra'; signal: AbortSignal; trivial?: boolean }, evaluate?: (signal: AbortSignal) => Promise<string>): Promise<ChatDecision> {
   opts.signal.throwIfAborted();
   if (!opts.enabled || excludesWebResearch(opts.query) || wantsLivePage(opts.query) || !opts.query.trim()) return { ...NONE };
+  // Short small-talk turns (Brain V2 'trivial') skip the classifier unless they explicitly need evidence.
+  if (opts.trivial && !researchNeeded(opts.query, true)) return { ...NONE };
   // Explicit evidence requests must never be suppressed by a learned negative.
   if (!researchNeeded(opts.query, true) && controllerWithholdsTools(opts.query)) return { ...NONE };
   const signal = AbortSignal.any([opts.signal, AbortSignal.timeout(4000)]);

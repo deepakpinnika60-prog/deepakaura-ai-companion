@@ -158,7 +158,7 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         }
         const contextualQuery = contextualSearchQuery(query, history);
         const { decideChatActions } = await import("@/lib/auraChatDecision.server");
-        const toolDecision = await decideChatActions({ query: contextualQuery, enabled: plan.permissions.research, tier: paidPlan ? "ultra" : "lite", signal: request.signal });
+        const toolDecision = await decideChatActions({ query: contextualQuery, enabled: plan.permissions.research, trivial: plan.complexity === "trivial", tier: paidPlan ? "ultra" : "lite", signal: request.signal });
         const searchQuery = contextualQuery; // Preserve dates, comparisons and constraints; subject is only for pictures.
         // Saved research reserves its durable lookup budget before starting any provider request.
         // Incognito alone may share an ephemeral initial lookup; it must not write research state.
@@ -231,10 +231,9 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
         let sources: Array<{ title: string; snippet: string; url: string }> = [];
         // Built-in public data: independent of plugin connections and web-search toggle.
         let publicData: string | null = null;
-        if (!body.stream && toolDecision.research && signedIn && !hasImage && !body.projectId && !body.knowledge?.length && !query.includes("DOCUMENT INTELLIGENCE MODE") && query && !query.startsWith("@")) {
-          // Same gate as the streaming prepare(): only queries that need a public data API.
-          const { publicApiGrounding, needsPublicApi } = await import("@/lib/publicApiGrounding.server");
-          publicData = needsPublicApi(searchQuery) ? await publicApiGrounding(searchQuery) : null;
+        const groundingGate = { research: toolDecision.research, signedIn: !!signedIn, privateContext: privateContext || hasImage, query: searchQuery };
+        if (!body.stream && query && !query.startsWith("@")) {
+          publicData = await (await import("@/lib/chatGrounding.server")).publicGrounding(groundingGate);
           if (publicData) sections.push(publicData);
         }
         if (!body.stream && !publicData && signedIn && !hasImage && !body.projectId && !body.knowledge?.length && !query.includes("DOCUMENT INTELLIGENCE MODE") && query && body.grounding !== false) {
@@ -296,8 +295,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
               }
               // Never send private document text, project instructions or images to web tools.
               if (!signedIn || hasImage || body.projectId || body.knowledge?.length || query.includes("DOCUMENT INTELLIGENCE MODE")) return { context: "" };
-              const { publicApiGrounding, needsPublicApi } = await import("@/lib/publicApiGrounding.server");
-              const publicResult = toolDecision.research && needsPublicApi(searchQuery) ? await publicApiGrounding(searchQuery) : null;
+              const publicResult = await (await import("@/lib/chatGrounding.server")).publicGrounding(groundingGate);
               if (publicResult) return { context: publicResult };
               const { researchChatEvidence } = await import("@/lib/chatAgent.server");
               const stages = agentPlan(query, { data: dataMode, privateContext: false, research: toolDecision.research });
