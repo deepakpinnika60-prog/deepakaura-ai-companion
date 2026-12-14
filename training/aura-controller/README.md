@@ -127,6 +127,6 @@ train.py). Same fresh benchmark, V4 -> V5: intent 65.9% -> 77.6%, macro-F1
 .658 -> .777, served coverage 16.3% -> 29.8%, accepted accuracy 97.5% -> 97.9%,
 language 91.7% -> 94.0%. Disclosed regressions: reused V4 test split
 82.5% -> 70.0%; ambiguous abstention 26/30 -> 23/30. Negative gate still off.
-Benchmark 2 (answer quality, 610 cases) lives in src/lib/answerBenchmark/ and
+Benchmark 2 (answer quality, 590 cases) lives in src/lib/answerBenchmark/ and
 needs an explicitly authorized live run; rubric-assisted categories need human review.
 Score any artifact: `python3 training/aura-controller/benchmark.py <weights.json>`.
