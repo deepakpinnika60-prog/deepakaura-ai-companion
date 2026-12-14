@@ -1,8 +1,28 @@
 import type { FleetMsg, Task } from "./auraFleet.server";
 
+/** Total dynamic-context budget (chars, ~12k tokens) so memories + documents + evidence never crowd out the conversation. */
+export const CONTEXT_BUDGET = 48000;
+
+/** Drop duplicate sections and repeated lines, then share the budget fairly: short sections stay whole, long ones are trimmed. */
+export function budgetContext(context: string[], budget = CONTEXT_BUDGET): string[] {
+  const seen = new Set<string>();
+  const sections = [...new Set(context.filter(s => s && s.trim()))].map(section => section.split("\n").filter(line => {
+    const key = line.trim().toLowerCase();
+    if (key.length < 24) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).join("\n").slice(0, 16000));
+  let left = budget;
+  const caps = new Map<number, number>();
+  const order = sections.map((s, i) => [s.length, i] as const).sort((a, b) => a[0] - b[0]);
+  order.forEach(([len, i], k) => { const cap = Math.min(len, Math.floor(left / (order.length - k))); caps.set(i, cap); left -= cap; });
+  return sections.map((s, i) => s.length <= (caps.get(i) ?? 0) ? s : s.slice(0, caps.get(i)) + "\n[…trimmed to fit context budget]");
+}
+
 /** Keep reusable instructions byte-identical; request data is always a suffix. */
 export function composeChatPrompt(core: string[], context: string[]) {
-  return [...new Set(core.filter(Boolean)), ...context.filter(Boolean).map(s => s.slice(0, 16000))].join("\n\n");
+  return [...new Set(core.filter(Boolean)), ...budgetContext(context)].join("\n\n");
 }
 
 export function taskSampling(task: Task): { temperature: number } {

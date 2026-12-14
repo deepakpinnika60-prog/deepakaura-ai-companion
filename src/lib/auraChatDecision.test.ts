@@ -55,3 +55,15 @@ describe('chat decisions, consent and fail-safe defaults', () => {
     expect(reconcileMemories(['[preference] likes tea','[preference] likes coffee'])).toHaveLength(2);
   });
 });
+
+describe("Brain V2 authority", () => {
+  it("skips the provider classifier for confident conversation/code/math intents", async () => {
+    let called = 0;
+    const evaluate = async () => { called++; return '{"research":true,"pictures":true,"subject":"x"}'; };
+    for (const brainIntent of ["conversation", "code", "math", "identity"]) {
+      const d = await decideChatActions({ query: "write a python function to reverse a list", enabled: true, tier: "lite", signal: new AbortController().signal, brainIntent }, evaluate);
+      expect(d.research).toBe(false);
+    }
+    expect(called).toBe(0);
+  });
+});

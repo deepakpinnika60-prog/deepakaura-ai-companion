@@ -158,7 +158,7 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         }
         const contextualQuery = contextualSearchQuery(query, history);
         const { decideChatActions } = await import("@/lib/auraChatDecision.server");
-        const toolDecision = await decideChatActions({ query: contextualQuery, enabled: plan.permissions.research, trivial: plan.complexity === "trivial", tier: paidPlan ? "ultra" : "lite", signal: request.signal });
+        const toolDecision = await decideChatActions({ query: contextualQuery, enabled: plan.permissions.research, trivial: plan.complexity === "trivial", brainIntent: plan.intent.source === "none" ? undefined : plan.intent.label, tier: paidPlan ? "ultra" : "lite", signal: request.signal });
         const searchQuery = contextualQuery; // Preserve dates, comparisons and constraints; subject is only for pictures.
         // Saved research reserves its durable lookup budget before starting any provider request.
         // Incognito alone may share an ephemeral initial lookup; it must not write research state.

@@ -65,3 +65,16 @@ describe("five chat foundations", () => {
     expect(contextualSearchQuery(question, [{ role: "user", content: "Tell me about my medical file" }, { role: "assistant", content: "Tata Motors" }, { role: "user", content: question }])).toBe(question);
   });
 });
+import { budgetContext } from "./chatFoundations";
+describe("context budget", () => {
+  it("keeps total dynamic context within budget and keeps short sections whole", () => {
+    const out = budgetContext(["short memory", "a".repeat(30000), "b".repeat(30000)], 20000);
+    expect(out.join("").length).toBeLessThan(20200);
+    expect(out[0]).toBe("short memory");
+  });
+  it("drops repeated long lines across sections", () => {
+    const line = "The user prefers Telugu answers with short examples.";
+    const out = budgetContext([`x\n${line}`, `y\n${line}`]);
+    expect(out.join("\n").split(line).length - 1).toBe(1);
+  });
+});
