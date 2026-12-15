@@ -58,3 +58,8 @@
 
 - Chat input is schema-validated before history compression and quota accounting; caller-supplied context never grants system authority.
 - Streaming keeps core instructions separate from dynamic context and shares JSON's bounded context budget, including trimming markers.
+- Chat memory and library passages are fetched in /api/jarvis-chat with the caller's own session; client-sent memory or passage text is only a request flag and is never forwarded — a direct API caller could otherwise forge context and source labels.
+- Learning candidates are written only by learningConsent.server after an active aura_learning_consents row and a server-signed non-private turn receipt (turnReceipt.server); ratings alone never share content and exports skip revoked consent.
+- Every daily allowance goes through usage.server (atomic consume_usage) and fails closed with 503; speech and helper routes use consumeCeiling and give the use back when no provider produced output.
+- E-mailed codes are hashed challenges in aura_otp_challenges checked by service-only SQL functions (attempt count, expiry, single use, hourly send cap); the ticket is only the challenge id — stateless signed tickets allowed unlimited guessing.
+

@@ -7,6 +7,9 @@
 - [x] Final 1041 regression tests, 8 Python tests, scoped non-formatting lint, production build and localhost safety smoke passed; consolidated report saved.
 - [ ] Released V5 byte-identical reproduction: environment/numerical mismatch unresolved; no candidate promotion.
 - [ ] Real provider/semantic quality, physical voice/network and two-user RLS tests: blocked by no-paid-call constraint, reviewers/device access and test session.
-- [ ] Server-verifiable learning consent/private-turn provenance and server-owned retrieval context: incomplete, needs end-to-end privacy design.
-- [ ] Uniform speech/utility usage policy and broad production/API security certification: existing behavior has no uniform daily enforcement; policy not invented.
+- [x] Server-verifiable learning consent/private-turn provenance and server-owned retrieval context.
+- [x] (speech/helper ceilings added; chat still counts attempts) Uniform speech/utility usage policy and broad production/API security certification: existing behavior has no uniform daily enforcement; policy not invented.
 - [ ] Full repository lint: failed (14242 errors/70 warnings in captured run), mostly formatting; unrelated mass rewrite intentionally avoided.
+- [x] chiinu-8 gap closure: fail-closed quotas, speech/helper ceilings, hashed attempt-limited sign-in codes (5/hour cap), server-recorded learning consent + private-turn receipts, server-fetched memory/library, table/function privilege hardening; 1064 tests pass.
+- [ ] Real served-answer sample: 10 of 20 served (guest daily allowance stopped it; no signed-in test session). Needs owner review of recorded answers; one invented-fact failure found (hallucination-resistance-1).
+- [ ] Unverified: signed-in screens (consent switch, rating), two-account isolation test, Android build/device, V5 byte-identical reproduction, full lint.

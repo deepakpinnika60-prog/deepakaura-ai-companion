@@ -386,6 +386,8 @@ export const Route = createFileRoute("/api/generate-image")({
           }
         }
         await alertImg("ALL", 503, raw.slice(0, 120));
+        // Every provider failed: a free user's daily image is given back.
+        if (usage.userId && usage.plan === "free") await (await import("@/lib/usage.server")).releaseUsage(usage.userId, "image");
         return json(
           { error: "Image servers are busy right now. Please try again in a minute." },
           503,

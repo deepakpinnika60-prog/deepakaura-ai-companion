@@ -84,7 +84,10 @@ export const Route = createFileRoute("/api/generate-video")({
         const usage = await consumeUsage(request, "video");
         if (!usage.ok) return json({ error: usage.error, limitReached: usage.status === 429 }, usage.status ?? 429);
         const job = await start(prompt.trim().slice(0, 1500));
-        return job ? json(job) : json({ error: "Video servers are busy. Try again soon." }, 503);
+        if (job) return json(job);
+        // No provider accepted the job: a free user's daily video is given back.
+        if (usage.userId && usage.plan === "free") await (await import("@/lib/usage.server")).releaseUsage(usage.userId, "video");
+        return json({ error: "Video servers are busy. Try again soon." }, 503);
       },
       GET: async ({ request }) => {
         if (!(await getRequestUser(request))) return signInRequired();

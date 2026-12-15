@@ -43,7 +43,7 @@ export function previewDocument(content: string): string {
   const withMeta = /<head[\s>]/i.test(content) ? content.replace(/(<head[^>]*>)/i, `$1${meta}`) : `${meta}${content}`;
   return /<\/body>/i.test(withMeta) ? withMeta.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${fit}</body>`) : `${withMeta}${fit}`;
 }
-export type ChatEvent = { type: string; text?: string; error?: string; provider?: string; model?: string; sources?: { title: string; snippet: string; url: string }[]; artifacts?: ChatArtifact[]; stdout?: string; stderr?: string; questions?: string[]; tests?: unknown };
+export type ChatEvent = { type: string; text?: string; turn?: string; error?: string; provider?: string; model?: string; sources?: { title: string; snippet: string; url: string }[]; artifacts?: ChatArtifact[]; stdout?: string; stderr?: string; questions?: string[]; tests?: unknown };
 export function ndjsonParser(onEvent: (event: ChatEvent) => void) {
   let buffer = "";
   const read = (line: string) => {

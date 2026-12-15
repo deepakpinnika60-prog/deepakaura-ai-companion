@@ -11,3 +11,7 @@ export function istDay(now = Date.now()): string {
 /** live = new AURA Live sessions (reconnects of the same session are not counted). */
 export const TRIAL = { max: 3, meeting: 5, live: 5 } as const;
 export type TrialKind = keyof typeof TRIAL;
+
+/** Daily abuse ceilings for free users on speech and background helper calls (owner-adjustable in Controls). */
+export const CEILINGS = { tts: 300, stt: 300, assist: 600 } as const;
+export type CeilingKind = keyof typeof CEILINGS;

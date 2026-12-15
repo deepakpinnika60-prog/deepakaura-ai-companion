@@ -30,7 +30,10 @@ export const Route = createFileRoute("/api/desktop-agent")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (!(await getRequestUser(request))) return signInRequired();
+        const user = await getRequestUser(request);
+        if (!user) return signInRequired();
+        const allowance = await (await import("@/lib/usage.server")).consumeCeiling(user.userId, "assist");
+        if (!allowance.ok) return Response.json({ error: allowance.error }, { status: allowance.status });
         const json = (o: unknown) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json" } });
         try {
           const { goal, history, image, width, height, folders } = (await readJson(request, BODY_LIMITS.media)) as {

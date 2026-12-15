@@ -19,7 +19,8 @@ export const Route = createFileRoute("/api/tts")({
     handlers: {
       POST: async ({ request }) => {
         // Paid speech quota: signed-in users only (signed-out visitors fall back to the browser voice).
-        if (!(await getRequestUser(request))) return signInRequired();
+        const user = await getRequestUser(request);
+        if (!user) return signInRequired();
         const parsed = z.object({
           text: z.string().trim().min(1).max(4500),
           voice: z.string().max(80).optional(),
@@ -30,6 +31,12 @@ export const Route = createFileRoute("/api/tts")({
         const { text, voice, speed, pitch, persona } = parsed.data;
         const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20000)]);
         if (signal.aborted) return Response.json({ error: "Speech request cancelled." }, { status: 408 });
+        // Daily ceiling for free users, counted atomically; a failed check never spends provider quota.
+        const { consumeCeiling, releaseUsage } = await import("@/lib/usage.server");
+        const allowance = await consumeCeiling(user.userId, "tts");
+        if (!allowance.ok) return Response.json({ error: allowance.error }, { status: allowance.status, headers: { "Cache-Control": "no-store" } });
+        // No audio produced: the use is given back.
+        const refund = async () => { if (allowance.counted) await releaseUsage(user.userId, "tts"); };
 
         const elKey = process.env["ELEVENLABS_API_KEY"]?.trim();
         if (elKey) {
@@ -77,6 +84,7 @@ export const Route = createFileRoute("/api/tts")({
 
         const openaiKey = process.env["OPENAI_API_KEY"]?.trim();
         if (!openaiKey) {
+          await refund();
           return new Response(JSON.stringify({ error: "TTS_NOT_CONFIGURED" }), {
             status: 503,
             headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
@@ -117,6 +125,7 @@ export const Route = createFileRoute("/api/tts")({
           if (!res.ok) {
             await res.body?.cancel().catch(() => {});
             console.warn(`[aura] openai tts failed (${res.status})`);
+            await refund();
             return Response.json({ error: "Speech provider unavailable." }, { status: res.status });
           }
 
@@ -128,6 +137,7 @@ export const Route = createFileRoute("/api/tts")({
           });
         } catch (e) {
           console.warn("[aura] openai tts network error", e);
+          await refund();
           return new Response(JSON.stringify({ error: "tts_unreachable" }), {
             status: 502,
             headers: { "Content-Type": "application/json" },

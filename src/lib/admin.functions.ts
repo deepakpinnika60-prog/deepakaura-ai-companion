@@ -324,8 +324,12 @@ export const reviewLearningExample = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("aura_learning_examples").update({ status: data.status, updated_at: new Date().toISOString() }).eq("id", data.id);
+    let update = supabaseAdmin.from("aura_learning_examples").update({ status: data.status, updated_at: new Date().toISOString() }).eq("id", data.id);
+    // Approval needs recorded consent; examples saved before consent existed can only be rejected.
+    if (data.status === "approved") update = update.not("consent_id", "is", null);
+    const { data: changed, error } = await update.select("id");
     if (error) throw new Error("Couldn't update the example.");
+    if (!changed?.length) throw new Error("This example has no recorded consent and cannot be approved.");
     return { ok: true };
   });
 
@@ -337,10 +341,22 @@ export const exportLearningDataset = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin.from("aura_learning_examples").select("prompt,answer,rating,status,provider,model").eq("status", "approved").limit(5000);
+    const { data: approved, error } = await supabaseAdmin.from("aura_learning_examples").select("id,prompt,answer,rating,status,provider,model,consent_id").eq("status", "approved").not("consent_id", "is", null).limit(5000);
     if (error) throw new Error("Couldn't read learning examples.");
-    const { buildTrainingDataset } = await import("./auraLearning");
-    const dataset = buildTrainingDataset((rows ?? []).map(r => ({ ...r, rating: r.rating as "up" | "down" })), data.version);
-    await supabaseAdmin.from("aura_learning_examples").update({ dataset_version: data.version }).eq("status", "approved").is("dataset_version", null);
+    const { buildTrainingDataset, consentedRows } = await import("./auraLearning");
+    // Withdrawn consent removes a user's examples from every future export.
+    const consentIds = [...new Set((approved ?? []).map(r => r.consent_id).filter((id): id is string => !!id))];
+    const active: string[] = [];
+    for (let i = 0; i < consentIds.length; i += 100) {
+      const { data: live, error: consentError } = await supabaseAdmin.from("aura_learning_consents").select("id").in("id", consentIds.slice(i, i + 100)).is("revoked_at", null);
+      if (consentError) throw new Error("Couldn't verify learning consent.");
+      active.push(...(live ?? []).map(c => c.id));
+    }
+    const rows = consentedRows(approved ?? [], active);
+    const dataset = buildTrainingDataset(rows.map(r => ({ ...r, rating: r.rating as "up" | "down" })), data.version);
+    const exported = rows.map(r => r.id);
+    for (let i = 0; i < exported.length; i += 100) {
+      await supabaseAdmin.from("aura_learning_examples").update({ dataset_version: data.version }).in("id", exported.slice(i, i + 100)).is("dataset_version", null);
+    }
     return dataset;
   });

@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 
 /**
  * Sign-up and forgot-password via 6-digit codes e-mailed through Resend.
- * Stateless: the code is bound to an HMAC-signed ticket (server secret), so
- * nothing is stored and the code never reaches the browser.
+ * The code never reaches the browser; the server keeps only keyed hashes (aura_otp_challenges)
+ * so wrong tries are counted and a used code cannot be replayed.
  */
 async function sendCode(email: string, code: string, kind: "signup" | "reset") {
   const key = process.env.RESEND_API_KEY;
@@ -19,19 +19,54 @@ async function sendCode(email: string, code: string, kind: "signup" | "reset") {
   if (!res.ok) console.warn("[aura] resend failed", res.status, await res.text());
   return res.ok;
 }
-const TTL = 10 * 60 * 1000;
+const TTL_SECONDS = 10 * 60;
+const MAX_ATTEMPTS = 5;
+/** Owner-approved app-level cap: at most 5 codes per e-mail address per hour. */
+const MAX_CODES_PER_HOUR = 5;
+const TOO_MANY = "Too many codes requested for this email. Try again in an hour.";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EXPIRED = "Code expired or too many wrong tries. Request a new one.";
 
 const enc = new TextEncoder();
 const b64 = (buf: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/=+$/, "");
 
-async function sign(payload: string) {
-  const secret = process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? "";
+/** One-way keyed hash: the database never holds an e-mail address or a code. Null when no server secret is set. */
+async function sign(payload: string): Promise<string | null> {
+  const secret = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  if (!secret) return null;
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return b64(await crypto.subtle.sign("HMAC", key, enc.encode(payload)));
+  return b64(await crypto.subtle.sign("HMAC", key, enc.encode(`aura-otp-v2|${payload}`)));
 }
+const newCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000).padStart(6, "0");
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+const unavailable = () => json({ error: "Verification is unavailable right now. Try again in a moment." }, 503);
+
+/**
+ * Codes live server-side as hashes: each expires after 10 minutes, locks after 5 wrong tries
+ * (counted atomically in the database) and works once. The ticket is only the challenge id.
+ */
+async function startChallenge(kind: "signup" | "reset", email: string, code: string): Promise<string | "limited" | null> {
+  const id = crypto.randomUUID();
+  const [emailHash, codeHash] = await Promise.all([sign(`email|${email}`), sign(`code|${kind}|${email}|${code}|${id}`)]);
+  if (!emailHash || !codeHash) return null;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.rpc("aura_otp_start", { p_id: id, p_kind: kind, p_email_hash: emailHash, p_code_hash: codeHash, p_ttl_seconds: TTL_SECONDS, p_max_recent: MAX_CODES_PER_HOUR, p_window_seconds: 3600 });
+  if (error) { console.warn("[aura] otp start failed", error.message); return null; }
+  if (data !== true) return "limited";
+  return id;
+}
+
+async function checkChallenge(kind: "signup" | "reset", email: string, code: string, ticket: string): Promise<"ok" | "invalid" | "expired" | "unavailable"> {
+  if (code.length !== 6 || !UUID.test(ticket)) return "expired";
+  const [emailHash, codeHash] = await Promise.all([sign(`email|${email}`), sign(`code|${kind}|${email}|${code}|${ticket}`)]);
+  if (!emailHash || !codeHash) return "unavailable";
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.rpc("aura_otp_check", { p_id: ticket, p_kind: kind, p_email_hash: emailHash, p_code_hash: codeHash, p_max_attempts: MAX_ATTEMPTS });
+  if (error) { console.warn("[aura] otp check failed", error.message); return "unavailable"; }
+  return data === "ok" ? "ok" : data === "invalid" ? "invalid" : "expired";
+}
 
 async function findUserId(email: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -51,62 +86,66 @@ export const Route = createFileRoute("/api/auth-otp")({
       POST: async ({ request }) => {
         let body: { action?: string; email?: string; code?: string; ticket?: string; password?: string };
         try { body = await request.json(); } catch { return json({ error: "Invalid request" }, 400); }
+        if (!body || typeof body !== "object") return json({ error: "Invalid request" }, 400);
         const email = (body.email ?? "").trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter a valid email ID." }, 400);
 
         if (body.action === "signup-send") {
           if (await findUserId(email)) return json({ error: "Account already exists. Please sign in." }, 409);
-          const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
-          const exp = Date.now() + TTL;
+          const code = newCode();
+          const ticket = await startChallenge("signup", email, code);
+          if (!ticket) return unavailable();
+          if (ticket === "limited") return json({ error: TOO_MANY }, 429);
           if (!(await sendCode(email, code, "signup"))) return json({ error: "Could not send the code email. Try again." }, 502);
-          return json({ ticket: `${exp}.${await sign(`signup|${email}|${code}|${exp}`)}` });
+          return json({ ticket });
         }
 
         if (body.action === "signup") {
           if ((body.password ?? "").length < 6) return json({ error: "Password must be at least 6 characters." }, 400);
-          const scode = (body.code ?? "").replace(/\D/g, "");
-          const [sexpS, ssig] = (body.ticket ?? "").split(".");
-          const sexp = Number(sexpS);
-          if (scode.length !== 6 || !sexp || Date.now() > sexp) return json({ error: "Code expired. Request a new one." }, 400);
-          if (ssig !== (await sign(`signup|${email}|${scode}|${sexp}`))) return json({ error: "Invalid code." }, 400);
+          const result = await checkChallenge("signup", email, (body.code ?? "").replace(/\D/g, ""), body.ticket ?? "");
+          if (result === "unavailable") return unavailable();
+          if (result === "expired") return json({ error: EXPIRED }, 400);
+          if (result === "invalid") return json({ error: "Invalid code." }, 400);
           if (await findUserId(email)) return json({ error: "Account already exists. Please sign in." }, 409);
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { error } = await supabaseAdmin.auth.admin.createUser({ email, password: body.password, email_confirm: true });
-          if (error) return json({ error: error.message }, 400);
+          if (error) { console.warn("[aura] signup failed", error.message); return json({ error: "Could not create the account. Request a new code and try again." }, 400); }
           return json({ ok: true });
         }
 
         if (body.action === "send") {
-          const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
-          const exp = Date.now() + TTL;
-          const ticket = `${exp}.${await sign(`otp|${email}|${code}|${exp}`)}`;
-          const userId = await findUserId(email);
-          if (userId) {
+          const code = newCode();
+          // A challenge is recorded either way, so the reply does not reveal whether the account exists.
+          const ticket = await startChallenge("reset", email, code);
+          if (!ticket) return unavailable();
+          if (ticket === "limited") return json({ error: TOO_MANY }, 429);
+          if (await findUserId(email)) {
             if (!(await sendCode(email, code, "reset"))) return json({ error: "Could not send the code email. Try again." }, 502);
           }
           return json({ ticket });
         }
 
         if (body.action === "verify") {
-          const code = (body.code ?? "").replace(/\D/g, "");
-          const [expS, sig] = (body.ticket ?? "").split(".");
-          const exp = Number(expS);
-          if (code.length !== 6 || !exp || Date.now() > exp) return json({ error: "Code expired. Request a new one." }, 400);
-          if (sig !== (await sign(`otp|${email}|${code}|${exp}`))) return json({ error: "Invalid code." }, 400);
-          const rexp = Date.now() + TTL;
-          return json({ resetTicket: `${rexp}.${await sign(`reset|${email}|${rexp}`)}` });
+          const result = await checkChallenge("reset", email, (body.code ?? "").replace(/\D/g, ""), body.ticket ?? "");
+          if (result === "unavailable") return unavailable();
+          if (result === "expired") return json({ error: EXPIRED }, 400);
+          if (result === "invalid") return json({ error: "Invalid code." }, 400);
+          return json({ resetTicket: body.ticket });
         }
 
         if (body.action === "reset") {
-          const [expS, sig] = (body.ticket ?? "").split(".");
-          const exp = Number(expS);
-          if (!exp || Date.now() > exp || sig !== (await sign(`reset|${email}|${exp}`))) {
-            return json({ error: "Session expired. Request a new code." }, 400);
-          }
           if ((body.password ?? "").length < 6) return json({ error: "Password must be at least 6 characters." }, 400);
+          const ticket = body.ticket ?? "";
+          const emailHash = await sign(`email|${email}`);
+          if (!emailHash) return unavailable();
+          if (!UUID.test(ticket)) return json({ error: "Session expired. Request a new code." }, 400);
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          // Single use: the verified challenge is consumed before the password changes, so it cannot be replayed.
+          const done = await supabaseAdmin.rpc("aura_otp_finish", { p_id: ticket, p_email_hash: emailHash });
+          if (done.error) return unavailable();
+          if (done.data !== true) return json({ error: "Session expired. Request a new code." }, 400);
           const userId = await findUserId(email);
           if (!userId) return json({ error: "Account not found." }, 404);
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { password: body.password });
           if (error) return json({ error: "Could not update password." }, 500);
           return json({ ok: true });

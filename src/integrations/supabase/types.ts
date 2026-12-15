@@ -350,10 +350,42 @@ export type Database = {
         }
         Relationships: []
       }
+      aura_learning_consents: {
+        Row: {
+          granted_at: string
+          id: string
+          policy_version: string
+          purpose: string
+          revoked_at: string | null
+          source: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          granted_at?: string
+          id?: string
+          policy_version: string
+          purpose?: string
+          revoked_at?: string | null
+          source?: string
+          user_id: string
+        }
+        Update: {
+          granted_at?: string
+          id?: string
+          policy_version?: string
+          purpose?: string
+          revoked_at?: string | null
+          source?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       aura_learning_examples: {
         Row: {
           answer: string
           brain: NonNullable<Json>
+          consent_id: string | null
           created_at: string
           dataset_version: string | null
           id: string
@@ -363,6 +395,7 @@ export type Database = {
           provider: string | null
           rating: string
           status: string
+          turn_issued_at: string | null
           updated_at: string
           user_id: string
         }
@@ -370,6 +403,7 @@ export type Database = {
         Insert: {
           answer: string
           brain?: NonNullable<Json>
+          consent_id?: string | null
           created_at?: string
           dataset_version?: string | null
           id?: string
@@ -379,12 +413,14 @@ export type Database = {
           provider?: string | null
           rating: string
           status?: string
+          turn_issued_at?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
           answer?: string
           brain?: NonNullable<Json>
+          consent_id?: string | null
           created_at?: string
           dataset_version?: string | null
           id?: string
@@ -394,10 +430,19 @@ export type Database = {
           provider?: string | null
           rating?: string
           status?: string
+          turn_issued_at?: string | null
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "aura_learning_examples_consent_id_fkey"
+            columns: ["consent_id"]
+            isOneToOne: false
+            referencedRelation: "aura_learning_consents"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       aura_live_sessions: {
         Row: {
@@ -440,6 +485,43 @@ export type Database = {
           id?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      aura_otp_challenges: {
+        Row: {
+          attempts: number
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          email_hash: string
+          expires_at: string
+          id: string
+          kind: string
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          email_hash: string
+          expires_at: string
+          id: string
+          kind: string
+          verified_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          email_hash?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          verified_at?: string | null
         }
         Relationships: []
       }
@@ -1500,6 +1582,32 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      aura_otp_check: {
+        Args: {
+          p_code_hash: string
+          p_email_hash: string
+          p_id: string
+          p_kind: string
+          p_max_attempts?: number
+        }
+        Returns: string
+      }
+      aura_otp_finish: {
+        Args: { p_email_hash: string; p_id: string }
+        Returns: boolean
+      }
+      aura_otp_start: {
+        Args: {
+          p_code_hash: string
+          p_email_hash: string
+          p_id: string
+          p_kind: string
+          p_max_recent?: number
+          p_ttl_seconds: number
+          p_window_seconds?: number
+        }
+        Returns: boolean
+      }
       checkpoint_aura_research: {
         Args: {
           p_checkpoint: Json
@@ -1609,6 +1717,10 @@ export type Database = {
           _user: string
         }
         Returns: Json
+      }
+      release_usage: {
+        Args: { _kind: string; _user: string }
+        Returns: undefined
       }
       replace_aura_knowledge: {
         Args: { p_chunks?: Json; p_file?: string; p_name?: string }

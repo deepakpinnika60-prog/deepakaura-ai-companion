@@ -6,7 +6,10 @@ export const Route = createFileRoute("/api/chat-title")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (!(await getRequestUser(request))) return signInRequired();
+        const user = await getRequestUser(request);
+        if (!user) return signInRequired();
+        const allowance = await (await import("@/lib/usage.server")).consumeCeiling(user.userId, "assist");
+        if (!allowance.ok) return Response.json({ error: allowance.error, title: "New chat" }, { status: allowance.status });
         const body = (await readJson(request)) as { query?: string; reply?: string };
         const query = (body.query ?? "").slice(0, 1500);
         if (!query.trim()) {

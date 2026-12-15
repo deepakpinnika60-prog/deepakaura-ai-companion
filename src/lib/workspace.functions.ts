@@ -15,7 +15,9 @@ const Input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("deleteCanvas"), id: z.string().uuid() }),
   z.object({ action: z.literal("versions"), id: z.string().uuid() }),
   z.object({ action: z.literal("quality"), key: z.string().max(160), tier: z.string().max(40), provider: z.string().max(100).nullable(), model: z.string().max(150).nullable(), firstMs: z.number().int().nonnegative().nullable(), durationMs: z.number().int().nonnegative(), outcome: z.enum(["success","failed","cancelled"]) }),
-  z.object({ action: z.literal("rate"), key: z.string().max(160), rating: z.enum(["up","down"]), prompt: z.string().max(8000).optional(), answer: z.string().max(24000).optional(), provider: z.string().max(100).nullable().optional(), model: z.string().max(150).nullable().optional() }),
+  z.object({ action: z.literal("rate"), key: z.string().max(160), rating: z.enum(["up","down"]), prompt: z.string().max(8000).optional(), answer: z.string().max(24000).optional(), provider: z.string().max(100).nullable().optional(), model: z.string().max(150).nullable().optional(), turn: z.string().max(400).optional() }),
+  z.object({ action: z.literal("consent") }),
+  z.object({ action: z.literal("setConsent"), granted: z.boolean() }),
 ]);
 
 export const workspaceAction = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
@@ -53,17 +55,19 @@ export const workspaceAction = createServerFn({ method: "POST" }).middleware([re
     if(d.action === "quality") { const r=await sb.from("aura_answer_quality").upsert({user_id:userId,message_key:d.key,tier:d.tier,provider:d.provider,model:d.model,first_token_ms:d.firstMs,duration_ms:d.durationMs,outcome:d.outcome},{onConflict:"user_id,message_key"}); if(r.error) throw r.error; }
     if(d.action === "rate") {
       const r=await sb.from("aura_answer_quality").upsert({user_id:userId,message_key:d.key,rating:d.rating},{onConflict:"user_id,message_key"}); if(r.error) throw r.error;
-      // Explicit rating = consent to keep this turn as a redacted candidate example; nothing trains automatically.
-      if (d.prompt && d.answer) {
-        const { redactForTraining, eligibleExample } = await import("./auraLearning");
-        const example = { prompt: redactForTraining(d.prompt), answer: redactForTraining(d.answer) };
-        if (eligibleExample(example)) {
-          const { brainSummary, planTurn } = await import("./auraBrainV2");
-          const brain = brainSummary(planTurn({ query: d.prompt, taskHint: "general", signedIn: true, tier: "lite" }));
-          const l=await sb.from("aura_learning_examples").upsert({user_id:userId,message_key:d.key,...example,rating:d.rating,provider:d.provider ?? null,model:d.model ?? null,brain,status:"candidate",updated_at:new Date().toISOString()},{onConflict:"user_id,message_key"});
-          if(l.error) console.error("[learning] save", l.error.message);
-        }
-      }
+      // A rating is feedback only. The turn becomes a learning candidate only with the user's recorded
+      // consent and a server-signed, non-private turn receipt (learningConsent.server).
+      const { saveLearningCandidate } = await import("./learningConsent.server");
+      const learning = await saveLearningCandidate({ userId, key: d.key, rating: d.rating, prompt: d.prompt, answer: d.answer, turn: d.turn, provider: d.provider, model: d.model });
+      return { ok: true, learning };
+    }
+    if (d.action === "consent") {
+      const { activeLearningConsent } = await import("./learningConsent.server");
+      return { learningConsent: Boolean(await activeLearningConsent(userId)) };
+    }
+    if (d.action === "setConsent") {
+      const { setLearningConsent } = await import("./learningConsent.server");
+      return { learningConsent: await setLearningConsent(userId, d.granted) };
     }
     if(d.action === "deleteProject") { const r=await sb.from("aura_projects").delete().eq("id",d.id); if(r.error) throw r.error; }
     if(d.action === "deleteItem") { const r=await sb.from("aura_project_items").delete().eq("id",d.id); if(r.error) throw r.error; }

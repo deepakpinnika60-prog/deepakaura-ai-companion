@@ -51,4 +51,10 @@ describe("offline export safety", () => {
     expect(() => buildTrainingDataset([], "test", -1)).toThrow();
     expect(eligibleExample({ prompt: "CLIENT-SUPPLIED DOCUMENT PASSAGES", answer: "A private answer" })).toBe(false);
   });
+  it("exports only examples whose consent is still active", async () => {
+    const { consentedRows } = await import("./auraLearning");
+    const rows = [{ id: 1, consent_id: "c1" }, { id: 2, consent_id: "revoked" }, { id: 3, consent_id: null }, { id: 4 }];
+    expect(consentedRows(rows, ["c1"]).map(r => r.id)).toEqual([1]);
+    expect(consentedRows(rows, [])).toEqual([]);
+  });
 });

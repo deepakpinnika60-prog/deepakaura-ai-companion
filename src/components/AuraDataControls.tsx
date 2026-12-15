@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { workspaceAction } from "@/lib/workspace.functions";
 import { toast } from "sonner";
 import {
   Sheet,
@@ -38,25 +40,27 @@ export function DataControlsPanel({
   chatCount?: number;
   onClearHistory?: () => void;
 }) {
-  const [improve, setImprove] = useState(true);
+  // Off until the user switches it on; the server keeps the real record, this key only mirrors it.
+  const [improve, setImprove] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const consent = useServerFn(workspaceAction);
+  const mirror = (on: boolean) => { try { localStorage.setItem(IMPROVE_KEY, on ? "1" : "0"); } catch { /* noop */ } };
 
   useEffect(() => {
-    try {
-      setImprove(localStorage.getItem(IMPROVE_KEY) !== "0");
-    } catch {
-      /* noop */
-    }
-  }, []);
+    let alive = true;
+    void consent({ data: { action: "consent" } })
+      .then((r) => { if (alive && "learningConsent" in r) { setImprove(r.learningConsent === true); mirror(r.learningConsent === true); } })
+      .catch(() => { if (alive) { setImprove(false); mirror(false); } });
+    return () => { alive = false; };
+  }, [consent]);
 
   const toggleImprove = (v: boolean) => {
+    const before = improve;
     setImprove(v);
-    try {
-      localStorage.setItem(IMPROVE_KEY, v ? "1" : "0");
-    } catch {
-      /* noop */
-    }
+    void consent({ data: { action: "setConsent", granted: v } })
+      .then((r) => { const on = "learningConsent" in r && r.learningConsent === true; setImprove(on); mirror(on); toast.success(on ? "Thanks — answers you rate can now help improve AURA." : "Turned off. Your answers will not be used."); })
+      .catch(() => { setImprove(before); toast.error("Sign in to change this setting."); });
   };
 
   const run = async (key: string, fn: () => Promise<void>, done: string) => {
@@ -150,7 +154,7 @@ export function DataControlsPanel({
         <div className="overflow-hidden rounded-2xl bg-muted/30 divide-y divide-border/30">
           <ToggleRow Icon={EyeOff} label="Temporary chat" desc="New chats won't be saved to history or memory"
             checked={incognito} onChange={setIncognito} />
-          <ToggleRow Icon={Sparkles} label="Improve AURA for everyone" desc="Let your chats help make replies better"
+          <ToggleRow Icon={Sparkles} label="Improve AURA for everyone" desc="Off by default. When on, answers you rate (personal details removed, never temporary chats) may be reviewed to improve AURA. Turn off anytime."
             checked={improve} onChange={toggleImprove} />
         </div>
       )}

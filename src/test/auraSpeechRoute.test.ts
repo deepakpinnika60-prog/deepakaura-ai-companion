@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Route } from "../routes/api/tts";
-const mocks = vi.hoisted(() => ({ auth: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), ceiling: vi.fn(async (): Promise<unknown> => ({ ok: true, counted: true })), release: vi.fn(async () => {}) }));
+vi.mock("../lib/usage.server", () => ({ consumeCeiling: mocks.ceiling, releaseUsage: mocks.release }));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => options }));
 vi.mock("../lib/requestAuth.server", () => ({
   getRequestUser: mocks.auth,
@@ -19,6 +20,7 @@ const post = (body: unknown) =>
   });
 afterEach(() => {
   vi.resetAllMocks();
+  mocks.ceiling.mockImplementation(async () => ({ ok: true, counted: true }));
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -67,5 +69,29 @@ describe("speech request safety with mocked providers", () => {
     const response = await post({ text: "Hello" });
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("private upstream detail");
+  });
+  it("spends no provider quota when the daily check fails or the limit is reached", async () => {
+    mocks.auth.mockResolvedValue({ userId: "test" });
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    vi.stubEnv("OPENAI_API_KEY", "sk-test");
+    mocks.ceiling.mockResolvedValue({ ok: false, status: 503, error: "retry" });
+    expect((await post({ text: "Hello" })).status).toBe(503);
+    mocks.ceiling.mockResolvedValue({ ok: false, status: 429, error: "limit" });
+    expect((await post({ text: "Hello" })).status).toBe(429);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("gives the daily use back when the speech provider fails, and keeps it on success", async () => {
+    mocks.auth.mockResolvedValue({ userId: "test" });
+    vi.stubEnv("ELEVENLABS_API_KEY", "");
+    vi.stubEnv("DEEPGRAM_API_KEY", "");
+    vi.stubEnv("OPENAI_API_KEY", "sk-test");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 500 })));
+    expect((await post({ text: "Hello" })).status).toBe(500);
+    expect(mocks.release).toHaveBeenCalledWith("test", "tts");
+    mocks.release.mockClear();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("audio", { status: 200 })));
+    expect((await post({ text: "Hello" })).status).toBe(200);
+    expect(mocks.release).not.toHaveBeenCalled();
   });
 });

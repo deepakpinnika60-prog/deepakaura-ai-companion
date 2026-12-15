@@ -16,6 +16,9 @@ export const Route = createFileRoute("/api/mcp/agent")({
       POST: async ({ request }) => {
         try {
           const userId = await authUserId(request);
+          // Planning and summarising spend model quota: same daily ceiling as other helper calls.
+          const allowance = await (await import("@/lib/usage.server")).consumeCeiling(userId, "assist");
+          if (!allowance.ok) return err(allowance.error, allowance.status);
           const body = (await readJson(request)) as {
             id?: string;
             prompt?: string;

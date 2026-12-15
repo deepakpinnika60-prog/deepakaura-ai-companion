@@ -38,6 +38,8 @@ export const Route = createFileRoute("/api/memory-extract")({
           if(data) tier="ultra";
         }
         if (message.length < 3) return Response.json({ add: [], delete: [] });
+        const allowance = await (await import("@/lib/usage.server")).consumeCeiling(user.userId, "assist");
+        if (!allowance.ok) return Response.json({ error: allowance.error, add: [], delete: [] }, { status: allowance.status });
 
         const ctl = new AbortController();
         const onAbort = () => ctl.abort();

@@ -11,7 +11,8 @@ export const Route = createFileRoute("/api/stt")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (!(await getRequestUser(request))) return signInRequired();
+        const user = await getRequestUser(request);
+        if (!user) return signInRequired();
         const json = (body: unknown, status = 200) =>
           new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -24,6 +25,11 @@ export const Route = createFileRoute("/api/stt")({
         if (!(file instanceof File) || file.size < 512) return json({ error: "empty_audio" }, 400);
         if (file.size > 8 * 1024 * 1024) return json({ error: "audio_too_large" }, 413);
         const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20000)]);
+        // Daily ceiling for free users, counted atomically; a failed check never spends provider quota.
+        const { consumeCeiling, releaseUsage } = await import("@/lib/usage.server");
+        const allowance = await consumeCeiling(user.userId, "stt");
+        if (!allowance.ok) return json({ error: allowance.error }, allowance.status);
+        const refund = async () => { if (allowance.counted) await releaseUsage(user.userId, "stt"); };
 
         const key = process.env["GROQ_API_KEY"]?.trim();
         if (key) {
@@ -53,7 +59,7 @@ export const Route = createFileRoute("/api/stt")({
         }
 
         const dg = process.env["DEEPGRAM_API_KEY"]?.trim();
-        if (!dg) return json({ error: "stt_not_configured" }, 503);
+        if (!dg) { await refund(); return json({ error: "stt_not_configured" }, 503); }
         try {
           const res = await fetch(`https://api.deepgram.com/v1/listen?model=nova-3&language=multi&${deepgramLanguageHints()}&smart_format=true&punctuate=true`, {
             method: "POST",
@@ -62,10 +68,11 @@ export const Route = createFileRoute("/api/stt")({
             signal,
             redirect: "manual",
           });
-          if (!res.ok) return json({ error: "stt_failed" }, res.status);
+          if (!res.ok) { await refund(); return json({ error: "stt_failed" }, res.status); }
           const d = await res.json();
           return json({ text: spokenDeepgramText(d), provider: "deepgram" });
         } catch {
+          await refund();
           return json({ error: "stt_unreachable" }, 502);
         }
       },

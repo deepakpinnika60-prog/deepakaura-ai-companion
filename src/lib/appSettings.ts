@@ -3,7 +3,7 @@
  * stored in aura_settings. Client-safe: defaults and validation only; reads live in appSettings.server.ts.
  * Defaults equal the limits AURA shipped with, so a missing or broken row never changes behaviour.
  */
-import { FREE_LIMITS, TRIAL } from "./usageLimits";
+import { CEILINGS, FREE_LIMITS, TRIAL } from "./usageLimits";
 
 export type Severity = "low" | "medium" | "high" | "critical";
 export const SEVERITIES: Severity[] = ["low", "medium", "high", "critical"];
@@ -18,6 +18,9 @@ export type AppSettings = {
   limit_max: number;
   limit_meeting: number;
   limit_guest_chat: number;
+  limit_tts: number;
+  limit_stt: number;
+  limit_assist: number;
   maintenance_message: string;
   telegram_alerts: boolean;
   alert_min_severity: Severity;
@@ -34,6 +37,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   limit_max: TRIAL.max,
   limit_meeting: TRIAL.meeting,
   limit_guest_chat: 10,
+  limit_tts: CEILINGS.tts,
+  limit_stt: CEILINGS.stt,
+  limit_assist: CEILINGS.assist,
   maintenance_message: "",
   telegram_alerts: true,
   alert_min_severity: "medium",

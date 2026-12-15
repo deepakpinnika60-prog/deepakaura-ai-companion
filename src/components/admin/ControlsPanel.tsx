@@ -12,6 +12,9 @@ const LIMITS: [keyof AppSettings, string][] = [
   ["limit_max", "MAX tasks / day"],
   ["limit_meeting", "Meeting joins / day"],
   ["limit_guest_chat", "Signed-out guest messages / day"],
+  ["limit_tts", "Read-aloud requests / day"],
+  ["limit_stt", "Voice-typing requests / day"],
+  ["limit_assist", "Background helper calls / day (titles, memory, plugins)"],
 ];
 
 const SWITCHES: [keyof AppSettings, string, string][] = [

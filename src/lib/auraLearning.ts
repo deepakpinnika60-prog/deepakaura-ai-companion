@@ -32,6 +32,12 @@ export function eligibleExample(c: LearningCandidate): boolean {
   return true;
 }
 
+/** Only examples collected under a consent that is still active may be exported for training. */
+export function consentedRows<T extends { consent_id?: string | null }>(rows: T[], activeConsentIds: Iterable<string>): T[] {
+  const active = new Set(activeConsentIds);
+  return rows.filter(row => typeof row.consent_id === "string" && active.has(row.consent_id));
+}
+
 export type LearningRow = { prompt: string; answer: string; rating: "up" | "down"; status: string; provider?: string | null; model?: string | null };
 export type SftRecord = { messages: Array<{ role: "user" | "assistant"; content: string }> };
 export type PreferenceRecord = { prompt: string; chosen: string; rejected: string };

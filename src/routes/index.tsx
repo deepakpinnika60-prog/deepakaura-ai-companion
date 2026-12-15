@@ -172,7 +172,7 @@ function readGuestCount() {
   return Number.isFinite(n) ? n : 0;
 }
 type McpConfirm = { id: string; tool: string; args: Record<string, unknown>; description?: string };
-type Msg = { role: "user" | "assistant"; content: string; ts: number; followups?: string[]; qualityKey?: string; maxTaskId?: string; imageUrl?: string; videoUrl?: string; generating?: boolean; sources?: Source[]; docName?: string; docText?: string; mcp?: { app: string; tool?: string; confirm?: McpConfirm }; operator?: OperatorView; watchesList?: boolean; routinesList?: boolean };
+type Msg = { role: "user" | "assistant"; content: string; ts: number; followups?: string[]; qualityKey?: string; turn?: string; maxTaskId?: string; imageUrl?: string; videoUrl?: string; generating?: boolean; sources?: Source[]; docName?: string; docText?: string; mcp?: { app: string; tool?: string; confirm?: McpConfirm }; operator?: OperatorView; watchesList?: boolean; routinesList?: boolean };
 type State = "idle" | "listening" | "thinking" | "speaking";
 type HistoryItem = { id: string; query: string; reply?: string; title?: string; ts: number; messages?: Msg[] };
 const HISTORY_KEY = "jarvis.history";
@@ -1301,7 +1301,6 @@ function JarvisPage() {
         return { role: m.role, content: m.content };
       });
       const useLibrary = !(projectRef.current || doc || imageUrl || incognitoRef.current || !librarySearchEnabled());
-      const knowledge = useLibrary ? await getKnowledge(userText) : [];
       const ctrl = new AbortController();
       chatAbortRef.current = ctrl;
       const { data: sess } = await supabase.auth.getSession();
@@ -1330,7 +1329,7 @@ function JarvisPage() {
           persona: personaRef.current, customInstructions: (typeof window !== "undefined" ? localStorage.getItem("aura.customInstructions") : null) || undefined,
           memories: memoryEnabled() ? memoriesRef.current : [],
           auraModel: auraModelRef.current,
-          knowledge,
+          library: useLibrary,
           stream: true,
           thinking: thinkingRef.current,
           dataInput,
@@ -1351,6 +1350,7 @@ function JarvisPage() {
         throw new Error(failure.error || `Chat ${chatRes.status}`);
       }
       let reply = "";
+      let turnReceipt: string | undefined;
       if ((chatRes.headers.get("Content-Type") ?? "").includes("ndjson") && chatRes.body) {
         const ts = responseTs;
         let sources: Msg["sources"];
@@ -1359,7 +1359,7 @@ function JarvisPage() {
           const content = cleanAnswerCitations(reply, sources?.length ?? 0);
           setMessages((m) => {
             // Check the list itself (not a flag) so a repeated state update can never drop the answer.
-            if (!m.some((x) => x.ts === ts && x.role === "assistant")) return [...m, { role: "assistant", content, ts, sources, followups, qualityKey: requestKey }];
+            if (!m.some((x) => x.ts === ts && x.role === "assistant")) return [...m, { role: "assistant", content, ts, sources, followups, qualityKey: requestKey, ...(turnReceipt ? { turn: turnReceipt } : {}) }];
             return m.map((x) => (x.ts === ts && x.role === "assistant" ? { ...x, content, sources, followups } : x));
           });
         };
@@ -1367,6 +1367,7 @@ function JarvisPage() {
         let responseArtifacts: ChatArtifact[] = [];
         const parser = ndjsonParser(ev => {
           if (ev.type === "meta") { provider = ev.provider ?? null; model = ev.model ?? null; }
+          else if (ev.type === "brain") { if (typeof ev.turn === "string") turnReceipt = ev.turn; }
           else if (ev.type === "sources") { sources = ev.sources; upsert(); }
           else if (ev.type === "followups") { /* suggestions hidden by user request */ }
           else if (ev.type === "status" && ev.text) setStatus(ev.text);
@@ -1399,7 +1400,8 @@ function JarvisPage() {
           return;
         }
       } else {
-        const chatData = (await chatRes.json()) as { reply?: string; provider?: string; model?: string };
+        const chatData = (await chatRes.json()) as { reply?: string; provider?: string; model?: string; turn?: string };
+        if (typeof chatData.turn === "string") turnReceipt = chatData.turn;
         provider = chatData.provider ?? null; model = chatData.model ?? null; firstMs = Math.round(performance.now() - started);
         reply = (chatData.reply ?? "").trim();
         if (!reply) {
@@ -1408,7 +1410,7 @@ function JarvisPage() {
           saveQuality("failed");
           return;
         }
-        setMessages((m) => [...m, { role: "assistant", content: reply, ts: responseTs, qualityKey: requestKey }]);
+        setMessages((m) => [...m, { role: "assistant", content: reply, ts: responseTs, qualityKey: requestKey, ...(turnReceipt ? { turn: turnReceipt } : {}) }]);
       }
       saveQuality("success");
       attachReplyToHistory(historyId, reply, undefined, { qualityKey: requestKey });
@@ -2570,10 +2572,11 @@ function ChatMessages({
   const quality = useServerFn(workspaceAction);
   useEffect(() => { void quality({ data: { action: "list" } }).then(r => { if (r.quality) setRatings(Object.fromEntries(r.quality.filter(q => q.rating === "up" || q.rating === "down").map(q => [q.message_key, q.rating as "up" | "down"]))); }).catch(() => {}); }, [conversationId]);
   const rate = async (message: Msg, rating: "up" | "down") => { const key = message.qualityKey ?? String(message.ts);
-    // Private (incognito) chats never become learning examples.
-    let privateChat = false; try { privateChat = localStorage.getItem("jarvis.incognito") === "1"; } catch { /* noop */ }
+    // The turn's text is sent only when the user switched on "Improve AURA" and the server signed this turn
+    // as non-private; the server re-checks both, so a rating alone never shares content.
+    let privateChat = true; try { privateChat = localStorage.getItem("jarvis.incognito") === "1" || localStorage.getItem("jarvis.improveModel") !== "1" || !message.turn; } catch { /* noop */ }
     const at = messages.indexOf(message); const ask = at > 0 ? [...messages.slice(0, at)].reverse().find(m => m.role === "user") : undefined;
-    const example = !privateChat && ask?.content.trim() ? { prompt: ask.content.slice(0, 8000), answer: stripConceptAnchor(message.content).slice(0, 24000) } : {};
+    const example = !privateChat && message.turn && ask?.content.trim() ? { prompt: ask.content.slice(0, 8000), answer: stripConceptAnchor(message.content).slice(0, 24000), turn: message.turn } : {};
     try { await quality({ data: { action: "rate", key, rating, ...example } }); setRatings(current => ({ ...current, [key]: rating })); } catch { toast.error("Sign in to save your rating."); } };
   const [menuIndex, setMenuIndex] = useState<number | null>(null);
   const [selectIndex, setSelectIndex] = useState<number | null>(null);
