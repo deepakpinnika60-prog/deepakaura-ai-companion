@@ -28,7 +28,7 @@ export type LearningCandidate = { prompt: string; answer: string };
 export function eligibleExample(c: LearningCandidate): boolean {
   const p = c.prompt.trim(), a = c.answer.trim();
   if (p.length < 2 || a.length < 2 || p.length > 8000 || a.length > 24000) return false;
-  if (/DOCUMENT INTELLIGENCE MODE|RETRIEVED KNOWLEDGE|```aura-ui/.test(p + a)) return false;
+  if (/DOCUMENT INTELLIGENCE MODE|RETRIEVED KNOWLEDGE|CLIENT-SUPPLIED DOCUMENT|```aura-ui/.test(p + a)) return false;
   return true;
 }
 
@@ -40,7 +40,9 @@ const norm = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/g, " 
 
 /** Versioned dataset from approved rows only; held-out split is deterministic by prompt hash. */
 export function buildTrainingDataset(rows: LearningRow[], version: string, heldOutPercent = 10) {
-  const approved = rows.filter(r => r.status === "approved" && eligibleExample(r));
+  if (!Number.isInteger(heldOutPercent) || heldOutPercent < 0 || heldOutPercent > 100) throw new Error("Invalid held-out percentage.");
+  // Defense in depth: reviewed rows may have been edited or inserted outside the collector.
+  const approved = rows.filter(r => r.status === "approved").map(r => ({ ...r, prompt: redactForTraining(r.prompt), answer: redactForTraining(r.answer) })).filter(eligibleExample);
   const hash = (s: string) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
   const heldOut = (p: string) => hash(norm(p)) % 100 < heldOutPercent;
   const sft = (list: LearningRow[]): SftRecord[] => list.filter(r => r.rating === "up").map(r => ({ messages: [{ role: "user", content: r.prompt }, { role: "assistant", content: r.answer }] }));
@@ -52,5 +54,5 @@ export function buildTrainingDataset(rows: LearningRow[], version: string, heldO
     for (const up of ups) for (const down of downs) if (norm(up.answer) !== norm(down.answer)) pairs.push({ prompt: up.prompt, chosen: up.answer, rejected: down.answer });
   }
   const train = approved.filter(r => !heldOut(r.prompt)), test = approved.filter(r => heldOut(r.prompt));
-  return { version, counts: { approved: approved.length, sftTrain: sft(train).length, sftHeldOut: sft(test).length, preferencePairs: pairs.length }, sftTrain: sft(train), sftHeldOut: sft(test), preferencePairs: pairs };
+  return { version, counts: { approved: approved.length, sftTrain: sft(train).length, sftHeldOut: sft(test).length, preferencePairs: pairs.filter(p => !heldOut(p.prompt)).length, preferencePairsHeldOut: pairs.filter(p => heldOut(p.prompt)).length }, sftTrain: sft(train), sftHeldOut: sft(test), preferencePairs: pairs.filter(p => !heldOut(p.prompt)), preferencePairsHeldOut: pairs.filter(p => heldOut(p.prompt)) };
 }

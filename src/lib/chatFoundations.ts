@@ -16,8 +16,29 @@ export function budgetContext(context: string[], budget = CONTEXT_BUDGET): strin
   let left = budget;
   const caps = new Map<number, number>();
   const order = sections.map((s, i) => [s.length, i] as const).sort((a, b) => a[0] - b[0]);
-  order.forEach(([len, i], k) => { const cap = Math.min(len, Math.floor(left / (order.length - k))); caps.set(i, cap); left -= cap; });
-  return sections.map((s, i) => s.length <= (caps.get(i) ?? 0) ? s : s.slice(0, caps.get(i)) + "\n[…trimmed to fit context budget]");
+  order.forEach(([len, i], k) => { const allowance = Math.max(0, Math.floor(left / (order.length - k))); const cap = Math.min(len, allowance); caps.set(i, cap); left -= cap; });
+  return sections.map((s, i) => {
+    const cap = caps.get(i) ?? 0;
+    if (s.length <= cap) return s;
+    const marker = "\n[…trimmed to fit context budget]";
+    return cap >= marker.length ? s.slice(0, cap - marker.length) + marker : s.slice(0, cap);
+  });
+}
+
+/** Bound aggregate conversation text, retaining newest turns first. Images keep
+ * their validated media payload; this is a text-character budget, not a tokenizer.
+ */
+export function budgetHistory<T extends { content: unknown }>(messages: T[], budget = 64000): T[] {
+  let left = Math.max(0, budget);
+  const kept: T[] = [];
+  for (const message of [...messages].reverse()) {
+    if (typeof message.content !== "string") { kept.push(message); continue; }
+    if (!left) continue;
+    const content = message.content.slice(0, left);
+    left -= content.length;
+    kept.push({ ...message, content });
+  }
+  return kept.reverse();
 }
 
 /** Keep reusable instructions byte-identical; request data is always a suffix. */

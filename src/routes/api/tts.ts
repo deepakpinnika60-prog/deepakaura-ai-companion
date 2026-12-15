@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { readJson } from "@/lib/requestGuard.server";
 import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
 import { resolvePersona } from "@/lib/auraPersonas";
@@ -19,16 +20,16 @@ export const Route = createFileRoute("/api/tts")({
       POST: async ({ request }) => {
         // Paid speech quota: signed-in users only (signed-out visitors fall back to the browser voice).
         if (!(await getRequestUser(request))) return signInRequired();
-        const { text, voice, speed, pitch, persona } = (await readJson(request)) as {
-          text?: string;
-          voice?: string;
-          speed?: number;
-          pitch?: number;
-          persona?: string;
-        };
-        if (!text || !text.trim()) {
-          return new Response("Missing text", { status: 400 });
-        }
+        const parsed = z.object({
+          text: z.string().trim().min(1).max(4500),
+          voice: z.string().max(80).optional(),
+          speed: z.number().finite().optional(), pitch: z.number().finite().optional(),
+          persona: z.string().max(100).optional(),
+        }).safeParse(await readJson(request));
+        if (!parsed.success) return Response.json({ error: "Invalid speech request." }, { status: 400 });
+        const { text, voice, speed, pitch, persona } = parsed.data;
+        const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20000)]);
+        if (signal.aborted) return Response.json({ error: "Speech request cancelled." }, { status: 408 });
 
         const elKey = process.env["ELEVENLABS_API_KEY"]?.trim();
         if (elKey) {
@@ -37,6 +38,8 @@ export const Route = createFileRoute("/api/tts")({
               "https://api.elevenlabs.io/v1/text-to-speech/EXAVITQu4vr4xnSDxMaL/stream?output_format=mp3_44100_128",
               {
                 method: "POST",
+                signal,
+                redirect: "manual",
                 headers: { "xi-api-key": elKey, "Content-Type": "application/json" },
                 body: JSON.stringify({ text: text.slice(0, 4500), model_id: "eleven_multilingual_v2" }),
               },
@@ -56,6 +59,8 @@ export const Route = createFileRoute("/api/tts")({
           try {
             const dg = await fetch("https://api.deepgram.com/v1/speak?model=aura-asteria-en&encoding=mp3", {
               method: "POST",
+              signal,
+              redirect: "manual",
               headers: { Authorization: `Token ${dgKey}`, "Content-Type": "application/json" },
               body: JSON.stringify({ text: text.slice(0, 1900) }),
             });
@@ -93,6 +98,8 @@ export const Route = createFileRoute("/api/tts")({
         try {
           const res = await fetch("https://api.openai.com/v1/audio/speech", {
             method: "POST",
+            signal,
+            redirect: "manual",
             headers: {
               Authorization: `Bearer ${openaiKey}`,
               "Content-Type": "application/json",
@@ -108,9 +115,9 @@ export const Route = createFileRoute("/api/tts")({
           });
 
           if (!res.ok) {
-            const errText = await res.text();
+            await res.body?.cancel().catch(() => {});
             console.warn(`[aura] openai tts failed (${res.status})`);
-            return new Response(errText, { status: res.status });
+            return Response.json({ error: "Speech provider unavailable." }, { status: res.status });
           }
 
           return new Response(res.body, {

@@ -45,13 +45,13 @@ export type BrainPlan = {
 
 const share = (letters: string[], re: RegExp) => letters.filter(c => re.test(c)).length / Math.max(1, letters.length);
 
-export function brainLanguage(text: string): BrainPlan["language"] {
+export function brainLanguage(text: string, prediction?: ReturnType<typeof predictController>): BrainPlan["language"] {
   const letters = [...text].filter(c => /\p{L}/u.test(c));
   if (!letters.length) return { label: "unknown", source: "none", confidence: null };
   if (share(letters, /[\u0C00-\u0C7F]/) > 0.3) return { label: "telugu", source: "script", confidence: null };
   if (share(letters, /[\u0900-\u097F]/) > 0.3) return { label: "hindi", source: "script", confidence: null };
   if (share(letters, /\p{Script=Latin}/u) < 0.7) return { label: "other-script", source: "script", confidence: null };
-  const { language } = predictController(text);
+  const { language } = prediction ?? predictController(text);
   // Unfamiliar Latin text stays "unknown" — never silently assumed to be English.
   if (!language.accepted || language.label === "other") return { label: "unknown", source: "none", confidence: language.confidence };
   return { label: language.label, source: "controller", confidence: language.confidence };
@@ -76,7 +76,8 @@ const PURE_ARITHMETIC = /^[\s\d.,+\-*/×÷^%()=?]+$/;
 export function planTurn(input: BrainInput): BrainPlan {
   const query = input.query.trim();
   const reasons: string[] = [];
-  const language = brainLanguage(query);
+  const prediction = predictController(query);
+  const language = brainLanguage(query, prediction);
   const crisis = isCrisis(query);
   let intent: BrainPlan["intent"];
   if (crisis) intent = { label: "crisis", source: "safety", confidence: null };
@@ -86,7 +87,7 @@ export function planTurn(input: BrainInput): BrainPlan {
   else if (input.taskHint === "document") intent = { label: "document", source: "task", confidence: null };
   else if (query && PURE_ARITHMETIC.test(query) && /\d/.test(query)) intent = { label: "math", source: "request", confidence: null };
   else {
-    const c = predictController(query).intent;
+    const c = prediction.intent;
     if (c.accepted) intent = { label: c.label, source: "controller", confidence: c.confidence };
     else if (input.taskHint === "code") intent = { label: "code", source: "task", confidence: null };
     else intent = { label: "unknown", source: "none", confidence: c.confidence };

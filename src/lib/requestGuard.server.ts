@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /**
  * Request size guard for API routes. Oversized or invalid bodies are read as
  * an empty object, so handlers fall into their normal "missing input" path
@@ -46,3 +48,25 @@ export async function isAdminRequest(request: Request): Promise<boolean> {
     return false;
   }
 }
+
+/** Validate chat before compression, authentication or allowance accounting.
+ * Client history is conversation data, never a privileged system instruction.
+ */
+export const ChatRequest = z.object({
+  messages: z.array(z.object({
+    role: z.enum(["user", "assistant"]),
+    content: z.union([z.string().max(180000), z.array(z.discriminatedUnion("type", [
+      z.object({ type: z.literal("text"), text: z.string().max(180000) }),
+      z.object({ type: z.literal("image_url"), image_url: z.object({ url: z.string().max(8000000).refine(url => /^https:\/\//i.test(url) || /^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(url)) }) }),
+    ])).min(1).max(12)]),
+  })).min(1).max(200).refine(messages => messages.some(m => m.role === "user" && (typeof m.content === "string" ? m.content.trim().length > 0 : m.content.some(c => c.type === "image_url" || c.text.trim().length > 0))), "Message missing."),
+  mode: z.string().max(40).optional(), persona: z.string().max(100).optional(),
+  customInstructions: z.string().max(8000).optional(),
+  memories: z.array(z.string().max(4000)).max(200).optional(),
+  knowledge: z.array(z.object({ source: z.string().max(500).optional(), content: z.string().max(180000).optional() })).max(24).optional(),
+  grounding: z.boolean().optional(), incognito: z.boolean().optional(), voice: z.boolean().optional(),
+  stream: z.boolean().optional(), intelligentUI: z.boolean().optional(), thinking: z.boolean().optional(), appBuild: z.boolean().optional(),
+  auraModel: z.enum(["AURA Lite", "AURA Ultra", "AURA Flash"]).optional(),
+  projectId: z.string().uuid().optional(),
+  dataInput: z.object({ path: z.string().min(1).max(1000), name: z.string().min(1).max(200) }).optional(),
+});

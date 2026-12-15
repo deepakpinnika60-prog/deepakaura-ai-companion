@@ -65,7 +65,7 @@ describe("five chat foundations", () => {
     expect(contextualSearchQuery(question, [{ role: "user", content: "Tell me about my medical file" }, { role: "assistant", content: "Tata Motors" }, { role: "user", content: question }])).toBe(question);
   });
 });
-import { budgetContext } from "./chatFoundations";
+import { budgetContext, budgetHistory } from "./chatFoundations";
 describe("context budget", () => {
   it("keeps total dynamic context within budget and keeps short sections whole", () => {
     const out = budgetContext(["short memory", "a".repeat(30000), "b".repeat(30000)], 20000);
@@ -76,5 +76,21 @@ describe("context budget", () => {
     const line = "The user prefers Telugu answers with short examples.";
     const out = budgetContext([`x\n${line}`, `y\n${line}`]);
     expect(out.join("\n").split(line).length - 1).toBe(1);
+  });
+});
+
+
+describe("strict shared context bounds", () => {
+  it("counts trimming markers inside the limit even with many oversized sections", () => {
+    for (const budget of [0, 10, 100, 1000]) {
+      const out = budgetContext(Array.from({ length: 50 }, (_, i) => `${i}:` + "x".repeat(500)), budget);
+      expect(out.join("").length).toBeLessThanOrEqual(budget);
+    }
+  });
+  it("limits aggregate history while preserving the newest question", () => {
+    const messages = [{ role: "user", content: "a".repeat(100) }, { role: "assistant", content: "b".repeat(100) }, { role: "user", content: "new question" }];
+    const out = budgetHistory(messages, 50);
+    expect(out.reduce((sum, m) => sum + m.content.length, 0)).toBe(50);
+    expect(out.at(-1)?.content).toBe("new question");
   });
 });

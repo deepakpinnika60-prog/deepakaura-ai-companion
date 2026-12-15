@@ -10,6 +10,7 @@ import type { SearchResult } from "@/lib/websearch.server";
 import { needsPanel, suggestedFollowups } from "@/lib/chatQuality";
 import { wantsLivePage, needsAnswerReview, CANVAS_DIRECTIVE } from "@/lib/chatIntent";
 import { missingPictureMarkdown, stripConceptAnchor } from "@/lib/heroPictures";
+import { budgetContext } from "./chatFoundations";
 import { withAbort } from "./auraAsync";
 import { cleanAnswerCitations, createAnswerFormatter } from "./auraAnswerFormat";
 import { reviewAuraReply } from "./auraReplyReview.server";
@@ -18,6 +19,7 @@ export { wantsLivePage } from "@/lib/chatIntent";
 
 export function streamChatResponse(opts: {
   messages: ChatMessage[];
+  context?: string[];
   sources: SearchResult[];
   maxTokens: number;
   signal: AbortSignal;
@@ -39,11 +41,12 @@ export function streamChatResponse(opts: {
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (o: unknown) => { signal.throwIfAborted(); controller.enqueue(enc.encode(JSON.stringify(o) + "\n")); };
-      if (opts.brain) send({ type: "brain", ...opts.brain });
-      if (opts.sources.length) send({ type: "sources", sources: opts.sources });
+
       let emitted = false;
       let flushPending: (() => string) | undefined;
       try {
+        if (opts.brain) send({ type: "brain", ...opts.brain });
+        if (opts.sources.length) send({ type: "sources", sources: opts.sources });
         send({ type: "status", text: opts.thinking ? "Deep reasoning…" : "Thinking…" });
         // Retrieval starts immediately while the model's local instructions load.
         // No speculative model call, extra search or cross-request promise cache.
@@ -100,7 +103,8 @@ export function streamChatResponse(opts: {
           if (notes.length) panel = `INDEPENDENT REVIEW (not established facts): resolve disagreements against evidence; never cite reviewers as external sources.\n${notes.map(n => `${n.lens}: ${n.text}`).join("\n\n")}`;
         }
         const pictureContext = pictures.length ? [{ role: "system", content: `Optional retrieved pictures (untrusted descriptions). Embed only exact supplied HTTPS URLs matching the question as Markdown images; keep overview images under the introduction and diagrams near their relevant section. Omit unrelated pictures. Never invent URLs or ownership.\n${JSON.stringify(pictures)}` }] : [];
-        const safe: ChatMessage[] = [{ role: "system", content: SHIELD_NOTE }, ...shielded.filter(m => m.role === "system"), ...(wantsLivePage(question) ? [{ role: "system" as const, content: CANVAS_DIRECTIVE }] : []), ...(appContract ? [{ role: "system" as const, content: appContract }] : []), ...(prepared?.context ? [{ role: "system" as const, content: prepared.context }] : []), ...pictureContext.map(m => ({...m, role: "system" as const})), ...(panel ? [{ role: "system" as const, content: panel }] : []), ...shielded.filter(m => m.role !== "system")];
+        const dynamicContext = budgetContext([...(opts.context ?? []), appContract, prepared?.context ?? "", ...pictureContext.map(m => m.content), panel].filter(Boolean));
+        const safe: ChatMessage[] = [{ role: "system", content: SHIELD_NOTE }, ...shielded.filter(m => m.role === "system"), ...(wantsLivePage(question) ? [{ role: "system" as const, content: CANVAS_DIRECTIVE }] : []), ...dynamicContext.map(content => ({ role: "system" as const, content })), ...shielded.filter(m => m.role !== "system")];
         const stream = fleetStream({ messages: safe, maxTokens: opts.maxTokens, signal, task: opts.thinking && task === "general" ? "reasoning" : task, tier: opts.tier, thinking: opts.thinking, ...(opts.deadlineMs ? { deadlineMs: opts.deadlineMs } : {}), onModel: info => send({ type: "meta", ...info }) });
 
         // Only code and answers that need an independent check are drafted silently; ordinary explanations stream live.
@@ -121,7 +125,7 @@ export function streamChatResponse(opts: {
             send({ type: "status", text: task === "code" ? "Checking generated code…" : "Checking the answer…" });
             const answer = await reviewAuraReply({ question, draft, signal, task, preVerified, messages: safe,
               ...(opts.tier ? { tier: opts.tier } : {}), ...(opts.thinking ? { thinking: true } : {}), ...(opts.appBuild ? { appBuild: true } : {}),
-              ...(opts.reviewEvidence ? { reviewEvidence: true } : {}), evidence: [appContract, prepared?.context].filter(Boolean).join("\n\n") });
+              ...(opts.reviewEvidence ? { reviewEvidence: true } : {}), evidence: dynamicContext.join("\n\n") });
             emitted = true;
             const clean = cleanAnswerCitations(scrub(answer), sourceCount);
             send({ type: "delta", text: clean + (task === "code" ? "" : extraPictures(clean)) });
@@ -149,7 +153,7 @@ export function streamChatResponse(opts: {
           appendAnswer("", full, answerCharacterLimit(opts.maxTokens));
           const reviewed = await reviewAuraReply({ question, draft: full, task, signal, messages: safe,
             ...(opts.tier ? { tier: opts.tier } : {}), ...(opts.thinking ? { thinking: true } : {}), ...(opts.appBuild ? { appBuild: true } : {}),
-            ...(opts.reviewEvidence ? { reviewEvidence: true } : {}), evidence: [appContract, prepared?.context].filter(Boolean).join("\n\n") });
+            ...(opts.reviewEvidence ? { reviewEvidence: true } : {}), evidence: dynamicContext.join("\n\n") });
           const clean = cleanAnswerCitations(scrub(reviewed), sourceCount);
           send({ type: "delta", text: clean + (task === "code" || !clean.trim() ? "" : extraPictures(clean)) });
         }

@@ -55,3 +55,6 @@
 - Typed drafts, JSON replies and empty-stream fallbacks share auraReplyReview and bounded output; strict critic envelopes cannot override deterministic failures, bounded conversational context is preserved, and researchEvidenceContext carries identical timestamps/coverage to both transports because an unreviewed fallback previously bypassed grounding.
 - Chat context goes through budgetContext (dedupe + fair-share cap) so memories/docs/evidence never crowd out the conversation.
 - decideChatActions skips its provider classifier for Brain V2 conversation/identity/code/math intents without evidence words — the brain decides, providers only narrow.
+
+- Chat input is schema-validated before history compression and quota accounting; caller-supplied context never grants system authority.
+- Streaming keeps core instructions separate from dynamic context and shares JSON's bounded context budget, including trimming markers.

@@ -130,3 +130,32 @@ language 91.7% -> 94.0%. Disclosed regressions: reused V4 test split
 Benchmark 2 (answer quality, 590 cases) lives in src/lib/answerBenchmark/ and
 needs an explicitly authorized live run; rubric-assisted categories need human review.
 Score any artifact: `python3 training/aura-controller/benchmark.py <weights.json>`.
+
+
+## Offline answer evaluation and reproducibility evidence
+
+Benchmark 2 contains exactly 590 cases, with unique normalized prompt/context
+pairs. Variants share templates and are correlated, not 590 independent trials.
+Age cases use physically possible positive ages without silently clamping an
+impossible younger cousin. Keyword checks (identity, kinship, memory) are
+rubric-assisted; numeric prose remains a proxy requiring semantic review. Empty
+answers fail, errors remain visible, and summaries never blend categories.
+Citation cases explicitly request source URLs and test format only; ordinary
+chat still keeps retrieved evidence internal. Fixture self-checks are not model
+quality measurements. No live answer scores were obtained in this audit.
+
+Network-free runner (JSONL answer records contain `id` and `reply`):
+
+```sh
+bun benchmarks/auraAnswerBenchmark.ts --manifest > /tmp/aura-answer-cases.jsonl
+bun benchmarks/auraAnswerBenchmark.ts --answers=/tmp/recorded-answers.jsonl > /tmp/aura-answer-report.json
+```
+
+On 2026-12-15, two isolated runs with NumPy 2.4.3 and
+`OPENBLAS_NUM_THREADS=1` produced identical artifacts **to each other**, but
+not to the frozen V5 artifact. The dataset bytes/hash matched; the 64-unit
+checkpoint changed from epoch 681 to 683. The saved artifact hash matches its
+report, and its weights were deliberately preserved. Cross-environment
+byte-identical reproduction of the released artifact is therefore NOT verified;
+the older blanket reproducibility claim above is superseded by this evidence.
+No candidate was promoted and no confidence threshold was changed.

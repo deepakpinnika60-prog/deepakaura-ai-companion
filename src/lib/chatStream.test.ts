@@ -310,3 +310,26 @@ describe("chat pipeline preflight", () => {
     expect(fallback).not.toHaveBeenCalled();
   });
 });
+
+describe("stream lifecycle cancellation", () => {
+  it("handles a request already cancelled before the initial brain event", async () => {
+    const controller = new AbortController(); controller.abort();
+    const fallback = vi.fn(async () => "never");
+    const response = streamChatResponse({ messages: [{ role: "user", content: "Explain seasons" }], sources: [], maxTokens: 100, signal: controller.signal, brain: { v: 2 }, fallback });
+    expect(await response.text()).toBe("");
+    expect(fallback).not.toHaveBeenCalled();
+  });
+  it("cancels pending preparation without invoking the provider or fallback", async () => {
+    const controller = new AbortController();
+    let began!: () => void;
+    const ready = new Promise<void>(resolve => { began = resolve; });
+    const fallback = vi.fn(async () => "never");
+    const response = streamChatResponse({ messages: [{ role: "user", content: "Explain seasons" }], sources: [], maxTokens: 100, signal: controller.signal, fallback, prepare: async () => { began(); return new Promise(() => {}); } });
+    const text = response.text(); await ready; controller.abort();
+    const result = await text;
+    expect(result).not.toContain('"type":"done"');
+    expect(result).not.toContain('"type":"delta"');
+    expect(mocks.calls).toHaveLength(0);
+    expect(fallback).not.toHaveBeenCalled();
+  });
+});

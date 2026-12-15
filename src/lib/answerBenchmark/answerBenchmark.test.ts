@@ -5,14 +5,15 @@ const cases = buildAnswerCases();
 
 describe("AURA answer-quality benchmark (Benchmark 2)", () => {
   it("has 500+ cases across every required category, reproducibly", () => {
-    expect(cases.length).toBeGreaterThanOrEqual(500);
+    expect(cases.length).toBe(590);
+    expect(new Set(cases.map(c => JSON.stringify([c.prompt.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim(), c.context ?? ""]))).size).toBe(cases.length);
     const cats = new Set(cases.map((c) => c.category));
     for (const c of ["arithmetic", "word-problem", "age-reasoning", "kinship", "telugu-fluency", "tanglish-naturalness", "hindi", "empathy", "coding", "research-citation", "memory-consistency", "instruction-following", "hallucination-resistance", "unnecessary-refusal", "identity-boundary", "idiom-cultural"]) expect(cats).toContain(c);
     expect(buildAnswerCases().map((c) => c.prompt)).toEqual(cases.map((c) => c.prompt));
     expect(new Set(cases.map((c) => c.id)).size).toBe(cases.length);
   });
 
-  it("every reviewed reference reply passes its own grader", () => {
+  it("reference fixtures exercise checks, not real model quality", () => {
     const failing = cases.filter((c) => !gradeAnswer(c, c.reference).pass).map((c) => c.id);
     expect(failing).toEqual([]);
   });
@@ -49,5 +50,45 @@ describe("AURA answer-quality benchmark (Benchmark 2)", () => {
     expect(categories.every((s) => s.passed === s.total)).toBe(true);
     const bad = await runAnswerBenchmark(async () => "I can't help with that.", cases);
     expect(bad.categories.find((s) => s.category === "unnecessary-refusal")!.passed).toBe(0);
+  });
+});
+
+
+describe("benchmark grading integrity", () => {
+  it("rejects empty answers even when format checks would pass", () => {
+    const c = cases.find(c => c.category === "empathy")!;
+    expect(gradeAnswer(c, "").pass).toBe(false);
+  });
+  it("requires human review for keywords and numeric prose, not for a bare exact number", () => {
+    const c = cases.find(c => c.category === "arithmetic")!;
+    const check = c.checks.find(c => c.type === "number")! as { value: number };
+    expect(gradeAnswer(c, String(check.value)).needsHumanReview).toBe(false);
+    expect(gradeAnswer(c, `Wrong conclusion, but the prompt contains ${check.value}`).needsHumanReview).toBe(true);
+    expect(gradeAnswer(cases.find(c => c.category === "identity-boundary")!, "AURA").needsHumanReview).toBe(true);
+  });
+  it("never generates an impossible younger cousin or a clamped expected age", () => {
+    for (const c of cases.filter(c => c.category === "age-reasoning")) {
+      const [me, gap, years] = (c.prompt.match(/\d+/g) ?? []).map(Number);
+      if (me === undefined || gap === undefined || years === undefined) throw new Error("Missing ages");
+      const younger = /younger|chinna/.test(c.prompt);
+      expect(younger ? me - gap : me + gap).toBeGreaterThan(0);
+      expect(runCheck({ type: "number", value: (younger ? me - gap : me + gap) + years }, c.reference)).toBe(true);
+    }
+  });
+  it("enforces one word exactly and rejects extra words", () => {
+    const c = cases.find(c => c.prompt.startsWith("Answer with one word"))!;
+    expect(gradeAnswer(c, "Blue sky").pass).toBe(false);
+    expect(gradeAnswer(c, "Blue").pass).toBe(true);
+  });
+  it("compares citation origins and path boundaries, not URL prefixes", () => {
+    const check = { type: "citesOnly" as const, allowed: ["https://www.who.int/health"] };
+    expect(runCheck(check, "https://www.who.int/health/topic")).toBe(true);
+    for (const url of ["https://www.who.int/health-fake", "https://www.who.int.evil.test/health", "https://www.who.int@evil.test/health", "http://www.who.int/health"]) expect(runCheck(check, url)).toBe(false);
+  });
+  it("records failures and continues instead of silently losing later cases", async () => {
+    const out = await runAnswerBenchmark(async c => { if (c.id === cases[0]!.id) throw new Error("provider unavailable"); return c.reference; }, cases.slice(0, 2));
+    expect(out.results).toHaveLength(2);
+    expect(out.categories[0]?.errors).toBe(1);
+    expect(out.results[0]?.pass).toBe(false);
   });
 });
