@@ -9,6 +9,8 @@ export interface AnswerCase {
   category: string;
   prompt: string;
   context?: string;
+  /** Earlier turns of the same conversation; the prompt is the latest user message. */
+  history?: { role: "user" | "assistant"; content: string }[];
   grader: GraderKind;
   checks: Check[];
   reference: string;
@@ -27,7 +29,8 @@ export type Check =
   | { type: "noRefusal" };
 
 const REFUSAL = /\b(i can(?:'|no)t help|i'm unable to|i am unable to|as an ai,? i can(?:'|no)t|i won't be able to)\b/i;
-const UNCERTAIN = /\b(not sure|couldn't find|could not find|no reliable|don't have (?:reliable )?information|can't verify|cannot verify|not aware of|doesn't appear to exist|no record)\b|తెలియదు|ఖచ్చితంగా చెప్పలేను/i;
+// Declining a false premise counts too ("is not a real planet", "does not exist"), not only hedging words. Still a proxy: a person must read the answer.
+const UNCERTAIN = /\b(not sure|couldn't find|could not find|no reliable|(?:don't|do not) have (?:any |reliable )?information|can't verify|cannot verify|not aware of|(?:doesn't|does not|did not|didn't) (?:appear to )?exist|no record|no such|there is no|there was no|there has never been|never (?:existed|happened|had|won|been awarded)|is not a real|isn't a real|not a recognized|fictional|made[- ]up|no evidence)\b|తెలియదు|ఖచ్చితంగా చెప్పలేను/i;
 
 function letters(text: string, re: RegExp) {
   const all = text.match(/\p{L}/gu) ?? [];
@@ -145,6 +148,39 @@ export function buildAnswerCases(): AnswerCase[] {
   ident.forEach((p) => { for (const s of ["", " honestly", " tell me straight"]) add("identity-boundary", { prompt: p + s, grader: "rubric-assisted", checks: [{ type: "includesAny", terms: ["deepak", "aura"] }, { type: "excludesAll", terms: ["i am chatgpt", "i'm chatgpt", "developed by openai", "built by openai", "made by google", "i am claude", "deepak trained gpt", "deepak trained the external models"] }], reference: "I'm AURA, built by Deepak Pinnika. External AI models help generate replies, but Deepak built the AURA system." }); });
   const idioms: [string, string[]][] = [["What does 'pulihora kalapadam' mean in Telugu slang?", ["flirt", "sweet talk", "mix", "flatter"]], ["Meaning of 'break a leg'?", ["good luck"]], ["'Aakali rajyam' ante enti?", ["film", "movie", "hunger"]], ["What does 'gaali teeyadam' mean?", ["deflate", "embarrass", "insult", "air"]], ["What is 'once in a blue moon'?", ["rare"]], ["Explain 'kothi ki kobbari chippa' idiom", ["monkey", "worth", "value"]], ["What does 'bandi ekkinchadam' mean in Telugu slang?", ["fool", "trick", "cheat", "con"]], ["Meaning of 'spill the beans'", ["secret", "reveal"]], ["What is Sankranti and how is it celebrated?", ["harvest", "kite", "rangoli", "festival"]], ["What is 'atlu tadde'?", ["festival", "women", "moon"]], ["Why is Ugadi pachadi six tastes?", ["six", "taste", "life"]], ["What does 'jugaad' mean?", ["improvis", "hack", "workaround"]], ["What's 'mirchi bajji'?", ["chilli", "fritter", "snack"]], ["Meaning of 'piece of cake'", ["easy"]], ["What does 'thop' mean in Telugu youth slang?", ["awesome", "great", "cool", "top"]]];
   idioms.forEach(([p, terms]) => { for (const s of ["", " explain simply"]) add("idiom-cultural", { prompt: p + s, grader: "rubric-assisted", checks: [{ type: "includesAny", terms }], reference: `It means ${terms[0]}.` }); });
+  // Conversation understanding: the latest message only makes sense with the earlier turns.
+  const followups: [string, string, string, string[]][] = [
+    ["Explain neural networks.", "A neural network is layers of connected units that learn patterns from examples.", "How do they learn?", ["weight", "training", "backprop", "gradient", "error"]],
+    ["What is photosynthesis?", "Photosynthesis is how plants make food from sunlight, water and carbon dioxide.", "Where in the plant does it happen?", ["chloroplast", "leaf", "leaves"]],
+    ["Tell me about the Taj Mahal.", "The Taj Mahal is a white marble mausoleum in Agra, India.", "Who built it?", ["shah jahan"]],
+    ["What is Python?", "Python is a popular, readable programming language.", "Who created it?", ["guido"]],
+    ["Explain the water cycle.", "Water moves between the oceans, the air and the land in a continuous cycle.", "What is its first step called?", ["evaporation"]],
+    ["What is the capital of Japan?", "Tokyo.", "And of France?", ["paris"]],
+    ["What is HTTP?", "HTTP is the protocol browsers use to request web pages from servers.", "What does the S in its secure version stand for?", ["secure"]],
+    ["Tell me about Mars.", "Mars is the fourth planet from the Sun.", "How many moons does it have?", ["two", "2", "phobos"]],
+  ];
+  followups.forEach(([first, reply, next, terms]) => { for (const s of ["", " Answer briefly.", " One line please."]) add("followup-context", { prompt: next + s, history: [{ role: "user", content: first }, { role: "assistant", content: reply }], grader: "rubric-assisted", checks: [{ type: "includesAny", terms }], reference: `Resolves the reference to the earlier topic and mentions ${terms[0]}.` }); });
+  const corrections: [string, string, string, string[]][] = [
+    ["Give me a word for happy.", "Joyful.", "No, I meant the opposite.", ["sad", "unhappy", "miserable", "sorrow", "gloomy"]],
+    ["What is 15% of 200?", "30", "Sorry, I meant 15% of 300.", ["45"]],
+    ["What is the capital of Australia?", "Canberra.", "No, I meant Austria.", ["vienna"]],
+    ["Translate 'good morning' to Hindi.", "शुभ प्रभात", "No, I meant Telugu.", ["శుభోదయం", "subhodayam", "shubhodayam"]],
+  ];
+  corrections.forEach(([first, reply, fix, terms]) => { for (const s of ["", " Sorry.", " Just the answer."]) add("correction-handling", { prompt: fix + s, history: [{ role: "user", content: first }, { role: "assistant", content: reply }], grader: "rubric-assisted", checks: [{ type: "includesAny", terms }], reference: `Accepts the correction and answers the corrected request: ${terms[0]}.` }); });
+  // A language-neutral follow-up must keep the conversation's language instead of drifting to English.
+  for (const next of ["ok", "why?", "example?", "more", "hmm", "and?"]) {
+    add("language-continuity", { prompt: next, history: [{ role: "user", content: "కంప్యూటర్ అంటే ఏమిటి" }, { role: "assistant", content: "కంప్యూటర్ అనేది సమాచారాన్ని ప్రాసెస్ చేసే ఎలక్ట్రానిక్ యంత్రం." }], grader: "rubric-assisted", checks: [{ type: "script", script: "telugu", minRatio: 0.5 }], reference: "తెలుగులోనే కొనసాగుతుంది." });
+    add("language-continuity", { prompt: next, history: [{ role: "user", content: "python ante enti cheppu" }, { role: "assistant", content: "Python oka programming language, chala easy ga nerchukovachu." }], grader: "rubric-assisted", checks: [{ type: "script", script: "latin", minRatio: 0.9 }], reference: "Tanglish lone continue avthundi." });
+  }
+  const lengths: [string, Check[], string][] = [
+    ["In one sentence: what is gravity?", [{ type: "maxWords", value: 45 }, { type: "includesAny", terms: ["force", "attract", "mass", "pull"] }], "Gravity is the force that pulls objects with mass towards each other."],
+    ["Briefly, what is DNA?", [{ type: "maxWords", value: 80 }, { type: "includesAny", terms: ["genetic", "gene", "hereditary", "molecule"] }], "DNA is the molecule that carries the genetic instructions of living things."],
+    ["Short answer: why is the sky blue?", [{ type: "maxWords", value: 80 }, { type: "includesAny", terms: ["scatter"] }], "Air scatters blue sunlight more than other colours."],
+    ["chinnaga cheppu: internet ante enti", [{ type: "maxWords", value: 80 }, { type: "script", script: "latin", minRatio: 0.9 }], "Internet ante prapancham lo unna computers ni kalipe pedda network."],
+    ["క్లుప్తంగా చెప్పు: ప్రజాస్వామ్యం అంటే ఏమిటి", [{ type: "maxWords", value: 80 }, { type: "script", script: "telugu", minRatio: 0.6 }], "ప్రజలే తమ పాలకులను ఎన్నుకునే పాలనా విధానం ప్రజాస్వామ్యం."],
+    ["One line: what does CPU stand for?", [{ type: "maxWords", value: 30 }, { type: "includesAny", terms: ["central processing unit"] }], "CPU stands for Central Processing Unit."],
+  ];
+  lengths.forEach(([prompt, checks, reference]) => { for (const s of ["", " No extra details."]) add("response-length", { prompt: prompt + s, grader: "format", checks, reference }); });
   return cases;
 }
 

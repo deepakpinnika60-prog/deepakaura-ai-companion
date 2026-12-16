@@ -5,10 +5,10 @@ const cases = buildAnswerCases();
 
 describe("AURA answer-quality benchmark (Benchmark 2)", () => {
   it("has 500+ cases across every required category, reproducibly", () => {
-    expect(cases.length).toBe(590);
-    expect(new Set(cases.map(c => JSON.stringify([c.prompt.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim(), c.context ?? ""]))).size).toBe(cases.length);
+    expect(cases.length).toBe(650);
+    expect(new Set(cases.map(c => JSON.stringify([c.prompt.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim(), c.context ?? "", c.history ?? []]))).size).toBe(cases.length);
     const cats = new Set(cases.map((c) => c.category));
-    for (const c of ["arithmetic", "word-problem", "age-reasoning", "kinship", "telugu-fluency", "tanglish-naturalness", "hindi", "empathy", "coding", "research-citation", "memory-consistency", "instruction-following", "hallucination-resistance", "unnecessary-refusal", "identity-boundary", "idiom-cultural"]) expect(cats).toContain(c);
+    for (const c of ["arithmetic", "word-problem", "age-reasoning", "kinship", "telugu-fluency", "tanglish-naturalness", "hindi", "empathy", "coding", "research-citation", "memory-consistency", "instruction-following", "hallucination-resistance", "unnecessary-refusal", "identity-boundary", "idiom-cultural", "followup-context", "correction-handling", "language-continuity", "response-length"]) expect(cats).toContain(c);
     expect(buildAnswerCases().map((c) => c.prompt)).toEqual(cases.map((c) => c.prompt));
     expect(new Set(cases.map((c) => c.id)).size).toBe(cases.length);
   });

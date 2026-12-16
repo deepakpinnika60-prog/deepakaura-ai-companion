@@ -24,6 +24,29 @@ export function replyLanguage(text: string): string {
   return "the same language the user wrote in";
 }
 
+/** A message decides its own reply language unless it is language-neutral: no letters, or one or two Latin words that carry no detectable language. */
+function hasLanguageSignal(text: string): boolean {
+  if (!replyLanguage(text).startsWith("the same language")) return true;
+  return (text.match(/\p{L}+/gu) ?? []).length >= 3;
+}
+
+/**
+ * Reply language for a turn inside a conversation. The latest message still decides whenever it
+ * carries a signal; only a neutral follow-up ("ok", "why?", "2+2?") keeps the language of the
+ * user's recent turns instead of drifting to English. One-off translation requests are not a
+ * standing language choice, and assistant text or memory never decides.
+ */
+export function conversationReplyLanguage(latest: string, earlierUserTurns: string[] = []): string {
+  const own = replyLanguage(latest);
+  if (hasLanguageSignal(latest)) return own;
+  for (const previous of earlierUserTurns.slice(-3).reverse()) {
+    if (/\btranslat/i.test(previous) || !hasLanguageSignal(previous)) continue;
+    const inherited = replyLanguage(previous);
+    return inherited.startsWith("the same language") ? own : inherited;
+  }
+  return own;
+}
+
 export function languageLock(text: string): string {
   return `Language preference: ${replyLanguage(text)}. Honor explicit language requests and preserve natural code-mixing. Earlier memory must not override the user's current language.`;
 }

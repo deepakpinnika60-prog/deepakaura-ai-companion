@@ -13,10 +13,13 @@ const limit = Math.min(60, Math.max(1, Number(arg("limit") ?? 20)));
 const token = process.env["AURA_EVAL_TOKEN"];
 
 // Round-robin over categories that need a generated answer (no supplied context, no local calculator).
-const ORDER = ["telugu-fluency", "coding", "tanglish-naturalness", "word-problem", "hallucination-resistance", "instruction-following", "empathy", "age-reasoning", "hindi", "kinship", "unnecessary-refusal", "identity-boundary", "idiom-cultural"];
+const ORDER = ["telugu-fluency", "coding", "tanglish-naturalness", "word-problem", "hallucination-resistance", "instruction-following", "empathy", "age-reasoning", "hindi", "kinship", "unnecessary-refusal", "identity-boundary", "idiom-cultural", "followup-context", "correction-handling", "language-continuity", "response-length"];
 const pools = ORDER.map((category) => buildAnswerCases().filter((c) => c.category === category && !c.context));
 const sample: AnswerCase[] = [];
-for (let round = 0; sample.length < limit && pools.some((p) => p[round]); round++) for (const pool of pools) { const c = pool[round]; if (c && sample.length < limit) sample.push(c); }
+// --ids=a,b,c pins exact cases so a before/after comparison asks the same questions.
+const ids = arg("ids")?.split(",").map((s) => s.trim()).filter(Boolean);
+if (ids?.length) for (const id of ids.slice(0, limit)) { const c = buildAnswerCases().find((x) => x.id === id); if (!c) throw new Error(`Unknown case ${id}`); sample.push(c); }
+else for (let round = 0; sample.length < limit && pools.some((p) => p[round]); round++) for (const pool of pools) { const c = pool[round]; if (c && sample.length < limit) sample.push(c); }
 
 type Row = { id: string; category: string; grader: string; prompt: string; status: number; served: boolean; reply: string; provider: string | null; model: string | null; ms: number; autoPass: boolean | null; failed: string[]; needsHumanReview: boolean };
 const rows: Row[] = [];
@@ -27,7 +30,7 @@ for (const c of sample) {
     const res = await fetch(`${base}/api/jarvis-chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify({ messages: [{ role: "user", content: c.prompt }], grounding: false }),
+      body: JSON.stringify({ messages: [...(c.history ?? []), { role: "user", content: c.prompt }], grounding: false }),
       signal: AbortSignal.timeout(90_000),
     });
     status = res.status;

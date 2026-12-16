@@ -63,3 +63,7 @@
 - Every daily allowance goes through usage.server (atomic consume_usage) and fails closed with 503; speech and helper routes use consumeCeiling and give the use back when no provider produced output.
 - E-mailed codes are hashed challenges in aura_otp_challenges checked by service-only SQL functions (attempt count, expiry, single use, hourly send cap); the ticket is only the challenge id — stateless signed tickets allowed unlimited guessing.
 
+- Typed reply language comes from conversationReplyLanguage: the latest message decides, and only a language-neutral follow-up inherits the user's recent turns; spoken turns omit the directive — short follow-ups drifted to English and a transcript's script is not the spoken language.
+- checkMath accepts results rounded or cut to the shown decimals, ratios written as percentages and thousands separators, and skips right-hand sides that are expressions — false alarms replaced correct answers with "couldn't verify".
+- JSON chat replies take the turn plan's provider task, the shielded conversation and the identity scrub exactly as streaming does (auraChatTransportParity.test.ts) — the two transports answered with different models and leaked provider names.
+- Benchmark "uncertain" check counts declining a false premise; multi-turn cases carry `history` and are sent as real earlier turns by auraServedAnswers.

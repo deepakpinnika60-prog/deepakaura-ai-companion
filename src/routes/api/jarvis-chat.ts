@@ -201,7 +201,8 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         // App builds (My Apps, or a build request in chat) get the expert app-developer brief.
         const appBuild = !body.voice && (body.appBuild === true || wantsLivePage(query));
         if (appBuild) core.push(APP_BUILDER_DIRECTIVE + (isGameRequest(query) ? "\nThis request is a GAME: follow the GAMES rules strictly." : ""));
-        const sections = [answerDirective(query), ...(!body.voice && wantsLivePage(query) ? [CANVAS_DIRECTIVE] : []), `Current UTC date: ${new Date().toISOString().slice(0,10)}. Do not call older releases current without checking the evidence.`];
+        const earlierUserTurns = history.slice(0, -1).flatMap((m) => (m.role === "user" && typeof m.content === "string" ? [m.content] : []));
+        const sections = [answerDirective(query, { earlier: earlierUserTurns, voice: body.voice === true }), ...(!body.voice && wantsLivePage(query) ? [CANVAS_DIRECTIVE] : []), `Current UTC date: ${new Date().toISOString().slice(0,10)}. Do not call older releases current without checking the evidence.`];
         if (selectedProjectContext) sections.push(selectedProjectContext);
         if (typeof body.customInstructions === "string" && body.customInstructions.trim()) sections.push(`USER CUSTOM INSTRUCTIONS (follow these preferences):\n${body.customInstructions.slice(0, 2000)}`);
 
@@ -265,6 +266,8 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
           { role: "system", content: composeChatPrompt(core, sections) },
           ...history,
         ];
+        // One turn plan decides the model ladder for both transports (deep thinking lifts plain chat to reasoning).
+        const generationTask = body.thinking && plan.providerTask === "general" ? "reasoning" as const : plan.providerTask;
 
         // Hosted services only. No self-hosted GPU or ephemeral tunnel dependency.
         const { routeChatCompletion, OmniRouteError } = await import(
@@ -322,14 +325,18 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             },
             fallback: async (messages, signal) => hasImage
               ? (await routeChatCompletion({ messages, signal, tier: "vision", routeKey: "chat:vision", maxTokens: 8192, continueOnTruncation: true })).content
-              : (await (await import("@/lib/auraTextCompletion.server")).completeAuraText({ messages, signal, tier: paidPlan ? "ultra" : "lite", maxTokens: appBuild ? 24000 : 4096, appBuild })).content,
+              : (await (await import("@/lib/auraTextCompletion.server")).completeAuraText({ messages, signal, tier: paidPlan ? "ultra" : "lite", maxTokens: appBuild ? 24000 : 4096, appBuild, task: generationTask, ...(body.thinking ? { thinking: true } : {}) })).content,
           });
         }
         try {
+          // Same provider-bound view as streaming: private values in the conversation are masked and
+          // the safety note leads; retrieved context in the system prompt stays exact for quoting.
+          const [{ shield, SHIELD_NOTE }, { stripConceptAnchor }, { scrub }] = await Promise.all([import("@/lib/auraShield.server"), import("@/lib/heroPictures"), import("@/lib/bujjiCore.server")]);
+          const safeMessages: ChatMessage[] = [{ role: "system", content: SHIELD_NOTE }, ...fullMessages.map((m) => (m.role !== "system" && typeof m.content === "string" ? { ...m, content: shield(stripConceptAnchor(m.content)) } : m))];
           // Text replies use the same tier-isolated Fleet as streaming; the
           // legacy vision transport remains only for actual image inputs.
           const result = hasImage ? await routeChatCompletion({
-            messages: fullMessages,
+            messages: safeMessages,
             signal: request.signal,
             tier: hasImage ? "vision" : "text",
             routeKey: hasImage ? "chat:vision" : "chat",
@@ -337,13 +344,14 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             continueOnTruncation: !body.voice,
           }) : await (async () => {
             const { completeAuraText } = await import("@/lib/auraTextCompletion.server");
-            return completeAuraText({ messages: fullMessages, signal: request.signal, tier: paidPlan ? "ultra" : "lite", appBuild, maxTokens: body.voice ? 600 : appBuild ? 24000 : 4096 });
+            return completeAuraText({ messages: safeMessages, signal: request.signal, tier: paidPlan ? "ultra" : "lite", appBuild, task: generationTask, ...(body.thinking ? { thinking: true } : {}), maxTokens: body.voice ? 600 : appBuild ? 24000 : 4096 });
           })();
           let content = result.content;
           const { reviewAuraReply } = await import("@/lib/auraReplyReview.server");
           content = await reviewAuraReply({ question: query, draft: content, task: appBuild ? "code" : plan.providerTask,
-            signal: request.signal, tier: paidPlan ? "ultra" : "lite", appBuild, thinking: body.thinking === true, messages: fullMessages,
+            signal: request.signal, tier: paidPlan ? "ultra" : "lite", appBuild, thinking: body.thinking === true, messages: safeMessages,
             reviewEvidence: toolDecision.research, evidence: toolDecision.research && !sources.length && !publicData ? "" : sections.join("\n\n") });
+          content = scrub(content);
           return new Response(
             JSON.stringify({
               reply: result.truncated ? `${cleanAnswerCitations(content, sources.length)}\n\n_(Reply was cut off — ask me to continue.)_` : cleanAnswerCitations(content, sources.length),
