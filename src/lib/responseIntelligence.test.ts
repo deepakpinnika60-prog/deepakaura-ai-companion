@@ -101,3 +101,12 @@ describe("answer benchmark covers conversation understanding", () => {
     expect(gradeAnswer(telugu, "సరే, ఇంకా ఏమైనా కావాలంటే అడగండి.").pass).toBe(true);
   });
 });
+
+describe("fallback wording follows the conversation language", () => {
+  it("keeps Telugu and Tanglish for a short follow-up and English otherwise", async () => {
+    const { unverifiedResearchReply } = await import("./chatQuality");
+    expect(unverifiedResearchReply("why?", ["కంప్యూటర్ అంటే ఏమిటి"])).toMatch(/[\u0C00-\u0C7F]/);
+    expect(unverifiedResearchReply("ok", ["python ante enti cheppu"])).toMatch(/cheyalekapoyanu/);
+    expect(unverifiedResearchReply("why?")).toMatch(/^I couldn't/);
+  });
+});

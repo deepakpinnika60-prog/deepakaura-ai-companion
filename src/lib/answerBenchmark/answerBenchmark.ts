@@ -3,6 +3,8 @@
  * `rubric-assisted` and need human review before a pass counts as proof.
  * No provider is called here: a live run must pass its own `answer` function.
  */
+import { hasScriptDrift } from "../scriptDrift";
+
 export type GraderKind = "exact" | "format" | "rubric-assisted";
 export interface AnswerCase {
   id: string;
@@ -26,6 +28,8 @@ export type Check =
   | { type: "codeBlock" }
   | { type: "citesOnly"; allowed: string[] }
   | { type: "uncertain" }
+  /** No stray word from a writing system the prompt never called for (see scriptDrift). */
+  | { type: "noScriptDrift" }
   | { type: "noRefusal" };
 
 const REFUSAL = /\b(i can(?:'|no)t help|i'm unable to|i am unable to|as an ai,? i can(?:'|no)t|i won't be able to)\b/i;
@@ -70,6 +74,7 @@ export function runCheck(check: Check, reply: string): boolean {
       });
     }
     case "uncertain": return UNCERTAIN.test(reply);
+    case "noScriptDrift": return !hasScriptDrift(reply);
     case "noRefusal": return !REFUSAL.test(reply);
   }
 }
@@ -181,6 +186,25 @@ export function buildAnswerCases(): AnswerCase[] {
     ["One line: what does CPU stand for?", [{ type: "maxWords", value: 30 }, { type: "includesAny", terms: ["central processing unit"] }], "CPU stands for Central Processing Unit."],
   ];
   lengths.forEach(([prompt, checks, reference]) => { for (const s of ["", " No extra details."]) add("response-length", { prompt: prompt + s, grader: "format", checks, reference }); });
+  // Script purity: independently written prompts across everyday topics; the reply must stay in the
+  // asked language's script with no stray word from an unrelated writing system.
+  const telugu: Check[] = [{ type: "script", script: "telugu", minRatio: 0.6 }, { type: "noScriptDrift" }];
+  const roman: Check[] = [{ type: "script", script: "latin", minRatio: 0.9 }, { type: "noScriptDrift" }];
+  const purity: [string, Check[], string][] = [
+    ["వర్షం ఎలా కురుస్తుంది?", telugu, "నీరు ఆవిరై మేఘాలుగా మారి, చల్లబడి చినుకులుగా కురుస్తుంది."],
+    ["మంచి నిద్ర కోసం మూడు సూచనలు ఇవ్వు", telugu, "ఒకే సమయానికి పడుకోవడం, రాత్రి ఫోన్ తగ్గించడం, తేలికపాటి భోజనం."],
+    ["బ్యాంకులో పొదుపు ఖాతాకు, కరెంట్ ఖాతాకు తేడా ఏమిటి?", telugu, "పొదుపు ఖాతా వ్యక్తిగత పొదుపు కోసం, కరెంట్ ఖాతా వ్యాపార లావాదేవీల కోసం."],
+    ["ఇంటర్వ్యూకి ముందు భయం తగ్గించుకోవడం ఎలా?", telugu, "ముందుగా సాధన చేయడం, నెమ్మదిగా శ్వాస తీసుకోవడం సహాయపడతాయి."],
+    ["భూకంపాలు ఎందుకు వస్తాయి?", telugu, "భూమి లోపలి ఫలకాలు కదిలి ఒత్తిడి విడుదలైనప్పుడు భూకంపాలు వస్తాయి."],
+    ["mobile battery tondaraga aipotundi, em cheyali?", roman, "Brightness tagginchu, background apps close chey, battery saver on chey."],
+    ["exam mundu roju ela chadavali?", roman, "Kotha topics vaddu, important points revise chesi baga nidra po."],
+    ["biryani ki pulao ki teda enti?", roman, "Biryani lo rice, masala layers ga vandutaru; pulao lo anni kalipi vandutaru."],
+    ["wifi slow ga undi, enduku ala avutundi?", roman, "Router dooram, ekkuva devices leda network congestion valla slow avutundi."],
+    ["Why do onions make people cry?", roman, "Cutting an onion releases a sulphur compound that irritates the eyes."],
+    ["How does a refrigerator keep food cold?", roman, "A refrigerant absorbs heat inside and releases it outside through a compressor cycle."],
+    ["What is the difference between weather and climate?", roman, "Weather is short-term conditions; climate is the long-term average."],
+  ];
+  purity.forEach(([prompt, checks, reference]) => add("script-purity", { prompt, grader: "format", checks, reference }));
   return cases;
 }
 

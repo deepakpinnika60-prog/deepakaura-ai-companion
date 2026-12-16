@@ -352,6 +352,10 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             signal: request.signal, tier: paidPlan ? "ultra" : "lite", appBuild, thinking: body.thinking === true, messages: safeMessages,
             reviewEvidence: toolDecision.research, evidence: toolDecision.research && !sources.length && !publicData ? "" : sections.join("\n\n") });
           content = scrub(content);
+          if (!appBuild) {
+            const { driftAllowance, stripScriptDrift } = await import("@/lib/scriptDrift");
+            content = stripScriptDrift(content, driftAllowance({ userTurns: [...earlierUserTurns, query], context: sections }));
+          }
           return new Response(
             JSON.stringify({
               reply: result.truncated ? `${cleanAnswerCitations(content, sources.length)}\n\n_(Reply was cut off — ask me to continue.)_` : cleanAnswerCitations(content, sources.length),

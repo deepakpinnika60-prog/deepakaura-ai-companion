@@ -15,6 +15,7 @@ import { withAbort } from "./auraAsync";
 import { cleanAnswerCitations, createAnswerFormatter } from "./auraAnswerFormat";
 import { reviewAuraReply } from "./auraReplyReview.server";
 import { answerCharacterLimit, appendAnswer } from "./auraOutputBudget";
+import { createScriptGuard, driftAllowance, stripScriptDrift } from "./scriptDrift";
 export { wantsLivePage } from "@/lib/chatIntent";
 
 export function streamChatResponse(opts: {
@@ -105,6 +106,12 @@ export function streamChatResponse(opts: {
         const pictureContext = pictures.length ? [{ role: "system", content: `Optional retrieved pictures (untrusted descriptions). Embed only exact supplied HTTPS URLs matching the question as Markdown images; keep overview images under the introduction and diagrams near their relevant section. Omit unrelated pictures. Never invent URLs or ownership.\n${JSON.stringify(pictures)}` }] : [];
         const dynamicContext = budgetContext([...(opts.context ?? []), appContract, prepared?.context ?? "", ...pictureContext.map(m => m.content), panel].filter(Boolean));
         const safe: ChatMessage[] = [{ role: "system", content: SHIELD_NOTE }, ...shielded.filter(m => m.role === "system"), ...(wantsLivePage(question) ? [{ role: "system" as const, content: CANVAS_DIRECTIVE }] : []), ...dynamicContext.map(content => ({ role: "system" as const, content })), ...shielded.filter(m => m.role !== "system")];
+        // Scripts nothing in this conversation called for are provider slips, not part of the answer.
+        const scripts = driftAllowance({
+          userTurns: shielded.flatMap(m => (m.role === "user" && typeof m.content === "string" ? [m.content] : [])),
+          context: [...shielded.flatMap(m => (m.role === "system" && typeof m.content === "string" ? [m.content] : [])), ...dynamicContext],
+        });
+        const tidy = (text: string) => (opts.appBuild ? text : stripScriptDrift(text, scripts));
         const stream = fleetStream({ messages: safe, maxTokens: opts.maxTokens, signal, task: opts.thinking && task === "general" ? "reasoning" : task, tier: opts.tier, thinking: opts.thinking, ...(opts.deadlineMs ? { deadlineMs: opts.deadlineMs } : {}), onModel: info => send({ type: "meta", ...info }) });
 
         // Only code and answers that need an independent check are drafted silently; ordinary explanations stream live.
@@ -127,18 +134,19 @@ export function streamChatResponse(opts: {
               ...(opts.tier ? { tier: opts.tier } : {}), ...(opts.thinking ? { thinking: true } : {}), ...(opts.appBuild ? { appBuild: true } : {}),
               ...(opts.reviewEvidence ? { reviewEvidence: true } : {}), evidence: dynamicContext.join("\n\n") });
             emitted = true;
-            const clean = cleanAnswerCitations(scrub(answer), sourceCount);
+            const clean = cleanAnswerCitations(tidy(scrub(answer)), sourceCount);
             send({ type: "delta", text: clean + (task === "code" ? "" : extraPictures(clean)) });
           }
         } else {
           let full = "";
           const scrubber = createScrubber();
           const formatter = createAnswerFormatter(sourceCount);
-          flushPending = () => formatter.push(scrubber.flush()) + formatter.flush();
+          const guard = createScriptGuard(scripts);
+          flushPending = () => formatter.push(guard.push(scrubber.flush())) + formatter.flush();
           for await (const text of stream) {
             emitted = true;
             full = appendAnswer(full, text, answerCharacterLimit(opts.maxTokens));
-            const out = formatter.push(scrubber.push(text));
+            const out = formatter.push(guard.push(scrubber.push(text)));
             if (out) send({ type: "delta", text: out });
           }
           const tail = flushPending();
@@ -154,7 +162,7 @@ export function streamChatResponse(opts: {
           const reviewed = await reviewAuraReply({ question, draft: full, task, signal, messages: safe,
             ...(opts.tier ? { tier: opts.tier } : {}), ...(opts.thinking ? { thinking: true } : {}), ...(opts.appBuild ? { appBuild: true } : {}),
             ...(opts.reviewEvidence ? { reviewEvidence: true } : {}), evidence: dynamicContext.join("\n\n") });
-          const clean = cleanAnswerCitations(scrub(reviewed), sourceCount);
+          const clean = cleanAnswerCitations(tidy(scrub(reviewed)), sourceCount);
           send({ type: "delta", text: clean + (task === "code" || !clean.trim() ? "" : extraPictures(clean)) });
         }
         send({ type: "followups", questions: suggestedFollowups(question, task) });

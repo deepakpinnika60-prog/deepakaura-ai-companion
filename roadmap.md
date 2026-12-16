@@ -15,3 +15,5 @@
 - [ ] Unverified: signed-in screens (consent switch, rating), two-account isolation test, Android build/device, V5 byte-identical reproduction, full lint.
 - [x] Response intelligence (Deepak.txt): one Neuron identity and response principles in CHAT_CORE, conversation-aware reply language, calculation-check false alarms fixed, JSON/stream parity (plan task, shield, scrub), voice language conflict removed, benchmark grown to 650 cases with multi-turn categories.
 - [ ] Real answer quality beyond a 10-question guest sample (false-premise 5/5 after vs 4/5 before, n too small): needs a signed-in test session and human review of Telugu/Tanglish naturalness, reasoning, coding and research answers.
+- [x] Final response intelligence: stray foreign-script words removed on streaming and JSON replies (scriptDrift, conversation-aware allowance), fallback wording follows conversation language, benchmark 662 cases with a script-purity category; 1142 tests pass.
+- [ ] Real-provider check of script purity and Telugu/Tanglish naturalness: guest daily allowance returned 429 on 2026-12-16; needs a signed-in test session or tomorrow's allowance, plus human review.

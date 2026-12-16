@@ -13,7 +13,7 @@ const limit = Math.min(60, Math.max(1, Number(arg("limit") ?? 20)));
 const token = process.env["AURA_EVAL_TOKEN"];
 
 // Round-robin over categories that need a generated answer (no supplied context, no local calculator).
-const ORDER = ["telugu-fluency", "coding", "tanglish-naturalness", "word-problem", "hallucination-resistance", "instruction-following", "empathy", "age-reasoning", "hindi", "kinship", "unnecessary-refusal", "identity-boundary", "idiom-cultural", "followup-context", "correction-handling", "language-continuity", "response-length"];
+const ORDER = ["telugu-fluency", "coding", "tanglish-naturalness", "word-problem", "hallucination-resistance", "instruction-following", "empathy", "age-reasoning", "hindi", "kinship", "unnecessary-refusal", "identity-boundary", "idiom-cultural", "followup-context", "correction-handling", "language-continuity", "response-length", "script-purity"];
 const pools = ORDER.map((category) => buildAnswerCases().filter((c) => c.category === category && !c.context));
 const sample: AnswerCase[] = [];
 // --ids=a,b,c pins exact cases so a before/after comparison asks the same questions.

@@ -41,8 +41,8 @@ export function answerDirective(question: string, opts: { earlier?: string[]; vo
   return `Reply language: ${conversationReplyLanguage(question, opts.earlier)}; explicit requests override detection. ${length}`;
 }
 
-export function unverifiedResearchReply(question: string): string {
-  const language = replyLanguage(question);
+export function unverifiedResearchReply(question: string, earlier: string[] = []): string {
+  const language = conversationReplyLanguage(question, earlier);
   if (/Tanglish/.test(language))
     return "Ee vishayanni reliable sources tho confirm cheyalekapoyanu. Oka guess ni nijam laga cheppanu.";
   if (/Telugu/.test(language))
