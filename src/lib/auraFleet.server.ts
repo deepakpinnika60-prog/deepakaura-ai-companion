@@ -87,9 +87,11 @@ const PROVIDERS: Record<string, Provider> = {
 };
 
 // Task-wise ladders (same for Lite/Ultra, only keys differ): best-fit first, live-verified backups next, budget-limited providers (mistral) last.
+// These are starting orders only; rankProviders re-orders them per request from measured health and the turn's reasoning level.
+// reasoning: recorded attempts (Dec 2026) showed NVIDIA and OpenRouter timing out at 8 s where Groq and Cloudflare answered in under 1 s, so they follow the working backups.
 const ORDER: Record<Task, string[]> = {
   code: ["gemini", "openrouter", "groq", "cloudflare", "mistral"],
-  reasoning: ["gemini", "nvidia", "groq", "openrouter", "cloudflare", "cerebras", "sambanova", "mistral"],
+  reasoning: ["gemini", "groq", "cloudflare", "nvidia", "openrouter", "cerebras", "sambanova", "mistral"],
   telugu: ["gemini", "groq", "cloudflare", "openrouter", "cerebras", "sambanova", "nvidia", "mistral"],
   vision: ["gemini", "openrouter", "mistral"],
   document: ["gemini", "openrouter", "groq", "cloudflare", "cerebras", "mistral"],
@@ -169,7 +171,53 @@ export function cooldownMs(status: number, retryAfter: string | null, now = Date
   }
   return status >= 500 || status === 0 ? 15_000 : 0;
 }
-export function resetFleetCooldowns() { cooldowns.clear(); }
+export function resetFleetCooldowns() { cooldowns.clear(); health.clear(); }
+
+/** Measured behaviour of one tier/provider/model in this server instance: recent consecutive failures and typical first-token time. */
+type Health = { fails: number; lastFail: number; firstMs: number | null };
+const health = new Map<string, Health>();
+const HEALTH_WINDOW = 10 * 60_000;
+const SLOW_FIRST_MS = 4000;
+/** How long a model with repeated failures stays at the back of the order before it is tried first again. */
+const DEMOTE_MS = 5 * 60_000;
+/** Records a failure and returns how long to leave the model alone: 15 s, then 1 min, then 4 min, capped at 5 min. */
+function noteFailure(key: string, now = Date.now()): number {
+  const h = health.get(key);
+  const fails = h && now - h.lastFail < HEALTH_WINDOW ? h.fails + 1 : 1;
+  health.set(key, { fails, lastFail: now, firstMs: h?.firstMs ?? null });
+  return Math.min(5 * 60_000, 15_000 * 4 ** (fails - 1));
+}
+function noteSuccess(key: string, firstMs: number | null) {
+  const h = health.get(key);
+  const typical = firstMs === null ? h?.firstMs ?? null : h?.firstMs == null ? firstMs : Math.round(h.firstMs * 0.7 + firstMs * 0.3);
+  health.set(key, { fails: 0, lastFail: 0, firstMs: typical });
+}
+
+const LIGHT_TASKS: Task[] = ["general", "telugu", "creative"];
+/** Above this much input the long-context readers go first (same rule the document task already uses). */
+const LONG_INPUT_CHARS = 60_000;
+
+/**
+ * Provider order for one request. Starts from the task ladder, then adapts:
+ * deep or high-assurance turns use each provider's stronger model, very long inputs prefer the
+ * long-context readers, models that keep failing go to the back, and on quick turns a model that
+ * has been slow to start answers after the ones that have been fast. Never adds a provider.
+ */
+export function rankProviders(task: Task, opts: { tier: "lite" | "ultra"; level?: number; inputChars?: number; now?: number } = { tier: "ultra" }): { id: string; model: string }[] {
+  const now = opts.now ?? Date.now();
+  const light = LIGHT_TASKS.includes(task);
+  const modelTask: Task = (opts.level ?? 2) >= 3 && light ? "reasoning" : task;
+  const longInput = (opts.inputChars ?? 0) > LONG_INPUT_CHARS && (light || task === "reasoning");
+  const base = longInput ? [...ORDER.document, ...ORDER[task].filter(id => !ORDER.document.includes(id))] : ORDER[task];
+  const rows = base.map((id, index) => {
+    const model = PROVIDERS[id]?.model(modelTask) ?? "";
+    const h = health.get(inferenceCooldownKey(opts.tier, id, model, false));
+    const failing = Boolean(h && h.fails >= 2 && now - h.lastFail < DEMOTE_MS);
+    const slow = light && (opts.level ?? 2) <= 2 && (h?.firstMs ?? 0) > SLOW_FIRST_MS;
+    return { id, model, index, penalty: failing ? 2 : slow ? 1 : 0 };
+  });
+  return rows.sort((a, b) => a.penalty - b.penalty || a.index - b.index).map(({ id, model }) => ({ id, model }));
+}
 export function codingAvailable(tier: "lite" | "ultra") { return !!PROVIDERS.gemini?.key("code", tier); }
 /** Model quotas differ; every coding attempt still uses the dedicated coding key. */
 export function codingModels(tier: "lite" | "ultra"): string[] {
@@ -185,9 +233,14 @@ export async function* fleetStream(opts: {
   task?: Task;
   tier?: "lite" | "ultra";
   thinking?: boolean;
+  /** Reasoning setting from the turn plan; sent only to models that document the parameter. */
+  effort?: "low" | "medium" | "high";
+  /** Reasoning level of the turn (1 fast … 4 high assurance); selects model strength and ordering. */
+  level?: number;
   /** Overall time budget for one provider attempt (large app builds need longer). */
   deadlineMs?: number;
-  onModel?: (info: { provider: string; model: string }) => void;
+  /** `fallback` is true when the first-choice model for this turn did not answer; `attempt` counts models tried or skipped before this one. */
+  onModel?: (info: { provider: string; model: string; attempt: number; fallback: boolean }) => void;
   jsonOutput?: boolean;
 }): AsyncGenerator<string> {
   opts.signal.throwIfAborted();
@@ -204,7 +257,14 @@ export async function* fleetStream(opts: {
   const crowMessages = crowFallbackMessages(opts.messages, task);
   const ladder = task === "code"
     ? codingModels(tier).map(model => ({ id: "gemini", model }))
-    : [...ORDER[task], ...(crowMessages ? ["crowllm"] : [])].map(id => ({ id, model: PROVIDERS[id]?.model(task) ?? "" }));
+    : [...rankProviders(task, { tier, ...(opts.level ? { level: opts.level } : {}), inputChars: flat.reduce((n, m) => n + (typeof m.content === "string" ? m.content.length : 0), 0) }), ...(crowMessages ? [{ id: "crowllm", model: PROVIDERS["crowllm"]?.model(task) ?? "" }] : [])];
+  const effort = opts.effort ?? (opts.thinking ? "high" : "low");
+  // Models passed over (cooling down) or tried before the one that answers.
+  let passed = 0;
+  const announce = (provider: string, model: string) => {
+    if (passed > 0 && (opts.level ?? 0) >= 3) console.info("[fleet.fallback]", JSON.stringify({ tier, task, level: opts.level, provider, model, passed }));
+    opts.onModel?.({ provider, model, attempt: passed, fallback: passed > 0 });
+  };
 
   // Text already shown to the user when a provider died mid-answer; the next provider continues from it.
   let carried = "";
@@ -214,14 +274,14 @@ export async function* fleetStream(opts: {
     const key = p.key(task, tier);
     const url = p.url(tier);
     const cooldownKey = inferenceCooldownKey(tier, id, model, task === "code");
-    if ((cooldowns.get(cooldownKey) ?? 0) > Date.now()) continue;
     if (!key || !url) continue;
+    if ((cooldowns.get(cooldownKey) ?? 0) > Date.now()) { passed++; continue; }
     const ctl = new AbortController();
     opts.signal.throwIfAborted();
     const onAbort = () => ctl.abort(opts.signal.reason);
     opts.signal.addEventListener("abort", onAbort);
     const firstByte = setTimeout(() => ctl.abort(), id === "crowllm" ? 20_000 : task === "code" ? 15000 : 8000);
-    const deadline = setTimeout(() => ctl.abort(), opts.deadlineMs ?? (opts.thinking ? 90_000 : 60_000));
+    const deadline = setTimeout(() => ctl.abort(), opts.deadlineMs ?? (opts.thinking || effort === "high" ? 90_000 : 60_000));
     let emitted = false;
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     let soFar = "";
@@ -238,11 +298,13 @@ export async function* fleetStream(opts: {
           method: "POST",
           signal: ctl.signal,
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-          body: JSON.stringify({ model, messages: msgs, stream: true, max_tokens: providerTokenBudget(id, model, opts.maxTokens), ...taskSampling(task), ...(opts.jsonOutput ? { response_format: { type: "json_object" } } : {}), ...((id === "gemini" && model.startsWith("gemini-3")) || (id === "groq" && model.includes("gpt-oss")) ? { reasoning_effort: opts.thinking ? "high" : "low" } : {}) }),
+          body: JSON.stringify({ model, messages: msgs, stream: true, max_tokens: providerTokenBudget(id, model, opts.maxTokens), ...taskSampling(task), ...(opts.jsonOutput ? { response_format: { type: "json_object" } } : {}), ...((id === "gemini" && model.startsWith("gemini-3")) || (id === "groq" && model.includes("gpt-oss")) ? { reasoning_effort: effort } : {}) }),
         });
         if (!res.ok || !res.body) {
           console.warn(`[fleet] ${id} ${res.status}`);
-          const delay = cooldownMs(res.status, res.headers.get("Retry-After"));
+          // A model that keeps rejecting requests is left alone for longer each time, whatever the status.
+          const repeated = noteFailure(cooldownKey);
+          const delay = Math.max(cooldownMs(res.status, res.headers.get("Retry-After")), (health.get(cooldownKey)?.fails ?? 0) >= 2 ? repeated : 0);
           if (delay) cooldowns.set(cooldownKey, Date.now() + delay);
           if (res.status === 401 || res.status === 403) void providerAlert(id, model, res.status, "Credential rejected");
           await res.body?.cancel().catch(() => {});
@@ -257,13 +319,13 @@ export async function* fleetStream(opts: {
           if (event.finish) finish = event.finish;
           const d = filterReasoning(event.text);
           if (!d) continue;
-          if (!emitted) { emitted = true; firstMs = Date.now() - started; clearTimeout(firstByte); opts.onModel?.({ provider: id, model }); }
+          if (!emitted) { emitted = true; firstMs = Date.now() - started; clearTimeout(firstByte); announce(id, model); }
           soFar += d;
           yield d;
         }
         const tail = filterReasoning("", true);
         if (tail) {
-          if (!emitted) { emitted = true; firstMs = Date.now() - started; clearTimeout(firstByte); opts.onModel?.({ provider: id, model }); }
+          if (!emitted) { emitted = true; firstMs = Date.now() - started; clearTimeout(firstByte); announce(id, model); }
           soFar += tail; yield tail;
         }
         await reader.cancel().catch(() => {});
@@ -277,12 +339,14 @@ export async function* fleetStream(opts: {
       if (rejected && emitted) {
         carried += soFar;
         logAttempt({ tier, task, provider: id, model, outcome: "interrupted", firstMs, totalMs: Date.now() - started, continuations: parts });
+        passed++;
         continue;
       }
-      if (emitted) { logAttempt({ tier, task, provider: id, model, outcome: carried ? "resumed" : "ok", firstMs, totalMs: Date.now() - started, continuations: parts }); return; }
+      if (emitted) { noteSuccess(cooldownKey, firstMs); logAttempt({ tier, task, provider: id, model, outcome: carried ? "resumed" : "ok", firstMs, totalMs: Date.now() - started, continuations: parts }); return; }
       logAttempt({ tier, task, provider: id, model, outcome: rejected ? "rejected" : "empty", firstMs: null, totalMs: Date.now() - started, continuations: 0 });
+      passed++;
       if (rejected) continue;
-      cooldowns.set(cooldownKey, Date.now() + 15_000);
+      cooldowns.set(cooldownKey, Date.now() + noteFailure(cooldownKey));
     } catch (err) {
       if (opts.signal.aborted) throw err;
       if (err instanceof InferenceContractError && (err.code === "refusal" || err.code === "truncated")) {
@@ -290,7 +354,8 @@ export async function* fleetStream(opts: {
         throw err;
       }
       console.warn(`[fleet] ${id} failed`, err instanceof Error ? err.message : err);
-      cooldowns.set(cooldownKey, Date.now() + 15_000);
+      cooldowns.set(cooldownKey, Date.now() + noteFailure(cooldownKey));
+      passed++;
       logAttempt({ tier, task, provider: id, model, outcome: emitted ? "interrupted" : "failed", firstMs, totalMs: Date.now() - started, continuations: parts });
       if (emitted) { carried += soFar; emitted = false; }
       if (carried && id === "crowllm") throw new Error("Response interrupted. Please retry; the partial answer is incomplete.");

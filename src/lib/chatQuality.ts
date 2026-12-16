@@ -29,7 +29,13 @@ export function responseDepth(question: string): "brief" | "complete" | "balance
  * the voice rule (a transcript's script is not evidence of the spoken language), so only the
  * length guidance applies there.
  */
-export function answerDirective(question: string, opts: { earlier?: string[]; voice?: boolean } = {}): string {
+const LEVEL_GUIDANCE: Record<number, string> = {
+  1: "This is a quick ask: give the answer itself in a sentence or two, without preamble, unless more was requested.",
+  3: "This needs careful work: solve it fully before answering, show the key steps or reasons that let the user check it, and state the final result clearly.",
+  4: "A wrong answer here could cost the user. Solve it carefully, say what is established, what depends on their situation and what you cannot confirm, and name the kind of professional or official source worth confirming with; give the actual answer rather than only a disclaimer.",
+};
+
+export function answerDirective(question: string, opts: { earlier?: string[]; voice?: boolean; /** Reasoning level of the turn plan (1 fast … 4 high assurance). */ level?: number } = {}): string {
   const depth = responseDepth(question);
   const length =
     depth === "brief"
@@ -37,8 +43,10 @@ export function answerDirective(question: string, opts: { earlier?: string[]; vo
       : depth === "complete"
         ? "Cover the requested parts and relevant limitations."
         : "Choose length and format from the conversation, without a fixed template.";
-  if (opts.voice) return length;
-  return `Reply language: ${conversationReplyLanguage(question, opts.earlier)}; explicit requests override detection. ${length}`;
+  const guidance = opts.level && !(depth === "complete" && opts.level === 1) ? LEVEL_GUIDANCE[opts.level] ?? "" : "";
+  const shape = guidance ? `${length} ${guidance}` : length;
+  if (opts.voice) return shape;
+  return `Reply language: ${conversationReplyLanguage(question, opts.earlier)}; explicit requests override detection. ${shape}`;
 }
 
 export function unverifiedResearchReply(question: string, earlier: string[] = []): string {

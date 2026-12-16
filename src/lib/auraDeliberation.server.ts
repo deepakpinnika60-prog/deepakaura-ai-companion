@@ -24,7 +24,7 @@ export type DeliberationResult = {
   stepChecked: boolean;
 };
 
-type Stream = (o: { messages: FleetMsg[]; maxTokens: number; signal: AbortSignal; task?: Task; tier?: "lite" | "ultra"; thinking?: boolean }) => AsyncGenerator<string>;
+type Stream = (o: { messages: FleetMsg[]; maxTokens: number; signal: AbortSignal; task?: Task; tier?: "lite" | "ultra"; thinking?: boolean; level?: number }) => AsyncGenerator<string>;
 
 const collect = async (gen: AsyncGenerator<string>, signal: AbortSignal) => {
   let s = "";
@@ -41,20 +41,26 @@ export async function deliberate(opts: {
   signal: AbortSignal;
   onStatus?: (text: string) => void;
   stream?: Stream;
+  /** Started by the turn plan rather than the user's Think switch: two paths, and steps are re-checked only when the paths disagree. */
+  auto?: boolean;
+  /** Reasoning level of the turn, so every path uses the stronger models. */
+  level?: number;
 }): Promise<DeliberationResult> {
   const stream: Stream = opts.stream ?? (await import("@/lib/auraFleet.server")).fleetStream;
-  const budget = allocateCompute(opts.question, { thinking: true, task: opts.task });
+  const allocated = allocateCompute(opts.question, { thinking: true, task: opts.task === "telugu" ? "general" : opts.task });
+  const budget = opts.auto ? { ...allocated, candidates: 2 as const, stepCheck: true } : allocated;
+  const level = opts.level ? { level: opts.level } : {};
   const final = "End with the final answer in bold on its own line.";
   opts.onStatus?.(budget.candidates > 1 ? `Exploring ${budget.candidates} independent solution paths…` : "Reasoning…");
 
   const runs = await Promise.allSettled(STRATEGIES.slice(0, budget.candidates).map(strategy =>
-    collect(stream({ messages: [{ role: "system", content: `SOLUTION STRATEGY: ${strategy} ${final}` }, ...opts.messages], maxTokens: opts.maxTokens, signal: opts.signal, task: opts.task, tier: opts.tier, thinking: true }), opts.signal)));
+    collect(stream({ messages: [{ role: "system", content: `SOLUTION STRATEGY: ${strategy} ${final}` }, ...opts.messages], maxTokens: opts.maxTokens, signal: opts.signal, task: opts.task, tier: opts.tier, thinking: true, ...level }), opts.signal)));
   opts.signal.throwIfAborted();
   const candidates = runs.flatMap(r => r.status === "fulfilled" && r.value ? [r.value] : []);
   if (!candidates.length) throw new Error("No reasoning path finished. Please retry.");
 
   const vote = voteConsensus(candidates);
-  const needCheck = (i: number) => budget.stepCheck && (candidates.length === 1 || vote.agreement <= 0.5 || vote.winners.includes(i));
+  const needCheck = (i: number) => budget.stepCheck && (opts.auto ? vote.agreement <= 0.5 : candidates.length === 1 || vote.agreement <= 0.5 || vote.winners.includes(i));
   opts.onStatus?.("Verifying each reasoning step…");
   const verdicts = await Promise.all(candidates.map(async (c, i) => {
     if (!needCheck(i)) return { score: 0, checked: false, firstFailure: null };
@@ -84,7 +90,7 @@ export async function deliberate(opts: {
       ...opts.messages,
       { role: "assistant", content: chosen },
       { role: "user", content: `${failure}${others ? `\n\n${others}` : ""}\n\nRewrite the full corrected answer.` },
-    ], maxTokens: opts.maxTokens, signal: opts.signal, task: opts.task, tier: opts.tier, thinking: true,
+    ], maxTokens: opts.maxTokens, signal: opts.signal, task: opts.task, tier: opts.tier, thinking: true, ...level,
   }), opts.signal).catch(() => "");
   opts.signal.throwIfAborted();
   if (!repaired) return { answer: chosen, outcome: "needs-repair", ...base };

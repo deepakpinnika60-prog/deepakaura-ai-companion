@@ -1,4 +1,5 @@
 import { predictController, type ControllerIntent } from "./auraController";
+import { assessReasoning, type ReasoningPlan } from "./auraReasoning";
 
 /**
  * AURA Brain V2 — the single turn planner shared by streaming and non-streaming chat.
@@ -26,6 +27,8 @@ export type BrainInput = {
   appBuild?: boolean;
   grounding?: boolean;
   thinking?: boolean;
+  /** How this turn continues the conversation (auraContext), so a short follow-up is planned by what it continues. */
+  context?: { kind: "standalone" | "follow-up" | "reference" | "correction"; anchor: string };
 };
 
 export type BrainPlan = {
@@ -33,6 +36,8 @@ export type BrainPlan = {
   language: { label: BrainLanguage; source: "script" | "controller" | "none"; confidence: number | null };
   intent: { label: BrainIntent; source: "safety" | "request" | "controller" | "task" | "none"; confidence: number | null };
   complexity: "trivial" | "standard" | "complex";
+  /** Adaptive reasoning budget for this turn: effort, review and output limits. */
+  reasoning: ReasoningPlan;
   clarify: boolean;
   safety: { crisis: boolean };
   permissions: { research: boolean; pictures: boolean; data: boolean; appBuild: boolean };
@@ -102,6 +107,8 @@ export function planTurn(input: BrainInput): BrainPlan {
   const complexity: BrainPlan["complexity"] = input.thinking || input.appBuild || words > 120 || providerTask === "reasoning" && words > 25 ? "complex"
     : words <= 4 && !["research", "build", "code"].includes(intent.label) ? "trivial" : "standard";
 
+  const reasoning = assessReasoning({ query, task: providerTask, intent: intent.label, ...(input.thinking ? { thinking: true } : {}), ...(input.appBuild ? { appBuild: true } : {}), ...(input.voice ? { voice: true } : {}), ...(input.context ? { context: input.context } : {}) });
+
   // Tool permissions: AURA decides eligibility; a provider can only narrow it further.
   const toolsEligible = input.signedIn && !input.voice && input.grounding !== false && !input.privateContext && !input.dataInput && !input.appBuild && !input.hasImage && !crisis;
   if (!toolsEligible) reasons.push("tools-ineligible");
@@ -116,7 +123,7 @@ export function planTurn(input: BrainInput): BrainPlan {
   if (clarify) reasons.push("empty-request");
   if (language.label === "unknown") reasons.push("language-uncertain");
   if (intent.label === "unknown") reasons.push("intent-uncertain");
-  return { version: 2, language, intent, complexity, clarify, safety: { crisis }, permissions, providerTask, provider: !crisis && !clarify, review, reasons };
+  return { version: 2, language, intent, complexity, reasoning, clarify, safety: { crisis }, permissions, providerTask, provider: !crisis && !clarify, review, reasons };
 }
 
 /** Deterministic crisis reply: never depends on a provider being up or following policy. */
@@ -131,5 +138,5 @@ export function crisisSupportReply(language: BrainLanguage): string {
 /** Compact, text-free summary safe for logs, telemetry and learning metadata. */
 export function brainSummary(plan: BrainPlan) {
   return { v: plan.version, lang: plan.language.label, intent: plan.intent.label, intentSource: plan.intent.source,
-    complexity: plan.complexity, task: plan.providerTask, research: plan.permissions.research, review: plan.review, crisis: plan.safety.crisis };
+    complexity: plan.complexity, level: plan.reasoning.level, task: plan.providerTask, research: plan.permissions.research, review: plan.review, crisis: plan.safety.crisis };
 }

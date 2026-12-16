@@ -159,12 +159,20 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         const hasImage = history.some(m => Array.isArray(m.content) && m.content.some(c => c.type === "image_url"));
         // AURA Brain V2: one central turn plan for both streaming and non-streaming chat.
         const { classifyTask } = await import("@/lib/auraFleet.server");
+        // Conversation understanding first: a short follow-up, reference or correction is planned by the request it continues.
+        const { understandTurn, contextDirective } = await import("@/lib/auraContext");
+        const turnContext = understandTurn(query, history);
+        const ownTask = classifyTask(history);
+        const anchorTask = turnContext.anchor && (ownTask === "general" || ownTask === "telugu") ? classifyTask([{ role: "user", content: turnContext.anchor }]) : ownTask;
+        // A question about earlier code is an explanation; only a change to it is coding work.
+        const taskHint = anchorTask === "code" && turnContext.kind === "follow-up" ? "reasoning" as const : anchorTask === "general" || anchorTask === "telugu" ? ownTask : anchorTask;
         const privateContext = Boolean(body.projectId) || Boolean(body.knowledge?.length) || query.includes("DOCUMENT INTELLIGENCE MODE");
-        const plan = planTurn({ query, taskHint: classifyTask(history), signedIn: Boolean(signedIn), tier: paidPlan ? "ultra" : "lite", voice: body.voice === true,
+        const plan = planTurn({ query, taskHint, context: turnContext, signedIn: Boolean(signedIn), tier: paidPlan ? "ultra" : "lite", voice: body.voice === true,
           hasImage: history.some(m => Array.isArray(m.content)), privateContext, dataInput: Boolean(body.dataInput), appBuild: body.appBuild === true || (!body.voice && wantsLivePage(query)),
           grounding: body.grounding !== false, thinking: body.thinking === true });
-        const brain = brainSummary(plan);
-        console.info("[aura.brain]", JSON.stringify(brain));
+        const brain = { ...brainSummary(plan), turnKind: turnContext.kind };
+        const reasoning = plan.reasoning;
+        console.info("[aura.brain]", JSON.stringify({ ...brain, reasons: reasoning.reasons }));
         // AURA Local Brain: instant private answers, no provider call.
         if (!body.thinking && !body.dataInput && !hasImage && !body.auraModel?.includes("Ultra")) {
           const { localAnswer } = await import("@/lib/auraBrain");
@@ -202,7 +210,12 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         const appBuild = !body.voice && (body.appBuild === true || wantsLivePage(query));
         if (appBuild) core.push(APP_BUILDER_DIRECTIVE + (isGameRequest(query) ? "\nThis request is a GAME: follow the GAMES rules strictly." : ""));
         const earlierUserTurns = history.slice(0, -1).flatMap((m) => (m.role === "user" && typeof m.content === "string" ? [m.content] : []));
-        const sections = [answerDirective(query, { earlier: earlierUserTurns, voice: body.voice === true }), ...(!body.voice && wantsLivePage(query) ? [CANVAS_DIRECTIVE] : []), `Current UTC date: ${new Date().toISOString().slice(0,10)}. Do not call older releases current without checking the evidence.`];
+        const { shield: maskPrivate } = await import("@/lib/auraShield.server");
+        // The earlier request is quoted with private values masked, exactly as the conversation itself is sent.
+        const focus = contextDirective(turnContext, maskPrivate(turnContext.anchor));
+        const { conversationReplyLanguage } = await import("@/lib/replyLanguage");
+        const expectedLanguage = conversationReplyLanguage(query, earlierUserTurns);
+        const sections = [answerDirective(query, { earlier: earlierUserTurns, voice: body.voice === true, level: reasoning.level }), ...(focus ? [focus] : []), ...(!body.voice && wantsLivePage(query) ? [CANVAS_DIRECTIVE] : []), `Current UTC date: ${new Date().toISOString().slice(0,10)}. Do not call older releases current without checking the evidence.`];
         if (selectedProjectContext) sections.push(selectedProjectContext);
         if (typeof body.customInstructions === "string" && body.customInstructions.trim()) sections.push(`USER CUSTOM INSTRUCTIONS (follow these preferences):\n${body.customInstructions.slice(0, 2000)}`);
 
@@ -291,7 +304,9 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             messages: [{ role: "system", content: composeChatPrompt(core, []) }, ...history],
             context: sections,
             sources,
-            maxTokens: appBuild ? 24000 : body.thinking ? 8192 : 4096,
+            maxTokens: appBuild ? 24000 : reasoning.maxTokens,
+            reasoning,
+            turn: { expectedLanguage, ...(turnContext.kind === "correction" ? { correction: true } : {}), ...(turnContext.anchor ? { anchor: maskPrivate(turnContext.anchor) } : {}) },
             appBuild,
             pictureSubject: toolDecision.pictures ? toolDecision.subject : "",
             reviewEvidence: toolDecision.research,
@@ -325,7 +340,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             },
             fallback: async (messages, signal) => hasImage
               ? (await routeChatCompletion({ messages, signal, tier: "vision", routeKey: "chat:vision", maxTokens: 8192, continueOnTruncation: true })).content
-              : (await (await import("@/lib/auraTextCompletion.server")).completeAuraText({ messages, signal, tier: paidPlan ? "ultra" : "lite", maxTokens: appBuild ? 24000 : 4096, appBuild, task: generationTask, ...(body.thinking ? { thinking: true } : {}) })).content,
+              : (await (await import("@/lib/auraTextCompletion.server")).completeAuraText({ messages, signal, tier: paidPlan ? "ultra" : "lite", maxTokens: appBuild ? 24000 : reasoning.maxTokens, appBuild, task: generationTask, effort: reasoning.effort, level: reasoning.level, ...(body.thinking ? { thinking: true } : {}) })).content,
           });
         }
         try {
@@ -333,6 +348,8 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
           // the safety note leads; retrieved context in the system prompt stays exact for quoting.
           const [{ shield, SHIELD_NOTE }, { stripConceptAnchor }, { scrub }] = await Promise.all([import("@/lib/auraShield.server"), import("@/lib/heroPictures"), import("@/lib/bujjiCore.server")]);
           const safeMessages: ChatMessage[] = [{ role: "system", content: SHIELD_NOTE }, ...fullMessages.map((m) => (m.role !== "system" && typeof m.content === "string" ? { ...m, content: shield(stripConceptAnchor(m.content)) } : m))];
+          let preVerified = false;
+          let regenerate: (() => Promise<string>) | undefined;
           // Text replies use the same tier-isolated Fleet as streaming; the
           // legacy vision transport remains only for actual image inputs.
           const result = hasImage ? await routeChatCompletion({
@@ -344,12 +361,26 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             continueOnTruncation: !body.voice,
           }) : await (async () => {
             const { completeAuraText } = await import("@/lib/auraTextCompletion.server");
-            return completeAuraText({ messages: safeMessages, signal: request.signal, tier: paidPlan ? "ultra" : "lite", appBuild, task: generationTask, ...(body.thinking ? { thinking: true } : {}), maxTokens: body.voice ? 600 : appBuild ? 24000 : 4096 });
+            const complete = (messages: ChatMessage[], effort = reasoning.effort) => completeAuraText({ messages, signal: request.signal, tier: paidPlan ? "ultra" : "lite", appBuild, task: generationTask, effort, level: reasoning.level, ...(body.thinking ? { thinking: true } : {}), maxTokens: body.voice ? 600 : appBuild ? 24000 : reasoning.maxTokens });
+            // Same deliberation rule as streaming: the Think switch on a reasoning task, or a hard quantitative problem found by the turn plan.
+            const auto = reasoning.deliberate && body.thinking !== true;
+            if (!body.voice && !appBuild && ((body.thinking === true && generationTask === "reasoning") || auto)) {
+              const { deliberate } = await import("@/lib/auraDeliberation.server");
+              const problem = turnContext.anchor ? `${maskPrivate(turnContext.anchor)}\n\nLatest message: ${query}` : query;
+              const result = await deliberate({ question: problem, messages: safeMessages, task: auto && generationTask !== "reasoning" && generationTask !== "data" ? "general" : generationTask, tier: paidPlan ? "ultra" : "lite", maxTokens: reasoning.maxTokens, signal: request.signal, ...(auto ? { auto: true } : {}), level: reasoning.level });
+              preVerified = result.outcome === "consensus" || result.outcome === "process-verified";
+              return { content: result.answer, provider: "aura-deliberation", model: `paths:${result.candidates}`, fallback: false, truncated: false };
+            }
+            regenerate = async () => (await complete([safeMessages[0] ?? { role: "system", content: SHIELD_NOTE }, { role: "system", content: "The previous attempt was incomplete or did not state the requested result. Solve the request fully and state the final result clearly." }, ...safeMessages.slice(1)], "high")).content;
+            return complete(safeMessages);
           })();
           let content = result.content;
           const { reviewAuraReply } = await import("@/lib/auraReplyReview.server");
           content = await reviewAuraReply({ question: query, draft: content, task: appBuild ? "code" : plan.providerTask,
-            signal: request.signal, tier: paidPlan ? "ultra" : "lite", appBuild, thinking: body.thinking === true, messages: safeMessages,
+            signal: request.signal, tier: paidPlan ? "ultra" : "lite", appBuild, thinking: body.thinking === true, messages: safeMessages, preVerified,
+            // Spoken replies keep their latency: local checks and problem-triggered review only.
+            ...(body.voice ? {} : { level: reasoning.level }), ...(reasoning.deliberate ? { quantitative: true } : {}), ...(turnContext.kind === "correction" ? { correction: true } : {}),
+            ...(regenerate && reasoning.retries > 0 && !body.voice ? { regenerate } : {}),
             reviewEvidence: toolDecision.research, evidence: toolDecision.research && !sources.length && !publicData ? "" : sections.join("\n\n") });
           content = scrub(content);
           if (!appBuild) {
@@ -363,6 +394,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
               model: result.model,
               truncated: !!result.truncated,
               brain,
+              ...("fallback" in result && result.fallback ? { fallback: true } : {}),
               ...(turn ? { turn } : {}),
             }),
             { headers: { "Content-Type": "application/json" } },

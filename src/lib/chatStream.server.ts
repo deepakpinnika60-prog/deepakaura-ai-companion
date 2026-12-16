@@ -16,6 +16,9 @@ import { cleanAnswerCitations, createAnswerFormatter } from "./auraAnswerFormat"
 import { reviewAuraReply } from "./auraReplyReview.server";
 import { answerCharacterLimit, appendAnswer } from "./auraOutputBudget";
 import { createScriptGuard, driftAllowance, stripScriptDrift } from "./scriptDrift";
+import { languageGated } from "./streamLanguageGate";
+import { languageIsNegotiated } from "./replyChecks";
+import type { ReasoningPlan } from "./auraReasoning";
 export { wantsLivePage } from "@/lib/chatIntent";
 
 export function streamChatResponse(opts: {
@@ -34,11 +37,15 @@ export function streamChatResponse(opts: {
   /** AURA Brain V2 decision: the provider task chosen centrally for this turn. */
   task?: import("./auraFleet.server").Task;
   brain?: Record<string, unknown>;
+  /** Adaptive reasoning budget from the turn plan: effort, buffering, review and escalation. */
+  reasoning?: ReasoningPlan;
+  /** What the turn plan understood about this message inside the conversation. */
+  turn?: { correction?: boolean; expectedLanguage?: string; anchor?: string };
   prepare?: (send: (event: unknown) => void, signal: AbortSignal) => Promise<{ context: string; sources?: SearchResult[]; reply?: string }>;
 }): Response {
   const enc = new TextEncoder();
   const cancel = new AbortController();
-  const signal = AbortSignal.any([opts.signal, cancel.signal, AbortSignal.timeout(opts.appBuild ? 240_000 : opts.thinking ? 180_000 : 120_000)]);
+  const signal = AbortSignal.any([opts.signal, cancel.signal, AbortSignal.timeout(opts.appBuild ? 240_000 : opts.thinking || (opts.reasoning?.level ?? 0) >= 4 ? 180_000 : 120_000)]);
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (o: unknown) => { signal.throwIfAborted(); controller.enqueue(enc.encode(JSON.stringify(o) + "\n")); };
@@ -112,25 +119,49 @@ export function streamChatResponse(opts: {
           context: [...shielded.flatMap(m => (m.role === "system" && typeof m.content === "string" ? [m.content] : [])), ...dynamicContext],
         });
         const tidy = (text: string) => (opts.appBuild ? text : stripScriptDrift(text, scripts));
-        const stream = fleetStream({ messages: safe, maxTokens: opts.maxTokens, signal, task: opts.thinking && task === "general" ? "reasoning" : task, tier: opts.tier, thinking: opts.thinking, ...(opts.deadlineMs ? { deadlineMs: opts.deadlineMs } : {}), onModel: info => send({ type: "meta", ...info }) });
+        const level = opts.reasoning?.level;
+        const generationTask = opts.thinking && task === "general" ? "reasoning" : task;
+        // One generation call shape for the first attempt, a language retry and an escalation retry.
+        const startStream = (extra?: string, effort = opts.reasoning?.effort) => fleetStream({
+          messages: extra ? [safe[0] ?? { role: "system", content: SHIELD_NOTE }, { role: "system", content: extra }, ...safe.slice(1)] : safe,
+          maxTokens: opts.maxTokens, signal, task: generationTask, tier: opts.tier, thinking: opts.thinking,
+          ...(effort ? { effort } : {}), ...(level ? { level } : {}), ...(opts.deadlineMs ? { deadlineMs: opts.deadlineMs } : {}),
+          onModel: info => send({ type: "meta", ...info }),
+        });
+        const expected = opts.turn?.expectedLanguage ?? "";
+        // Only a determinate conversation language is enforced, and never over an explicit language or translation request.
+        const gated = !opts.appBuild && task !== "code" && /^(Telugu \(Telugu script\)|Telugu\/Tanglish|Hindi$|English$)/.test(expected) && !languageIsNegotiated(question);
+        const reviewContext = {
+          ...(level ? { level } : {}), ...(opts.reasoning?.deliberate ? { quantitative: true } : {}), ...(opts.turn?.correction ? { correction: true } : {}),
+        };
+        const collect = async (gen: AsyncGenerator<string>) => { let out = ""; for await (const t of gen) out = appendAnswer(out, t, answerCharacterLimit(opts.maxTokens)); return out; };
+        // Bounded escalation: one stronger attempt, only when the review finds the first draft unusable.
+        const regenerate = (opts.reasoning?.retries ?? 0) > 0 && !opts.appBuild
+          ? { regenerate: () => { send({ type: "status", text: "Working through it again…" }); return collect(startStream("The previous attempt was incomplete or did not state the requested result. Solve the request fully and state the final result clearly.", "high")); } }
+          : {};
 
         // Only code and answers that need an independent check are drafted silently; ordinary explanations stream live.
-        if (opts.reviewEvidence || task === "code" || needsAnswerReview(question, task, opts.thinking === true, []) || (task === "reasoning" && /\d\s*[-+*/^×÷%]\s*\d|\b(calculate|compute|solve|how (many|much)|percent|equation|integral|derive)\b|లెక్క/i.test(question))) {
+        // A correction is drafted too, so a reply that merely repeats the corrected answer is caught before it is shown.
+        if (opts.reviewEvidence || task === "code" || opts.reasoning?.buffer || opts.reasoning?.deliberate || opts.turn?.correction || needsAnswerReview(question, task, opts.thinking === true, []) || (task === "reasoning" && /\d\s*[-+*/^×÷%]\s*\d|\b(calculate|compute|solve|how (many|much)|percent|equation|integral|derive)\b|లెక్క/i.test(question))) {
           // Stage 3: draft silently, verify with an independent pass, then show.
           let draft = "";
-          // Deep reasoning: multi-path deliberation (self-consistency + per-step verification + backtracking).
-          const deliberative = opts.thinking === true && !opts.appBuild && task === "reasoning";
+          // Multi-path deliberation (self-consistency + per-step verification + backtracking): on the user's Think switch,
+          // or automatically (two paths) when the turn plan finds a hard quantitative problem.
+          const auto = opts.reasoning?.deliberate === true && opts.thinking !== true;
+          const deliberative = !opts.appBuild && ((opts.thinking === true && task === "reasoning") || auto);
           let preVerified = false;
           if (deliberative) {
             const { deliberate } = await import("./auraDeliberation.server");
-            const result = await deliberate({ question, messages: safe, task, tier: opts.tier, maxTokens: opts.maxTokens, signal, onStatus: text => send({ type: "status", text }) });
+            // A follow-up or correction is judged against the problem it continues, not its own few words.
+            const problem = opts.turn?.anchor ? `${opts.turn.anchor}\n\nLatest message: ${question}` : question;
+            const result = await deliberate({ question: problem, messages: safe, task: auto && task !== "reasoning" && task !== "data" ? "general" : task, tier: opts.tier, maxTokens: opts.maxTokens, signal, onStatus: text => send({ type: "status", text }), ...(auto ? { auto: true } : {}), ...(level ? { level } : {}) });
             send({ type: "deliberation", outcome: result.outcome, candidates: result.candidates, agreement: result.vote.agreement, processScore: result.processScore });
             draft = result.answer;
             preVerified = result.outcome === "consensus" || result.outcome === "process-verified";
-          } else for await (const t of stream) draft = appendAnswer(draft, t, answerCharacterLimit(opts.maxTokens));
+          } else draft = await collect(startStream());
           if (draft.trim()) {
             send({ type: "status", text: task === "code" ? "Checking generated code…" : "Checking the answer…" });
-            const answer = await reviewAuraReply({ question, draft, signal, task, preVerified, messages: safe,
+            const answer = await reviewAuraReply({ question, draft, signal, task, preVerified, messages: safe, ...reviewContext, ...regenerate,
               ...(opts.tier ? { tier: opts.tier } : {}), ...(opts.thinking ? { thinking: true } : {}), ...(opts.appBuild ? { appBuild: true } : {}),
               ...(opts.reviewEvidence ? { reviewEvidence: true } : {}), evidence: dynamicContext.join("\n\n") });
             emitted = true;
@@ -143,6 +174,7 @@ export function streamChatResponse(opts: {
           const formatter = createAnswerFormatter(sourceCount);
           const guard = createScriptGuard(scripts);
           flushPending = () => formatter.push(guard.push(scrubber.flush()) + guard.flush()) + formatter.flush();
+          const stream = gated ? languageGated(startStream, expected, { onRetry: () => send({ type: "status", text: "Matching your language…" }) }) : startStream();
           for await (const text of stream) {
             emitted = true;
             full = appendAnswer(full, text, answerCharacterLimit(opts.maxTokens));
@@ -159,7 +191,7 @@ export function streamChatResponse(opts: {
           const full = await withAbort(opts.fallback(safe, signal), signal);
           if (!full.trim()) throw new Error("The AI service returned an empty answer.");
           appendAnswer("", full, answerCharacterLimit(opts.maxTokens));
-          const reviewed = await reviewAuraReply({ question, draft: full, task, signal, messages: safe,
+          const reviewed = await reviewAuraReply({ question, draft: full, task, signal, messages: safe, ...reviewContext,
             ...(opts.tier ? { tier: opts.tier } : {}), ...(opts.thinking ? { thinking: true } : {}), ...(opts.appBuild ? { appBuild: true } : {}),
             ...(opts.reviewEvidence ? { reviewEvidence: true } : {}), evidence: dynamicContext.join("\n\n") });
           const clean = cleanAnswerCitations(tidy(scrub(reviewed)), sourceCount);
