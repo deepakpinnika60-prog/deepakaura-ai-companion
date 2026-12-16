@@ -112,3 +112,8 @@ export function stripScriptDrift(text: string, allowed: ReadonlySet<DriftScript>
 export function hasScriptDrift(text: string, allowed: ReadonlySet<DriftScript> = new Set()): boolean {
   return stripScriptDrift(text, allowed) !== text;
 }
+
+/** One-call form for replies produced outside typed chat (titles, summaries, emails, reports). */
+export function keepConversationScript(reply: string, userTurns: string[], context: string[] = []): string {
+  return stripScriptDrift(reply, driftAllowance({ userTurns, context }));
+}

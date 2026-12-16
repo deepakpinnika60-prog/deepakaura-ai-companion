@@ -3,6 +3,7 @@
  * Every driver (Inngest durable run, the open MAX page, the safety-net schedule) calls
  * advanceMaxTask; a short lease guarantees two drivers never run the same step twice.
  */
+import { keepConversationScript } from "./scriptDrift";
 import {
   appendLog, applyCritique, excerpt, modeOf, PLAN_CRITIC, PROJECT_TAG, fallbackResult, rankSources, pickFinal, researchBatch, searchQuery, splitSuggestions, steerText, MAX_TICKS, quickGoal, quickPlan, needsCritique, nextStepIndex, parsePlan, settleStep, teamNotes,
   type MaxArtifact, type MaxInput, type MaxLog, type MaxNote, type MaxStep,
@@ -265,6 +266,8 @@ export async function advanceMaxTask(id: string): Promise<AdvanceResult> {
           }
             }
           if (!output) throw new Error("empty answer");
+          // Research notes may quote any script; only words nothing in the task called for are removed.
+          if (step.role !== "coder") output = keepConversationScript(output, [row.goal, String(row.notes ?? ""), step.brief ?? ""], [teamNotes(plan, i)]);
           if (step.role === "reviewer") { const sp = splitSuggestions(output); output = sp.report; suggestions = sp.suggestions; }
           plan = settleStep(plan, i, { output: output.slice(0, 12000) });
           if (code) plan = plan.map((s, k) => (k === i ? { ...s, code: code.slice(0, 8000) } : s));

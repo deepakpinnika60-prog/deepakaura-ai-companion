@@ -1,3 +1,4 @@
+import { keepConversationScript } from "@/lib/scriptDrift";
 import { createFileRoute } from "@tanstack/react-router";
 import { fleetStream } from "@/lib/auraFleet.server";
 import { safeMemory } from "@/lib/memoryGraph";
@@ -63,7 +64,7 @@ export const Route = createFileRoute("/api/memory-extract")({
         if (!m) return Response.json({ add: [], delete: [] });
         try {
           const j = JSON.parse(m[0]) as { add?: unknown[]; delete?: unknown[] };
-          const add = (j.add ?? []).filter((x): x is string => typeof x === "string" && x.trim().length > 2 && safeMemory(x)).map((x) => `${x.trim().slice(0, 350)} (${new Date().toISOString().slice(0, 10)})`).slice(0, 5);
+          const add = (j.add ?? []).map((x) => (typeof x === "string" ? keepConversationScript(x, [message], [...memories, previous]) : x)).filter((x): x is string => typeof x === "string" && x.trim().length > 2 && safeMemory(x)).map((x) => `${x.trim().slice(0, 350)} (${new Date().toISOString().slice(0, 10)})`).slice(0, 5);
           const del = (j.delete ?? []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < memories.length);
           return Response.json({ add, delete: del });
         } catch {

@@ -1,3 +1,4 @@
+import { keepConversationScript } from "@/lib/scriptDrift";
 import { createFileRoute } from "@tanstack/react-router";
 import { readJson } from "@/lib/requestGuard.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -67,7 +68,7 @@ export const Route = createFileRoute("/api/mcp/agent")({
                 { role: "user", content: `USER REQUEST: ${body.prompt ?? ""}\n\nAPP RESULT:\n${resultText}` },
               ],
             });
-            return r.content.trim() || resultText;
+            return keepConversationScript(r.content.trim(), [body.prompt ?? ""], [resultText]) || resultText;
             } catch { return resultText; }
           };
 

@@ -1,3 +1,4 @@
+import { keepConversationScript } from "@/lib/scriptDrift";
 import { createFileRoute } from "@tanstack/react-router";
 import { readJson, isAdminRequest } from "@/lib/requestGuard.server";
 import {
@@ -517,7 +518,7 @@ export const Route = createFileRoute("/api/operator")({
                 // Never lose collected work because the writer model is busy: show the raw findings.
                 final = `AURA's AI is busy right now, so here is what I collected:\n\n${notes.slice(-4).map((x) => `- ${x.replace(/\s+/g, " ").slice(0, 300)}`).join("\n")}`;
               }
-              send({ type: "done", text: fenceWidgets(final) || "I couldn't finish this task on the web." });
+              send({ type: "done", text: fenceWidgets(keepConversationScript(final, [goal], [history.join("\n"), ...notes])) || "I couldn't finish this task on the web." });
               await closing;
             } catch (e) {
               send({ type: "error", error: e instanceof Error ? e.message.slice(0, 200) : "Operator failed" });

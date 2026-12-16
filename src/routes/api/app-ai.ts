@@ -1,3 +1,4 @@
+import { keepConversationScript } from "@/lib/scriptDrift";
 import { createFileRoute } from "@tanstack/react-router";
 import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
 import { readJson } from "@/lib/requestGuard.server";
@@ -47,7 +48,7 @@ export const Route = createFileRoute("/api/app-ai")({
             task: "general",
             tier: "lite",
           })) out += t;
-          return Response.json({ result: out.trim() });
+          return Response.json({ result: keepConversationScript(out, [input]).trim() });
         } catch (e) {
           console.warn("[app-ai]", e instanceof Error ? e.message : e);
           return Response.json({ error: "AURA is unavailable right now." }, { status: 502 });

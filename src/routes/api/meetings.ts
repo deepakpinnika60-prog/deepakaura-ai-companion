@@ -1,3 +1,4 @@
+import { keepConversationScript } from "@/lib/scriptDrift";
 import { createFileRoute } from "@tanstack/react-router";
 import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
 import { readJson, BODY_LIMITS } from "@/lib/requestGuard.server";
@@ -124,7 +125,7 @@ export const Route = createFileRoute("/api/meetings")({
           const memory = (past ?? []).map((r: any) => r.data).filter((d: any) => d?.notes?.summary && d.transcript !== transcript).slice(0, 5)
             .map((d: any) => `- ${d.title}: ${String(d.notes.summary).slice(0, 400)}${d.notes.actions?.length ? ` Actions: ${d.notes.actions.map((a: any) => `${a.task} (${a.owner})`).join("; ").slice(0, 300)}` : ""}`).join("\n");
           const answer = await ask("You are AURA, a meeting assistant listening to a live meeting. Answer briefly (max 4 sentences) using the transcript; if it isn't in the transcript, say so and answer from general knowledge, clearly marked. Reply in the user's language.", `${memory ? `Earlier meetings (use when relevant, say which meeting):\n${memory}\n\n` : ""}Transcript so far:\n${transcript || "(nothing yet)"}\n\nQuestion: ${q}`, "ultra");
-          return json({ answer: answer.trim() });
+          return json({ answer: keepConversationScript(answer, [q], [transcript, memory]).trim() });
         }
 
         if (b.action === "summarize") {
@@ -133,8 +134,9 @@ export const Route = createFileRoute("/api/meetings")({
           if (!hasRealDiscussion(transcript)) return json({ title: b.title || "Meeting", summary: EMPTY_NOTES_SUMMARY, keyPoints: [], topics: [], decisions: [], actions: [] });
           const spoken = humanLines(transcript).join("\n");
           const raw = await ask(`You write meeting notes from a transcript. Use ONLY facts people actually said — never invent topics, names, numbers, owners, dates or decisions, and never fill gaps with likely content. Return strict JSON: {"title": string, "summary": string (1-5 sentences, shorter when little was said), "keyPoints": string[], "topics": [{"title": string, "points": string[]}], "decisions": string[], "actions": [{"task": string, "owner": string, "due": string}]}. Empty arrays are correct when nothing fits. Only list a decision or action if someone clearly stated it. Use "Unassigned" when no owner is said and "" when no deadline is said. Same language as the transcript.`, `Meeting: ${b.title ?? ""}\n\n${spoken}`, "ultra");
-          const m = raw.match(/\{[\s\S]*\}/);
-          try { return json(JSON.parse(m ? m[0] : raw)); } catch { return json({ title: b.title || "Meeting", summary: raw.trim(), keyPoints: [], decisions: [], actions: [] }); }
+          const notesText = keepConversationScript(raw, [], [transcript]);
+          const m = notesText.match(/\{[\s\S]*\}/);
+          try { return json(JSON.parse(m ? m[0] : notesText)); } catch { return json({ title: b.title || "Meeting", summary: notesText.trim(), keyPoints: [], decisions: [], actions: [] }); }
         }
         // Finished notes go only to the signed-in user's own address, never a typed recipient.
         if (b.action === "emailme") {

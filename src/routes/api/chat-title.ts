@@ -1,3 +1,4 @@
+import { keepConversationScript } from "@/lib/scriptDrift";
 import { createFileRoute } from "@tanstack/react-router";
 import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
 import { readJson } from "@/lib/requestGuard.server";
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/api/chat-title")({
               },
             ],
           });
-          const raw = result.content.replace(/["“”'`]/g, "").trim();
+          const raw = keepConversationScript(result.content, [query], [String(body.reply ?? "")]).replace(/["“”'`]/g, "").trim();
           const title = raw.split("\n")[0].slice(0, 60) || query.slice(0, 40);
           return new Response(JSON.stringify({ title }), {
             headers: { "Content-Type": "application/json" },

@@ -3,6 +3,7 @@
  * Read-only on purpose: search + read public pages, no clicking, no forms, no sign-ins —
  * nothing irreversible can happen while the user is away, and no cloud-browser slot is used.
  */
+import { keepConversationScript } from "./scriptDrift";
 import { fenceWidgets, parseAction } from "@/lib/operatorCore";
 
 const MAX_STEPS = 6;
@@ -84,5 +85,5 @@ export async function runRoutine(goal: string): Promise<string> {
   if (!notes.length && page) addNote(`SOURCE ${page.url}\n${page.text.slice(0, 2500)}`);
   if (!notes.length) throw new Error("Couldn't reach any sources this time.");
   const final = await llm(COMPOSER, `GOAL: ${goal}\nTODAY: ${today}\nNOTES:\n${notes.join("\n---\n")}`, "compose");
-  return fenceWidgets(final).slice(0, 6000);
+  return fenceWidgets(keepConversationScript(final, [goal], notes)).slice(0, 6000);
 }

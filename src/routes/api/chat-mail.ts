@@ -1,3 +1,4 @@
+import { keepConversationScript } from "@/lib/scriptDrift";
 import { createFileRoute } from "@tanstack/react-router";
 import { getRequestUser, signInRequired } from "@/lib/requestAuth.server";
 import { readJson, BODY_LIMITS } from "@/lib/requestGuard.server";
@@ -31,8 +32,8 @@ export const Route = createFileRoute("/api/chat-mail")({
         try { mail = JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] ?? "{}"); } catch { /* handled below */ }
         // Only ever send to an address the user actually typed.
         const to = (Array.isArray(mail.to) ? mail.to : [mail.to]).map((a) => String(a ?? "").trim().toLowerCase()).filter((a) => allowed.includes(a));
-        const subject = String(mail.subject ?? "").trim().slice(0, 200);
-        const message = String(mail.body ?? "").trim().slice(0, 20000);
+        const subject = keepConversationScript(String(mail.subject ?? ""), [text]).trim().slice(0, 200);
+        const message = keepConversationScript(String(mail.body ?? ""), [text]).trim().slice(0, 20000);
         if (!to.length || !subject || !message) return json({ error: "I couldn't put that email together. Try saying who it's for and what it should say." }, 422);
 
         const { GOOGLE_TOOLS, runGoogleTool } = await import("@/lib/googleTools.server");
