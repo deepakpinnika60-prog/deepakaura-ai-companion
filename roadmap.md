@@ -17,3 +17,5 @@
 - [ ] Real answer quality beyond a 10-question guest sample (false-premise 5/5 after vs 4/5 before, n too small): needs a signed-in test session and human review of Telugu/Tanglish naturalness, reasoning, coding and research answers.
 - [x] Final response intelligence: stray foreign-script words removed on streaming and JSON replies (scriptDrift, conversation-aware allowance), fallback wording follows conversation language, benchmark 662 cases with a script-purity category; 1142 tests pass.
 - [ ] Real-provider check of script purity and Telugu/Tanglish naturalness: guest daily allowance returned 429 on 2026-12-16; needs a signed-in test session or tomorrow's allowance, plus human review.
+- [x] Script guard no longer loses the opening of a reply written wholly in another script (opening hold + flush), tested split and unsplit.
+- [x] Signed-out isolation check against the live backend (2026-12-16): 45 of 45 tables return no rows to an anonymous caller (33 empty, 12 refused). Two signed-in accounts against each other still untested: needs two test accounts.

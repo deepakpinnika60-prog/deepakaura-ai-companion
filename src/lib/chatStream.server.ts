@@ -142,7 +142,7 @@ export function streamChatResponse(opts: {
           const scrubber = createScrubber();
           const formatter = createAnswerFormatter(sourceCount);
           const guard = createScriptGuard(scripts);
-          flushPending = () => formatter.push(guard.push(scrubber.flush())) + formatter.flush();
+          flushPending = () => formatter.push(guard.push(scrubber.flush()) + guard.flush()) + formatter.flush();
           for await (const text of stream) {
             emitted = true;
             full = appendAnswer(full, text, answerCharacterLimit(opts.maxTokens));

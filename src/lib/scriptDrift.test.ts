@@ -66,3 +66,22 @@ describe("legitimate foreign-script text is preserved", () => {
     expect(clean("which programming language is best for web?", "JavaScript is 最 common.")).toBe("JavaScript is common.");
   });
 });
+
+describe("a reply that opens in another script is held, never half-shown", () => {
+  const none = new Set<never>();
+  const run = (parts: string[]) => {
+    const g = createScriptGuard(none);
+    return parts.map((p) => g.push(p)).join("") + g.flush();
+  };
+  it("shows a reply written wholly in that script complete, from its first character", () => {
+    const zh = "今天的天气非常好，我们一起去公园散步吧。然后去吃午饭，下午再去看电影，晚上回家休息。";
+    expect(run([zh])).toBe(zh);
+    expect(run(Array.from(zh))).toBe(zh);
+    expect(run(["你好，世界"])).toBe("你好，世界");
+  });
+  it("still removes a stray opening word when the rest is ordinary text", () => {
+    const parts = ["当然 ", "Hyderabad is the capital ", "of Telangana."];
+    expect(run(parts)).toBe("Hyderabad is the capital of Telangana.");
+    expect(run(Array.from(parts.join("")))).toBe("Hyderabad is the capital of Telangana.");
+  });
+});

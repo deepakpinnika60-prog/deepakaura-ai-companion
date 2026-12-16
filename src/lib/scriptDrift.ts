@@ -57,52 +57,94 @@ export function createScriptGuard(allowed: ReadonlySet<DriftScript>) {
   let fence = false, inline = false, ticks = 0;
   let lastSig = "", outLast = "", run: boolean | null = null, justDropped = false;
   let kept = 0, dropped = 0;
+  // Opening hold: when a reply begins in an unexpected script, nothing is shown until it is clear
+  // whether that is a stray word (filtered) or the whole answer (shown untouched, nothing lost).
+  let held: string | null = null, opened = false;
+  const letters = (s: string) => {
+    let foreign = 0, plain = 0;
+    for (const ch of s) {
+      if (!/\p{L}/u.test(ch)) continue;
+      const sc = scriptOf(ch);
+      if (sc && !allowed.has(sc)) foreign++; else plain++;
+    }
+    return { foreign, plain };
+  };
+  const filter = (text: string): string => {
+    let out = "";
+    const emit = (s: string) => { out += s; outLast = s.slice(-1); };
+    const chars = Array.from(text);
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i]!;
+      if (ch === "`") { ticks++; emit(ch); continue; }
+      if (ticks) { if (ticks >= 3) { fence = !fence; inline = false; } else if (!fence) inline = !inline; ticks = 0; }
+      if (ch === "\n") inline = false;
+      if (fence || inline) { emit(ch); lastSig = ch; run = null; justDropped = false; continue; }
+      const script = scriptOf(ch);
+      if (script && !allowed.has(script)) {
+        const keep = run ?? OPENERS.has(lastSig);
+        const wide = WIDE[ch];
+        if (!keep && wide) {
+          // Full-width punctuation between ordinary words is still punctuation: keep its meaning.
+          if (!(wide === " " && (!outLast || /\s/.test(outLast)))) emit(wide);
+          lastSig = wide.trim() || lastSig;
+          run = null; justDropped = wide.endsWith(" ");
+          continue;
+        }
+        if (!keep && !opened && kept === 0 && dropped === 0) {
+          opened = true;
+          held = "";
+          return out + hold(chars.slice(i).join(""));
+        }
+        run = keep;
+        if (keep) emit(ch);
+        else { justDropped = true; if (/\p{L}/u.test(ch)) dropped++; }
+        // The answer is mostly written in this script: not an accidental slip, so stop filtering.
+        if (dropped >= 24 && dropped > kept) off = true;
+        continue;
+      }
+      if (ch === " " || ch === "\t") {
+        if (justDropped && (!outLast || /\s/.test(outLast))) continue;
+        emit(ch);
+        continue;
+      }
+      if (justDropped && /[,.;:!?)\]]/.test(ch) && outLast === " ") out = out.slice(0, -1);
+      run = null; justDropped = false; lastSig = ch;
+      if (/\p{L}/u.test(ch)) kept++;
+      emit(ch);
+    }
+    return out;
+  };
+  const release = (whole: boolean): string => {
+    const text = held ?? "";
+    held = null;
+    if (whole) { off = true; return text; }
+    return filter(text);
+  };
+  function hold(text: string): string {
+    held = (held ?? "") + text;
+    const { foreign, plain } = letters(held);
+    if (foreign >= 24 && foreign > plain) return release(true);
+    if (plain >= 12 || held.length > 400) return release(false);
+    return "";
+  }
   return {
     push(text: string): string {
       if (off) return text;
-      let out = "";
-      const emit = (s: string) => { out += s; outLast = s.slice(-1); };
-      for (const ch of text) {
-        if (ch === "`") { ticks++; emit(ch); continue; }
-        if (ticks) { if (ticks >= 3) { fence = !fence; inline = false; } else if (!fence) inline = !inline; ticks = 0; }
-        if (ch === "\n") inline = false;
-        if (fence || inline) { emit(ch); lastSig = ch; run = null; justDropped = false; continue; }
-        const script = scriptOf(ch);
-        if (script && !allowed.has(script)) {
-          const keep = run ?? OPENERS.has(lastSig);
-          const wide = WIDE[ch];
-          if (!keep && wide) {
-            // Full-width punctuation between ordinary words is still punctuation: keep its meaning.
-            if (!(wide === " " && (!outLast || /\s/.test(outLast)))) emit(wide);
-            lastSig = wide.trim() || lastSig;
-            run = null; justDropped = wide.endsWith(" ");
-            continue;
-          }
-          run = keep;
-          if (keep) emit(ch);
-          else { justDropped = true; if (/\p{L}/u.test(ch)) dropped++; }
-          // The answer is mostly written in this script: not an accidental slip, so stop filtering.
-          if (dropped >= 24 && dropped > kept) off = true;
-          continue;
-        }
-        if (ch === " " || ch === "\t") {
-          if (justDropped && (!outLast || /\s/.test(outLast))) continue;
-          emit(ch);
-          continue;
-        }
-        if (justDropped && /[,.;:!?)\]]/.test(ch) && outLast === " ") out = out.slice(0, -1);
-        run = null; justDropped = false; lastSig = ch;
-        if (/\p{L}/u.test(ch)) kept++;
-        emit(ch);
-      }
-      return out;
+      return held === null ? filter(text) : hold(text);
+    },
+    /** Call once when the stream ends: returns any text still held back from the opening. */
+    flush(): string {
+      if (held === null) return "";
+      const { foreign, plain } = letters(held);
+      return release(foreign > plain);
     },
   };
 }
 
 /** Whole-text form of the same guard, for replies that are reviewed before being shown. */
 export function stripScriptDrift(text: string, allowed: ReadonlySet<DriftScript>): string {
-  const cleaned = createScriptGuard(allowed).push(text);
+  const guard = createScriptGuard(allowed);
+  const cleaned = guard.push(text) + guard.flush();
   // A reply that loses most of its letters was written in that script on purpose: leave it whole.
   const count = (s: string) => (s.match(/\p{L}/gu) ?? []).length;
   return count(cleaned) * 2 < count(text) ? text : cleaned;
