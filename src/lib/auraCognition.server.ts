@@ -8,6 +8,7 @@
  */
 import type { FleetMsg, Task } from "@/lib/auraFleet.server";
 import { parse } from "acorn";
+import { APP_BUILD_DEADLINE_MS, APP_BUILD_TOKENS } from "./appBuilder";
 import { withAbort } from "./auraAsync";
 import { answerCharacterLimit, appendAnswer } from "./auraOutputBudget";
 import { checkMath } from "./chatQuality";
@@ -131,7 +132,7 @@ export async function verify(opts: {
   opts.signal.throwIfAborted();
   const { fleetStream } = await import("@/lib/auraFleet.server");
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), opts.appBuild ? 110000 : 20000);
+  const timer = setTimeout(() => ctl.abort(), opts.appBuild ? APP_BUILD_DEADLINE_MS : 20000);
   const onAbort = () => ctl.abort(opts.signal.reason);
   opts.signal.addEventListener("abort", onAbort);
   try {
@@ -139,8 +140,8 @@ export async function verify(opts: {
     const out = await withAbort(collect(
       fleetStream({
         task: opts.task ?? "general",
-        maxTokens: opts.appBuild ? 24000 : opts.task === "code" ? 8192 : 4096,
-        ...(opts.appBuild ? { deadlineMs: 110000 } : {}),
+        maxTokens: opts.appBuild ? APP_BUILD_TOKENS : opts.task === "code" ? 8192 : 4096,
+        ...(opts.appBuild ? { deadlineMs: APP_BUILD_DEADLINE_MS } : {}),
         tier: opts.tier,
         signal: ctl.signal,
         messages: [
@@ -158,7 +159,7 @@ export async function verify(opts: {
           },
         ],
       }),
-      answerCharacterLimit(opts.appBuild ? 24000 : opts.task === "code" ? 8192 : 4096),
+      answerCharacterLimit(opts.appBuild ? APP_BUILD_TOKENS : opts.task === "code" ? 8192 : 4096),
     ), ctl.signal);
     opts.signal.throwIfAborted();
     return parseAnswerReview(out, opts.draft, opts.issues, opts.appBuild === true);

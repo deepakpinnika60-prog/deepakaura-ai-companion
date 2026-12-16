@@ -19,3 +19,7 @@
 - [ ] Real-provider check of script purity and Telugu/Tanglish naturalness: guest daily allowance returned 429 on 2026-12-16; needs a signed-in test session or tomorrow's allowance, plus human review.
 - [x] Script guard no longer loses the opening of a reply written wholly in another script (opening hold + flush), tested split and unsplit.
 - [x] Signed-out isolation check against the live backend (2026-12-16): 45 of 45 tables return no rows to an anonymous caller (33 empty, 12 refused). Two signed-in accounts against each other still untested: needs two test accounts.
+
+## App builder (16 Dec)
+- [ ] BLOCKED on owner: the key vault refuses AURA's access token (401), so no AI keys load and nothing can be built or answered. Needs a valid AURA_VAULT_TOKEN (or the keys added as project secrets).
+- [ ] After keys work: build 3 real apps/games from one prompt each and check size, animation and that the workflow tests pass. Not yet verified with a real build.

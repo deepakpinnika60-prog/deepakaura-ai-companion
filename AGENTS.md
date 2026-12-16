@@ -12,7 +12,7 @@
 - Android APK is built by GitHub Actions (.github/workflows/build-apk.yml) and loads the published site via CAP_SERVER_URL — the SSR build has no static index.html to bundle.
 
 - AURA Lite typed-chat streaming goes through src/lib/auraFleet.server.ts (task classifier + ordered multi-provider failover, OpenAI-compatible endpoints only) — so one provider outage or rate limit never breaks chat; update model IDs there when providers retire them.
-- Coding generation and code verification use the dedicated Gemini coding credential exclusively; ordinary chat retains its existing routing so coding cannot consume the chatbot credential.
+- Coding uses the dedicated Gemini coding key first, then CODE_BACKUPS (auraFleet.server.ts); never the chatbot's Gemini or Groq keys — coding must not drain chat quota.
 - AURA Live (phone) streams mic + camera frames over one Gemini Live WebSocket (src/lib/auraLive.ts) using a single-use, setup-locked token from /api/live-token — gives real-time voice, frame sync and native barge-in without exposing the Gemini key.
 - Live media transitions use liveMediaSource; opening Live and ending screen sharing stay camera-off so only the camera toggle grants capture consent.
 - Live guidance uses silent tools and settled changed-frame events; turn boundaries use provider events, not transcript timers, to avoid prompt-specific behaviour.
@@ -41,6 +41,6 @@
 - Telegram payment callbacks acknowledge alongside lookup, then show Processing alongside payment update and subscription read; show Approved only after subscription save and await all work within the request to avoid false success or lost Worker work.
 - Workspace actions use owner RLS to keep user data private.
 - Aura* file names only; /api/jarvis-chat path kept (live app/APK call it).
-- App builds use APP_BUILDER_DIRECTIVE (src/lib/appBuilder.ts, 24k tokens); apps load https images but connect-src stays 'none' — AI reaches them only via the window.aura bridge → /api/app-ai.
+- App builds use APP_BUILDER_DIRECTIVE (src/lib/appBuilder.ts); apps load https images but connect-src stays 'none' — AI reaches them only via the window.aura bridge → /api/app-ai.
 - fleetStream continues finish_reason "length"; Live has googleSearch.
 - Chat turns are planned once by auraBrainV2 planTurn (tools: providers may only narrow; self-harm answered deterministically); only rated non-private turns become redacted learning candidates, admin-approved before export — safety and training must not depend on providers.

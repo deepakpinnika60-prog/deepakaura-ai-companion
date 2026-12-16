@@ -6,6 +6,7 @@
  * user typed only nudge it. A level is a compute budget, never a claim that the answer is right.
  */
 import { complexitySignals } from "./auraDeliberation";
+import { APP_BUILD_TOKENS } from "./appBuilder";
 
 export type ReasoningLevel = 1 | 2 | 3 | 4;
 export type ReasoningEffort = "low" | "medium" | "high";
@@ -134,7 +135,7 @@ export function assessReasoning(input: ReasoningInput): ReasoningPlan {
     review: code || input.thinking ? "critic" : pureArithmetic ? "deterministic" : budget.review,
     buffer: budget.buffer || code,
     deliberate: deliberate && !code && !input.voice && ["reasoning", "general", "telugu", "data"].includes(input.task),
-    maxTokens: input.appBuild ? 24000 : input.voice ? 600 : input.thinking ? Math.max(8192, budget.maxTokens) : budget.maxTokens,
+    maxTokens: input.appBuild ? APP_BUILD_TOKENS : input.voice ? 600 : input.thinking ? Math.max(8192, budget.maxTokens) : budget.maxTokens,
     retries: budget.retries,
     score: own.score,
     reasons,

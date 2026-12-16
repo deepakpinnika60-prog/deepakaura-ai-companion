@@ -15,3 +15,20 @@ describe("vault bridge", () => {
     expect(env["AURA_VAULT_TOKEN"]).toBeUndefined();
   });
 });
+
+describe("vault failures", () => {
+  it("reports a refused token and does not ask again on the next request", async () => {
+    const { vi } = await import("vitest");
+    vi.resetModules();
+    vi.stubEnv("AURA_VAULT_URL", "https://vault.example"); vi.stubEnv("AURA_VAULT_TOKEN", "old"); vi.stubEnv("AURA_VAULT_TOKEN_LITE", "");
+    const request = vi.fn(async () => new Response('{"status":"error"}', { status: 401 }));
+    vi.stubGlobal("fetch", request);
+    const vault = await import("./vault.server");
+    await vault.ensureVaultKeys();
+    expect(vault.vaultProblem()).toBe("refused");
+    const calls = request.mock.calls.length;
+    await vault.ensureVaultKeys();
+    expect(request.mock.calls.length).toBe(calls);
+    vi.unstubAllEnvs(); vi.unstubAllGlobals();
+  });
+});

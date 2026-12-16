@@ -8,7 +8,7 @@ import { composeChatPrompt, contextualSearchQuery, budgetHistory } from "@/lib/c
 import { CHAT_CORE, answerDirective, agentPlan, unverifiedResearchReply } from "@/lib/chatQuality";
 import { recallMemoryGraph } from "@/lib/memoryGraph";
 import { wantsLivePage, wantsDataExecution, CANVAS_DIRECTIVE } from "@/lib/chatIntent";
-import { APP_BUILDER_DIRECTIVE, isGameRequest } from "@/lib/appBuilder";
+import { APP_BUILDER_DIRECTIVE, APP_BUILD_DEADLINE_MS, APP_BUILD_TOKENS, isGameRequest } from "@/lib/appBuilder";
 import { cleanAnswerCitations } from "@/lib/auraAnswerFormat";
 import { researchEvidenceContext } from "@/lib/auraResearchContext";
 
@@ -304,7 +304,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             messages: [{ role: "system", content: composeChatPrompt(core, []) }, ...history],
             context: sections,
             sources,
-            maxTokens: appBuild ? 24000 : reasoning.maxTokens,
+            maxTokens: appBuild ? APP_BUILD_TOKENS : reasoning.maxTokens,
             reasoning,
             turn: { expectedLanguage, ...(turnContext.kind === "correction" ? { correction: true } : {}), ...(turnContext.anchor ? { anchor: maskPrivate(turnContext.anchor) } : {}) },
             appBuild,
@@ -312,7 +312,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             reviewEvidence: toolDecision.research,
             task: plan.providerTask,
             brain: turn ? { ...brain, turn } : brain,
-            ...(appBuild ? { deadlineMs: 110_000 } : {}),
+            ...(appBuild ? { deadlineMs: APP_BUILD_DEADLINE_MS } : {}),
             thinking: body.thinking === true,
             signal: request.signal,
             tier: paidPlan ? "ultra" : "lite",
@@ -340,7 +340,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             },
             fallback: async (messages, signal) => hasImage
               ? (await routeChatCompletion({ messages, signal, tier: "vision", routeKey: "chat:vision", maxTokens: 8192, continueOnTruncation: true })).content
-              : (await (await import("@/lib/auraTextCompletion.server")).completeAuraText({ messages, signal, tier: paidPlan ? "ultra" : "lite", maxTokens: appBuild ? 24000 : reasoning.maxTokens, appBuild, task: generationTask, effort: reasoning.effort, level: reasoning.level, ...(body.thinking ? { thinking: true } : {}) })).content,
+              : (await (await import("@/lib/auraTextCompletion.server")).completeAuraText({ messages, signal, tier: paidPlan ? "ultra" : "lite", maxTokens: appBuild ? APP_BUILD_TOKENS : reasoning.maxTokens, appBuild, task: generationTask, effort: reasoning.effort, level: reasoning.level, ...(body.thinking ? { thinking: true } : {}) })).content,
           });
         }
         try {
@@ -361,7 +361,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             continueOnTruncation: !body.voice,
           }) : await (async () => {
             const { completeAuraText } = await import("@/lib/auraTextCompletion.server");
-            const complete = (messages: ChatMessage[], effort = reasoning.effort) => completeAuraText({ messages, signal: request.signal, tier: paidPlan ? "ultra" : "lite", appBuild, task: generationTask, effort, level: reasoning.level, ...(body.thinking ? { thinking: true } : {}), maxTokens: body.voice ? 600 : appBuild ? 24000 : reasoning.maxTokens });
+            const complete = (messages: ChatMessage[], effort = reasoning.effort) => completeAuraText({ messages, signal: request.signal, tier: paidPlan ? "ultra" : "lite", appBuild, task: generationTask, effort, level: reasoning.level, ...(body.thinking ? { thinking: true } : {}), maxTokens: body.voice ? 600 : appBuild ? APP_BUILD_TOKENS : reasoning.maxTokens });
             // Same deliberation rule as streaming: the Think switch on a reasoning task, or a hard quantitative problem found by the turn plan.
             const auto = reasoning.deliberate && body.thinking !== true;
             if (!body.voice && !appBuild && ((body.thinking === true && generationTask === "reasoning") || auto)) {

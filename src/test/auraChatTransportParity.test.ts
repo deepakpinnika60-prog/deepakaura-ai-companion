@@ -2,12 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Route } from "../routes/api/jarvis-chat";
 
 type Completion = { messages: { role: string; content: unknown }[]; task?: string; tier: string; thinking?: boolean };
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), guest: vi.fn(), quota: vi.fn(), complete: vi.fn(), stream: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), guest: vi.fn(), quota: vi.fn(), complete: vi.fn(), stream: vi.fn(), deliberate: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => options }));
 vi.mock("../lib/requestAuth.server", () => ({ getRequestUser: mocks.auth, consumeGuestChat: mocks.guest }));
 vi.mock("../integrations/supabase/client.server", () => ({ supabaseAdmin: { rpc: mocks.quota } }));
 vi.mock("../lib/usage.server", () => ({ usageLimit: async () => 50, limitMessage: () => "Daily chat limit" }));
 vi.mock("../lib/auraTextCompletion.server", () => ({ completeAuraText: mocks.complete }));
+vi.mock("../lib/auraDeliberation.server", () => ({ deliberate: mocks.deliberate }));
 vi.mock("../lib/chatStream.server", () => ({ streamChatResponse: mocks.stream }));
 vi.mock("../lib/auraChatDecision.server", () => ({ decideChatActions: async () => ({ research: false, pictures: false, subject: "" }) }));
 vi.mock("../lib/turnReceipt.server", () => ({ issueTurnReceipt: async () => null }));
@@ -58,10 +59,12 @@ describe("JSON and streaming chat share one plan, one identity and one provider-
     mocks.auth.mockResolvedValue({ userId: "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa", sb: {} });
     mocks.quota.mockResolvedValue({ data: { ok: true }, error: null });
     mocks.complete.mockResolvedValue({ content: "{\"verdict\":\"approved\",\"answer\":\"\"}", provider: "groq", model: "m", truncated: false });
+    mocks.deliberate.mockResolvedValue({ answer: "Hello.", outcome: "consensus", candidates: 2 });
     await post({ messages: [{ role: "user", content: "hello there my friend" }], thinking: true, grounding: false }).catch(() => undefined);
-    const sent = mocks.complete.mock.calls[0]?.[0] as Completion;
+    // With the Think switch on, both transports hand a reasoning turn to the shared deliberation step instead of a single completion.
+    const sent = mocks.deliberate.mock.calls[0]?.[0] as { task: string; level?: number; auto?: boolean };
     expect(sent.task).toBe("reasoning");
-    expect(sent.thinking).toBe(true);
+    expect(sent.auto).toBeUndefined();
   });
 
   it("leaves spoken replies to the voice language rule instead of the transcript's script", async () => {

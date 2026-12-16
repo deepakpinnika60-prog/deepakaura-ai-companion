@@ -208,3 +208,25 @@ describe("inference contract and terminal behavior", () => {
     expect(request).toHaveBeenCalledOnce();
   });
 });
+
+describe("coding backups and key loading", () => {
+  it("builds on a coding backup when the dedicated coding key is out of quota, never on the chat keys", async () => {
+    vi.stubEnv("GEMINI_CODER_API_KEY", "coder-only"); vi.stubEnv("GEMINI_CODER_MODELS", "gemini-3-flash-preview");
+    vi.stubEnv("GEMINI_API_KEY", "chat-gemini"); vi.stubEnv("GROQ_API_KEY", "chat-groq"); vi.stubEnv("MISTRAL_API_KEY", "backup");
+    const keys: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+      const key = new Headers(init.headers).get("Authorization") ?? ""; keys.push(key);
+      return key === "Bearer coder-only" ? new Response("quota", { status: 429 }) : new Response('data: {"choices":[{"delta":{"content":"app"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n');
+    }));
+    let out = "";
+    for await (const t of fleetStream({ task: "code", messages: [{ role: "user", content: "A general task" }], maxTokens: 100, signal: new AbortController().signal })) out += t;
+    expect(out).toBe("app");
+    expect(keys).toEqual(["Bearer coder-only", "Bearer backup"]);
+  });
+  it("still refuses to build when only chat keys exist", async () => {
+    vi.stubEnv("GEMINI_CODER_API_KEY", ""); vi.stubEnv("GEMINI_API_KEY", "chat-gemini"); vi.stubEnv("GROQ_API_KEY", "chat-groq");
+    const request = vi.fn(); vi.stubGlobal("fetch", request);
+    await expect((async () => { for await (const _ of fleetStream({ task: "code", messages: [{ role: "user", content: "A general task" }], maxTokens: 100, signal: new AbortController().signal })) {} })()).rejects.toThrow("coding agent");
+    expect(request).not.toHaveBeenCalled();
+  });
+});

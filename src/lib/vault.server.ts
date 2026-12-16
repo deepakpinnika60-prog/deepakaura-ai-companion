@@ -6,6 +6,12 @@
  */
 const TTL_MS = 5 * 60 * 1000;
 let lastLoad = 0;
+/** After a failed load, wait this long before asking again so a broken vault cannot stall every request. */
+const RETRY_MS = 60 * 1000;
+let lastFailure = 0;
+let problem: "refused" | "unreachable" | null = null;
+/** Why keys could not be loaded on the last attempt: the vault refused AURA's token, or it did not answer. Null when the last load worked. */
+export function vaultProblem(): "refused" | "unreachable" | null { return problem; }
 const fromVault = new Set<string>();
 
 export function applyVaultKeys(keys: Record<string, unknown>, env: Record<string, string | undefined>): string[] {
@@ -21,6 +27,7 @@ export function applyVaultKeys(keys: Record<string, unknown>, env: Record<string
   return applied;
 }
 
+let refused = false;
 async function fetchModel(base: string, model: string, tokens: string[]): Promise<Record<string, unknown> | null> {
   for (const token of tokens) {
     try {
@@ -28,7 +35,7 @@ async function fetchModel(base: string, model: string, tokens: string[]): Promis
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(8000),
       });
-      if (!res.ok) continue;
+      if (!res.ok) { if (res.status === 401 || res.status === 403) refused = true; await res.body?.cancel().catch(() => {}); continue; }
       const data = (await res.json()) as { keys?: Record<string, unknown> };
       if (data.keys && typeof data.keys === "object") return data.keys;
     } catch (e) {
@@ -42,9 +49,16 @@ async function load(): Promise<void> {
   const base = process.env["AURA_VAULT_URL"]?.replace(/\/+$/, "");
   const tokens = [process.env["AURA_VAULT_TOKEN_LITE"], process.env["AURA_VAULT_TOKEN"]].filter((t): t is string => !!t);
   if (!base || !tokens.length || !base.startsWith("https://")) return;
+  refused = false;
   const [ultra, lite] = await Promise.all([fetchModel(base, "ultra", tokens), fetchModel(base, "lite", tokens)]);
-  if (!ultra && !lite) { console.warn("[vault] fetch failed"); return; }
+  if (!ultra && !lite) {
+    problem = refused ? "refused" : "unreachable";
+    lastFailure = Date.now();
+    console.warn(`[vault] fetch failed (${problem})`);
+    return;
+  }
   applyVaultKeys({ ...(lite ?? {}), ...(ultra ?? {}) }, process.env);
+  problem = null;
   lastLoad = Date.now();
 }
 
@@ -54,7 +68,7 @@ async function load(): Promise<void> {
  * created by another request, so a shared in-flight promise crashed page loads.
  */
 export async function ensureVaultKeys(): Promise<void> {
-  if (Date.now() - lastLoad < TTL_MS) return;
+  if (Date.now() - lastLoad < TTL_MS || Date.now() - lastFailure < RETRY_MS) return;
   try {
     await load();
   } catch (e) {

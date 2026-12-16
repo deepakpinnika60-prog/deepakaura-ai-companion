@@ -16,6 +16,13 @@ describe("app builder", () => {
     expect(APP_BUILDER_DIRECTIVE).toContain("aura.ask");
     expect(APP_BUILDER_DIRECTIVE).toContain("360px");
   });
+  it("asks for full-scale, animated builds without naming sample products", () => {
+    expect(APP_BUILDER_DIRECTIVE).toContain("MOTION:");
+    expect(APP_BUILDER_DIRECTIVE).toContain("GAME FEEL:");
+    expect(APP_BUILDER_DIRECTIVE).toContain("prefers-reduced-motion");
+    // The instructions must work for any request, so they never describe one particular product.
+    expect(APP_BUILDER_DIRECTIVE).not.toMatch(/spotify|candy crush|match-3/i);
+  });
   it("apps can show real https pictures but still cannot call the network", () => {
     const doc = previewDocument("<html><body>x</body></html>");
     expect(doc).toContain("img-src data: blob: https:");

@@ -45,7 +45,7 @@ export function streamChatResponse(opts: {
 }): Response {
   const enc = new TextEncoder();
   const cancel = new AbortController();
-  const signal = AbortSignal.any([opts.signal, cancel.signal, AbortSignal.timeout(opts.appBuild ? 240_000 : opts.thinking || (opts.reasoning?.level ?? 0) >= 4 ? 180_000 : 120_000)]);
+  const signal = AbortSignal.any([opts.signal, cancel.signal, AbortSignal.timeout(opts.appBuild ? 330_000 : opts.thinking || (opts.reasoning?.level ?? 0) >= 4 ? 180_000 : 120_000)]);
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (o: unknown) => { signal.throwIfAborted(); controller.enqueue(enc.encode(JSON.stringify(o) + "\n")); };

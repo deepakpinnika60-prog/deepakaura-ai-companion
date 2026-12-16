@@ -90,7 +90,7 @@ const PROVIDERS: Record<string, Provider> = {
 // These are starting orders only; rankProviders re-orders them per request from measured health and the turn's reasoning level.
 // reasoning: recorded attempts (Dec 2026) showed NVIDIA and OpenRouter timing out at 8 s where Groq and Cloudflare answered in under 1 s, so they follow the working backups.
 const ORDER: Record<Task, string[]> = {
-  code: ["gemini", "openrouter", "groq", "cloudflare", "mistral"],
+  code: ["gemini", "mistral", "openrouter"],
   reasoning: ["gemini", "groq", "cloudflare", "nvidia", "openrouter", "cerebras", "sambanova", "mistral"],
   telugu: ["gemini", "groq", "cloudflare", "openrouter", "cerebras", "sambanova", "nvidia", "mistral"],
   vision: ["gemini", "openrouter", "mistral"],
@@ -218,7 +218,18 @@ export function rankProviders(task: Task, opts: { tier: "lite" | "ultra"; level?
   });
   return rows.sort((a, b) => a.penalty - b.penalty || a.index - b.index).map(({ id, model }) => ({ id, model }));
 }
-export function codingAvailable(tier: "lite" | "ultra") { return !!PROVIDERS.gemini?.key("code", tier); }
+/** Coding backups for when the dedicated coding credential is missing or every one of its models is out of quota. Never the chatbot's Gemini or Groq key. */
+const CODE_BACKUPS = ["mistral", "openrouter"];
+export function codingAvailable(tier: "lite" | "ultra") { return ["gemini", ...CODE_BACKUPS].some(id => !!PROVIDERS[id]?.key("code", tier)); }
+const CODER_UNAVAILABLE = "AURA coding agent is unavailable. Please retry; the chatbot key was not used.";
+/** Says plainly when the real cause is that no keys could be loaded at all, instead of blaming the coding agent. */
+async function codingUnavailableMessage(): Promise<string> {
+  const { vaultProblem } = await import("./vault.server");
+  const why = vaultProblem();
+  if (why === "refused") return "AURA could not load its AI keys: the key vault refused AURA's access token. Nothing was built. The owner needs to renew the vault token.";
+  if (why === "unreachable") return "AURA could not load its AI keys: the key vault did not answer. Nothing was built; please try again in a minute.";
+  return CODER_UNAVAILABLE;
+}
 /** Model quotas differ; every coding attempt still uses the dedicated coding key. */
 export function codingModels(tier: "lite" | "ultra"): string[] {
   const configured = env("GEMINI_CODER_MODELS", tier)?.split(",").map(v => v.trim()).filter(v => /^gemini-[a-z0-9.-]+$/.test(v));
@@ -250,13 +261,11 @@ export async function* fleetStream(opts: {
   const vision = task === "vision";
   const flat = opts.messages.map((m) => ({ role: m.role, content: vision ? m.content : text(m.content) || " " }));
 
-  // Coding runs on the dedicated coding credential only — no other key is ever spent on code.
-  if (task === "code" && !PROVIDERS.gemini?.key("code", tier)) {
-    throw new Error("AURA coding agent is unavailable. Please retry; the chatbot key was not used.");
-  }
+  // Coding uses the dedicated coding credential first, then the coding backups; the chatbot's Gemini and Groq keys are never spent on code.
+  if (task === "code" && !codingAvailable(tier)) throw new Error(await codingUnavailableMessage());
   const crowMessages = crowFallbackMessages(opts.messages, task);
   const ladder = task === "code"
-    ? codingModels(tier).map(model => ({ id: "gemini", model }))
+    ? [...codingModels(tier).map(model => ({ id: "gemini", model })), ...CODE_BACKUPS.map(id => ({ id, model: PROVIDERS[id]?.model("code") ?? "" }))]
     : [...rankProviders(task, { tier, ...(opts.level ? { level: opts.level } : {}), inputChars: flat.reduce((n, m) => n + (typeof m.content === "string" ? m.content.length : 0), 0) }), ...(crowMessages ? [{ id: "crowllm", model: PROVIDERS["crowllm"]?.model(task) ?? "" }] : [])];
   const effort = opts.effort ?? (opts.thinking ? "high" : "low");
   // Models passed over (cooling down) or tried before the one that answers.
@@ -369,7 +378,7 @@ export async function* fleetStream(opts: {
   }
   if (carried) throw new Error("Response interrupted. Please retry; the partial answer is incomplete.");
   void providerAlert("ALL", task, 0, "All providers failed for this request");
-  throw new Error(task === "code" ? "AURA coding agent is unavailable. Please retry; the chatbot key was not used." : "AURA providers are temporarily unavailable. Please retry.");
+  throw new Error(task === "code" ? await codingUnavailableMessage() : "AURA providers are temporarily unavailable. Please retry.");
 }
 
 const lastAlert = new Map<string, number>();
