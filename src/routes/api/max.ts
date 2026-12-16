@@ -43,6 +43,8 @@ export const Route = createFileRoute("/api/max")({
         const eng = await import("@/lib/maxEngine.server");
 
         if (body.action === "create") {
+          const paused = await (await import("@/lib/appSettings.server")).featurePaused("max_enabled");
+          if (paused) return Response.json({ error: paused }, { status: 503 });
           const { isAdminRequest } = await import("@/lib/requestGuard.server");
           if (!(await isAdminRequest(request))) {
             const { data: sub } = await user.sb.from("aura_subscriptions").select("id").eq("status", "active").in("plan", ["ultra", "flash"])

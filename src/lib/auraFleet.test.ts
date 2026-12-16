@@ -56,7 +56,7 @@ describe("separate coding credential", () => {
     let result = "";
     for await (const text of fleetStream({ task: "code", tier: "ultra", messages: [{ role: "user", content: "A general task" }], maxTokens: 100, signal: new AbortController().signal })) result += text;
     expect(result).toBe("working code");
-    expect(models).toEqual(["gemini-3-flash-preview", "gemini-2.5-pro"]);
+    expect(models).toEqual(["gemini-3-flash-preview", "gemini-flash-latest"]);
     expect(keys).toEqual(["Bearer coder-only", "Bearer coder-only"]);
   });
   it("does not let a coding model's cooldown suppress the ordinary chat credential", async () => {
@@ -228,5 +228,47 @@ describe("coding backups and key loading", () => {
     const request = vi.fn(); vi.stubGlobal("fetch", request);
     await expect((async () => { for await (const _ of fleetStream({ task: "code", messages: [{ role: "user", content: "A general task" }], maxTokens: 100, signal: new AbortController().signal })) {} })()).rejects.toThrow("coding agent");
     expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe("a dropped connection", () => {
+  const drop = () => new Response('data: {"choices":[{"delta":{"content":"half "}}]}\n\n');
+  const full = (text: string) => new Response(`data: {"choices":[{"delta":{"content":"${text}"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n`);
+  it("tries the same coding model once more and continues the answer instead of failing the build", async () => {
+    vi.stubEnv("GEMINI_CODER_API_KEY", "coder-only");
+    const models: string[] = [], prompts: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { model: string; messages: { role: string; content: string }[] };
+      models.push(body.model); prompts.push(body.messages.at(-1)?.content ?? "");
+      return models.length === 1 ? drop() : full("done");
+    }));
+    let out = "";
+    for await (const t of fleetStream({ task: "code", messages: [{ role: "user", content: "A general task" }], maxTokens: 100, signal: new AbortController().signal })) out += t;
+    expect(out).toBe("half done");
+    expect(models).toEqual(["gemini-3-flash-preview", "gemini-3-flash-preview"]);
+    expect(prompts[1]).toContain("Continue exactly where you stopped");
+  });
+  it("moves to the next model when the same one drops twice", async () => {
+    vi.stubEnv("GEMINI_CODER_API_KEY", "coder-only");
+    const models: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+      models.push((JSON.parse(String(init.body)) as { model: string }).model);
+      return models.length <= 2 ? drop() : full("end");
+    }));
+    let out = "";
+    for await (const t of fleetStream({ task: "code", messages: [{ role: "user", content: "A general task" }], maxTokens: 100, signal: new AbortController().signal })) out += t;
+    expect(out).toBe("half half end");
+    expect(models).toEqual(["gemini-3-flash-preview", "gemini-3-flash-preview", "gemini-flash-latest"]);
+  });
+  it("never stitches two halves of a JSON answer together; the caller asks again", async () => {
+    vi.stubEnv("GEMINI_CODER_API_KEY", "coder-only");
+    const request = vi.fn(async () => drop()); vi.stubGlobal("fetch", request);
+    await expect((async () => { for await (const _ of fleetStream({ task: "code", jsonOutput: true, messages: [{ role: "user", content: "Return JSON" }], maxTokens: 100, signal: new AbortController().signal })) {} })()).rejects.toThrow("Response interrupted");
+    expect(request).toHaveBeenCalledTimes(1);
+    // The model is not put on hold for one drop, so the caller's second request reaches it again.
+    vi.stubGlobal("fetch", vi.fn(async () => full("{}")));
+    let out = "";
+    for await (const t of fleetStream({ task: "code", jsonOutput: true, messages: [{ role: "user", content: "Return JSON" }], maxTokens: 100, signal: new AbortController().signal })) out += t;
+    expect(out).toBe("{}");
   });
 });

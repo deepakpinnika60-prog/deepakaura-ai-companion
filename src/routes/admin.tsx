@@ -5,6 +5,7 @@ import { getAdminOverview, listAdminPayments, reviewAdminPayment, getAdminBusine
 import { BugDetectorPanel } from "@/components/admin/BugDetectorPanel";
 import { HealthPanel } from "@/components/admin/HealthPanel";
 import { ControlsPanel } from "@/components/admin/ControlsPanel";
+import { AppBuilderPanel, EngineRecord } from "@/components/admin/AppBuilderPanel";
 
 type Pay = Awaited<ReturnType<typeof listAdminPayments>>[number];
 
@@ -98,7 +99,7 @@ export function AdminPage() {
   const probeMap = new Map<string, { ok?: boolean; latencyMs?: number }>();
   for (const p of d?.probes ?? []) probeMap.set(p.id, p);
 
-  const tabs = ["Overview", "Bug Detector", "Health", "Controls", "Payments", "Users", "MAX", "AI Fleet", "Database"] as const;
+  const tabs = ["Overview", "Bug Detector", "Health", "Controls", "App Builder", "Payments", "Users", "MAX", "AI Fleet", "Database"] as const;
   const [tab, setTab] = useState<(typeof tabs)[number]>("Overview");
   const keysOk = d ? d.keys.filter((k) => k.present).length : 0;
   return (
@@ -164,6 +165,8 @@ export function AdminPage() {
         {tab === "Bug Detector" && <BugDetectorPanel />}
         {tab === "Health" && <HealthPanel />}
         {tab === "Controls" && <ControlsPanel />}
+        {tab === "App Builder" && <AppBuilderPanel />}
+        {tab === "AI Fleet" && <EngineRecord />}
       </main>
     </div>
   );

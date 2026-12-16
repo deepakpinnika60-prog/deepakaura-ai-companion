@@ -8,6 +8,7 @@ import { composeChatPrompt, contextualSearchQuery, budgetHistory } from "@/lib/c
 import { CHAT_CORE, answerDirective, agentPlan, unverifiedResearchReply } from "@/lib/chatQuality";
 import { recallMemoryGraph } from "@/lib/memoryGraph";
 import { wantsLivePage, wantsDataExecution, CANVAS_DIRECTIVE } from "@/lib/chatIntent";
+import { parseAppTests } from "@/lib/appEvaluation";
 import { APP_BUILDER_DIRECTIVE, APP_BUILD_DEADLINE_MS, APP_BUILD_TOKENS, isGameRequest } from "@/lib/appBuilder";
 import { cleanAnswerCitations } from "@/lib/auraAnswerFormat";
 import { researchEvidenceContext } from "@/lib/auraResearchContext";
@@ -62,6 +63,10 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         const parsed = ChatRequest.safeParse(await readJson(request, BODY_LIMITS.media));
         if (!parsed.success) return Response.json({ error: "Invalid chat request." }, { status: 400 });
         const body = parsed.data;
+        if (body.appBuild === true) {
+          const paused = await (await import("@/lib/appSettings.server")).featurePaused("app_builder_enabled");
+          if (paused) return Response.json({ error: paused }, { status: 503 });
+        }
         const { recent, digest } = compressHistory(body.messages);
         const history = budgetHistory(capHistory(recent, 40, body.appBuild ? 180000 : 32000), body.appBuild ? 200000 : 64000);
         if (!history.length) return Response.json({ error: "Message missing or too large." }, { status: 413 });
@@ -308,6 +313,7 @@ Use it like a friend who knows them: pick only the memories whose MEANING relate
             reasoning,
             turn: { expectedLanguage, ...(turnContext.kind === "correction" ? { correction: true } : {}), ...(turnContext.anchor ? { anchor: maskPrivate(turnContext.anchor) } : {}) },
             appBuild,
+            ...(appBuild && body.appBuild === true && body.appTests?.length ? (tests => (tests?.length ? { appTests: tests } : {}))(parseAppTests(body.appTests)) : {}),
             pictureSubject: toolDecision.pictures ? toolDecision.subject : "",
             reviewEvidence: toolDecision.research,
             task: plan.providerTask,

@@ -20,9 +20,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { toast } from "sonner";
-import { auraAppsAction } from "@/lib/auraApps.functions";
+import { auraAppsAction, reportAppBuild } from "@/lib/auraApps.functions";
 import { APP_SANDBOX, appDocument, appStateKey, validAppState, type AppState } from "@/lib/auraApps";
-import { generateApp } from "@/lib/auraAppGeneration";
+import { generateApp, trackedBuild } from "@/lib/auraAppGeneration";
 import { authHeaders } from "@/lib/authHeaders";
 import { appDataCall } from "@/lib/appData";
 type InstallEvent = Event & {
@@ -30,6 +30,7 @@ type InstallEvent = Event & {
   userChoice: Promise<{ outcome: string }>;
 };
 export function AuraAppRunner({ uid, id }: { uid: string; id: string }) {
+  const reportBuild = useServerFn(reportAppBuild);
   const action = useServerFn(auraAppsAction),
     client = useQueryClient();
   const { data } = useSuspenseQuery({
@@ -183,10 +184,17 @@ export function AuraAppRunner({ uid, id }: { uid: string; id: string }) {
     setStatus("Updating your app…");
     const controller = new AbortController();
     abort.current = controller;
-    const timer = setTimeout(() => controller.abort(), 360000);
+    const timer = setTimeout(() => controller.abort(), 600000);
     try {
-      const result = await generateApp(prompt, controller.signal, setStatus, app, state.current);
+      const result = await trackedBuild("update", prompt, controller.signal, (entry) => reportBuild({ data: entry }), () =>
+        generateApp(prompt, controller.signal, setStatus, app, state.current),
+      );
       await save(result.content);
+      if (result.issues.length)
+        toast.warning(`Updated, but ${result.issues.length} automatic check${result.issues.length === 1 ? "" : "s"} did not pass.`, {
+          description: `${result.issues[0] ?? ""} — the earlier version is in Version history.`.slice(0, 260),
+          duration: 15000,
+        });
       setPrompt("");
       setSheet(null);
       setError("");

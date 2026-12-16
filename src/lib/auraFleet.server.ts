@@ -230,10 +230,23 @@ async function codingUnavailableMessage(): Promise<string> {
   if (why === "unreachable") return "AURA could not load its AI keys: the key vault did not answer. Nothing was built; please try again in a minute.";
   return CODER_UNAVAILABLE;
 }
-/** Model quotas differ; every coding attempt still uses the dedicated coding key. */
-export function codingModels(tier: "lite" | "ultra"): string[] {
-  const configured = env("GEMINI_CODER_MODELS", tier)?.split(",").map(v => v.trim()).filter(v => /^gemini-[a-z0-9.-]+$/.test(v));
-  return [...new Set(configured?.length ? configured : ["gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash"])];
+/**
+ * Model quotas differ; every coding attempt still uses the dedicated coding key. The owner's list from the
+ * admin panel wins, then the server setting, then the defaults. Backups are "-latest" aliases because
+ * dated model names get retired by the provider and then answer 404 exactly when a fallback is needed.
+ */
+export function codingModels(tier: "lite" | "ultra", owner?: string[]): string[] {
+  const configured = owner?.length ? owner : env("GEMINI_CODER_MODELS", tier)?.split(",").map(v => v.trim()).filter(v => /^gemini-[a-z0-9.-]+$/.test(v));
+  return [...new Set(configured?.length ? configured : ["gemini-3-flash-preview", "gemini-flash-latest", "gemini-flash-lite-latest"])];
+}
+/** Coding models the owner saved in the admin panel; empty when unset or unreadable. */
+async function ownerCodingModels(): Promise<string[]> {
+  if (process.env["VITEST"]) return [];
+  try {
+    const { getAppSettings } = await import("./appSettings.server");
+    const { coderModelList } = await import("./appSettings");
+    return coderModelList((await getAppSettings()).coder_models);
+  } catch { return []; }
 }
 
 /** Streams text deltas from the best available provider, failing over on error. */
@@ -265,7 +278,7 @@ export async function* fleetStream(opts: {
   if (task === "code" && !codingAvailable(tier)) throw new Error(await codingUnavailableMessage());
   const crowMessages = crowFallbackMessages(opts.messages, task);
   const ladder = task === "code"
-    ? [...codingModels(tier).map(model => ({ id: "gemini", model })), ...CODE_BACKUPS.map(id => ({ id, model: PROVIDERS[id]?.model("code") ?? "" }))]
+    ? [...codingModels(tier, await ownerCodingModels()).map(model => ({ id: "gemini", model })), ...CODE_BACKUPS.map(id => ({ id, model: PROVIDERS[id]?.model("code") ?? "" }))]
     : [...rankProviders(task, { tier, ...(opts.level ? { level: opts.level } : {}), inputChars: flat.reduce((n, m) => n + (typeof m.content === "string" ? m.content.length : 0), 0) }), ...(crowMessages ? [{ id: "crowllm", model: PROVIDERS["crowllm"]?.model(task) ?? "" }] : [])];
   const effort = opts.effort ?? (opts.thinking ? "high" : "low");
   // Models passed over (cooling down) or tried before the one that answers.
@@ -277,7 +290,12 @@ export async function* fleetStream(opts: {
 
   // Text already shown to the user when a provider died mid-answer; the next provider continues from it.
   let carried = "";
-  for (const { id, model } of ladder) {
+  // A model whose answer was cut off by the connection (not by a rejection or our own time limit) gets one more try before the next model.
+  const retried = new Set<string>();
+  for (let step = 0; step < ladder.length; step++) {
+    const entry = ladder[step];
+    if (!entry) continue;
+    const { id, model } = entry;
     const p = PROVIDERS[id];
     if (!p || (carried && id === "crowllm")) continue;
     const key = p.key(task, tier);
@@ -363,11 +381,15 @@ export async function* fleetStream(opts: {
         throw err;
       }
       console.warn(`[fleet] ${id} failed`, err instanceof Error ? err.message : err);
-      cooldowns.set(cooldownKey, Date.now() + noteFailure(cooldownKey));
-      passed++;
+      // Coding is tied to one credential, so its next models are few and may be retired; chat already resumes on another provider.
+      const again = task === "code" && !ctl.signal.aborted && !retried.has(cooldownKey);
+      const pause = noteFailure(cooldownKey);
+      if (!again) cooldowns.set(cooldownKey, Date.now() + pause);
       logAttempt({ tier, task, provider: id, model, outcome: emitted ? "interrupted" : "failed", firstMs, totalMs: Date.now() - started, continuations: parts });
       if (emitted) { carried += soFar; emitted = false; }
-      if (carried && id === "crowllm") throw new Error("Response interrupted. Please retry; the partial answer is incomplete.");
+      // Half a JSON object cannot be continued by another call; the caller asks again from the start.
+      if (carried && (id === "crowllm" || opts.jsonOutput)) throw new Error("Response interrupted. Please retry; the partial answer is incomplete.");
+      if (again) { retried.add(cooldownKey); step--; } else passed++;
     } finally {
       clearTimeout(deadline);
       await reader?.cancel().catch(() => {});

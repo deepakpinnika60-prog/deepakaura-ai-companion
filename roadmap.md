@@ -21,5 +21,10 @@
 - [x] Signed-out isolation check against the live backend (2026-12-16): 45 of 45 tables return no rows to an anonymous caller (33 empty, 12 refused). Two signed-in accounts against each other still untested: needs two test accounts.
 
 ## App builder (16 Dec)
-- [ ] BLOCKED on owner: the key vault refuses AURA's access token (401), so no AI keys load and nothing can be built or answered. Needs a valid AURA_VAULT_TOKEN (or the keys added as project secrets).
-- [ ] After keys work: build 3 real apps/games from one prompt each and check size, animation and that the workflow tests pass. Not yet verified with a real build.
+- [x] Correction: the published app's AI keys work (39 successful coding calls in 14 days). The 401 from the key vault was only this workspace's test environment, not the live app.
+- [x] "Response interrupted" in My Apps (18:13 UTC): the planning call's connection dropped after its first words and both backup coding models answered 404 (retired). Fixed: same-model retry for coding, alias backups, plan asked again once, repair no longer re-plans, a working app is saved even when a check is missed.
+- [x] Admin: App Builder tab (build results, coding engine record, failure reasons), engine record on AI Fleet, switches for App Builder / MAX / Web Operator / pictures / videos, editable coding engine list. Build history table aura_app_builds.
+- [x] My Apps: more starter ideas by category, rename / copy / download per app, build timer, notice when a saved app missed a check.
+- [ ] Not verified with a real build: no AI keys in this workspace, so no app was actually generated after the fix. Needs one real build on the published app after publishing; "gemini-flash-latest" as a backup name is unconfirmed until the App Builder tab shows it answering.
+- [ ] Not seen in a browser: /apps and /admin need a signed-in (admin) session, which this workspace does not have.
+- [ ] Builds started from a chat message are not in the build history (only My Apps).

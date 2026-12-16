@@ -27,3 +27,15 @@ export async function saveAppSettings(next: unknown, by: string): Promise<AppSet
   cached = { at: Date.now(), value };
   return value;
 }
+
+const PAUSED: Record<"app_builder_enabled" | "max_enabled" | "operator_enabled" | "images_enabled" | "videos_enabled", string> = {
+  app_builder_enabled: "The app builder is paused by the owner right now. Please try again later.",
+  max_enabled: "MAX is paused by the owner right now. Please try again later.",
+  operator_enabled: "The Web Operator is paused by the owner right now. Please try again later.",
+  images_enabled: "Picture creation is paused by the owner right now. Please try again later.",
+  videos_enabled: "Video creation is paused by the owner right now. Please try again later.",
+};
+/** The notice to show when the owner switched a feature off in the admin panel, otherwise null. */
+export async function featurePaused(key: keyof typeof PAUSED): Promise<string | null> {
+  return (await getAppSettings())[key] ? null : PAUSED[key];
+}

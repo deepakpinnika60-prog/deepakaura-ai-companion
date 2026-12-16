@@ -19,6 +19,11 @@ const LIMITS: [keyof AppSettings, string][] = [
 
 const SWITCHES: [keyof AppSettings, string, string][] = [
   ["live_enabled", "AURA Live", "Turn off to pause real-time voice for everyone except admins."],
+  ["app_builder_enabled", "App Builder (My Apps)", "Turn off to pause new app builds and updates. Saved apps keep working."],
+  ["max_enabled", "MAX", "Turn off to stop new MAX tasks. Tasks already running finish or can be cancelled."],
+  ["operator_enabled", "Web Operator", "Turn off to stop the cloud browser. Closing an open session still works."],
+  ["images_enabled", "Picture creation", "Turn off to pause image generation for everyone."],
+  ["videos_enabled", "Video creation", "Turn off to pause video generation for everyone."],
   ["bug_scan_enabled", "Automatic health checks", "Bug detector tests Live, chat, voice, email, pages and tasks every 30 minutes."],
   ["telegram_alerts", "Telegram error alerts", "New issues, issues that come back, and ongoing serious ones."],
 ];
@@ -79,6 +84,13 @@ export function ControlsPanel() {
             </label>
           ))}
         </div>
+      </div>
+
+      <div className="rounded-2xl border border-border p-4">
+        <h2 className="mb-1 font-serif">App Builder engines</h2>
+        <p className="mb-2 text-xs text-muted-foreground">Gemini coding models, tried in this order, separated by commas (for example gemini-3-flash-preview, gemini-flash-latest). Leave empty to use the built-in list. Names that are not valid Gemini model names are dropped when you save. The App Builder tab shows which ones are answering.</p>
+        <input aria-label="App Builder engines" value={s.coder_models} maxLength={400} onChange={(e) => set("coder_models", e.target.value)} placeholder="Built-in list"
+          className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm outline-none" />
       </div>
 
       <div className="rounded-2xl border border-border p-4">

@@ -39,6 +39,7 @@ export async function planAppBuild(input: {
   let feedback = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     let response = "";
+    try {
     for await (const text of fleetStream({
       task: "code",
       tier: input.tier,
@@ -63,6 +64,12 @@ Also supply design:{direction,hierarchy,interaction,motion} describing a distinc
       ],
     }))
       response += text;
+    } catch (error) {
+      // One dropped connection must not end the build: ask for the plan again from the start.
+      if (input.signal.aborted || attempt === 1) throw error;
+      console.warn("[app-plan] interrupted, asking again");
+      continue;
+    }
     const brief = parseAppBrief(response);
     if (brief?.scenarios.length) return brief;
     let issues = "Invalid JSON or missing executable scenarios";
@@ -84,4 +91,9 @@ Also supply design:{direction,hierarchy,interaction,motion} describing a distinc
 
 export function briefDirective(brief: AppBrief): string {
   return `APP IMPLEMENTATION CONTRACT (planning output, not verified behavior): implement every requested workflow in this validated plan. Preserve the selectors in scenarios as stable element IDs and make each concrete assertion pass through real user actions, NEVER hardcoded test results or test detection. Build the chosen domain-specific design, not a generic template. The harness uses fresh storage, simulated cloud CRUD and blocked paid AI; handle those errors. Before returning, trace the concrete tests against your code. Never claim these tests ran. Return one complete HTML app, no separate plan.\n${JSON.stringify(brief)}`;
+}
+
+/** Repair and re-check rounds reuse the tests the first plan fixed, so nothing is planned (or weakened) a second time. */
+export function testsDirective(tests: AppBrief["scenarios"]): string {
+  return `APP REPAIR CONTRACT: the acceptance tests below were fixed when this app was first planned and cannot change. Keep every selector in them as a stable element ID and make each assertion pass through real user actions, NEVER hardcoded results or test detection. The harness uses fresh storage, simulated cloud CRUD and blocked paid AI; handle those errors. Keep everything that already works. Never claim these tests ran. Return one complete HTML app.\n${JSON.stringify(tests)}`;
 }

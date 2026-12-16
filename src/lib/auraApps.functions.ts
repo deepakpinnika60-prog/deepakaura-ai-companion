@@ -77,3 +77,27 @@ export const auraAppsAction = createServerFn({ method: "POST" })
     if (result.error) throw new Error("App could not be saved. Please try again.");
     return { app: result.data };
   });
+
+const Report = z.object({
+  kind: z.enum(["new", "update"]),
+  outcome: z.enum(["ok", "issues", "failed", "stopped"]),
+  durationMs: z.number().int().min(0).max(3_600_000),
+  repaired: z.boolean(),
+  issues: z.number().int().min(0).max(1000),
+  promptChars: z.number().int().min(0).max(1_000_000),
+  appChars: z.number().int().min(0).max(1_000_000),
+  error: z.string().max(300).optional(),
+});
+/** Build history for the owner's admin panel: result, time and sizes only, never the request or the app. */
+export const reportAppBuild = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: z.infer<typeof Report>) => Report.parse(value))
+  .handler(async ({ data, context: { userId } }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("aura_app_builds").insert({
+      user_id: userId, kind: data.kind, outcome: data.outcome, duration_ms: data.durationMs, repaired: data.repaired,
+      issues: data.issues, prompt_chars: data.promptChars, app_chars: data.appChars, error: data.error ?? null,
+    });
+    if (error) console.warn("[app-build] history not saved");
+    return { ok: !error };
+  });

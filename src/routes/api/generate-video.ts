@@ -79,6 +79,8 @@ export const Route = createFileRoute("/api/generate-video")({
         if (!(await getRequestUser(request))) return signInRequired();
         const { prompt } = (await readJson(request)) as { prompt?: string };
         if (!prompt?.trim()) return json({ error: "Missing prompt" }, 400);
+        const paused = await (await import("@/lib/appSettings.server")).featurePaused("videos_enabled");
+        if (paused) return json({ error: paused }, 503);
         if (!env("FAL_KEY") && !env("LUMA_API_KEY") && !env("REPLICATE_API_TOKEN")) return json({ error: "VIDEO_NOT_CONFIGURED" }, 503);
         const { consumeUsage } = await import("@/lib/usage.server");
         const usage = await consumeUsage(request, "video");

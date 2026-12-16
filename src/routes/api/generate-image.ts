@@ -346,6 +346,8 @@ export const Route = createFileRoute("/api/generate-image")({
           ? refs.filter((r): r is string => typeof r === "string" && r.startsWith("data:image/") && r.length <= 2_000_000).slice(0, 3)
           : [];
 
+        const paused = await (await import("@/lib/appSettings.server")).featurePaused("images_enabled");
+        if (paused) return json({ error: paused }, 503);
         const { consumeUsage } = await import("@/lib/usage.server");
         const usage = await consumeUsage(request, "image");
         if (!usage.ok) return json({ error: usage.error, limitReached: usage.status === 429 }, usage.status ?? 429);

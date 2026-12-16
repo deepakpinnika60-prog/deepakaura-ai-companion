@@ -85,6 +85,49 @@ export type Database = {
         }
         Relationships: []
       }
+      aura_app_builds: {
+        Row: {
+          app_chars: number
+          created_at: string
+          duration_ms: number
+          error: string | null
+          id: string
+          issues: number
+          kind: string
+          outcome: string
+          prompt_chars: number
+          repaired: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          app_chars?: number
+          created_at?: string
+          duration_ms?: number
+          error?: string | null
+          id?: string
+          issues?: number
+          kind: string
+          outcome: string
+          prompt_chars?: number
+          repaired?: boolean
+          user_id: string
+        }
+        Update: {
+          app_chars?: number
+          created_at?: string
+          duration_ms?: number
+          error?: string | null
+          id?: string
+          issues?: number
+          kind?: string
+          outcome?: string
+          prompt_chars?: number
+          repaired?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
       aura_app_data: {
         Row: {
           app_id: string

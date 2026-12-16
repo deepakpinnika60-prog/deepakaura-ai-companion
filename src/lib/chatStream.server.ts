@@ -32,6 +32,8 @@ export function streamChatResponse(opts: {
   thinking?: boolean;
   deadlineMs?: number;
   appBuild?: boolean;
+  /** Tests fixed by an earlier plan of the same app (repair round): planning is skipped and these stay in force. */
+  appTests?: import("./appEvaluation").AppTestSuiteType;
   pictureSubject?: string;
   reviewEvidence?: boolean;
   /** AURA Brain V2 decision: the provider task chosen centrally for this turn. */
@@ -97,12 +99,18 @@ export function streamChatResponse(opts: {
         const task = opts.appBuild ? "code" : opts.task ?? classifyTask(shielded);
         let appContract = "";
         if (opts.appBuild) {
-          send({ type: "status", text: "Planning app screens and workflows…" });
-          const { planAppBuild, briefDirective } = await import("./appBuild.server");
-          const brief = await planAppBuild({ question, signal, tier: opts.tier ?? "ultra" });
-          appContract = briefDirective(brief);
-          send({ type: "app-tests", tests: brief.scenarios });
-          send({ type: "status", text: "Building the planned app…" });
+          const { planAppBuild, briefDirective, testsDirective } = await import("./appBuild.server");
+          if (opts.appTests?.length) {
+            appContract = testsDirective(opts.appTests);
+            send({ type: "app-tests", tests: opts.appTests });
+            send({ type: "status", text: "Repairing the app…" });
+          } else {
+            send({ type: "status", text: "Planning app screens and workflows…" });
+            const brief = await planAppBuild({ question, signal, tier: opts.tier ?? "ultra" });
+            appContract = briefDirective(brief);
+            send({ type: "app-tests", tests: brief.scenarios });
+            send({ type: "status", text: "Building the planned app…" });
+          }
         }
         let panel = "";
         if (needsPanel(question, task, opts.thinking === true)) {

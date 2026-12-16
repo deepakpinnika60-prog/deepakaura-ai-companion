@@ -360,3 +360,34 @@ export const exportLearningDataset = createServerFn({ method: "POST" })
     }
     return dataset;
   });
+
+/** App Builder tab: build results and the record of every AI engine over the chosen number of days. */
+export const getAdminAppBuilder = createServerFn({ method: "POST" })
+  .middleware([requireAuraAdmin])
+  .inputValidator((d: { days?: number }) => ({ days: Math.min(30, Math.max(1, Math.floor(Number(d?.days) || 7))) }))
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const since = new Date(Date.now() - data.days * 86400_000).toISOString();
+    const [builds, engines] = await Promise.all([
+      supabaseAdmin.from("aura_app_builds").select("created_at,kind,outcome,duration_ms,repaired,issues,prompt_chars,app_chars,error")
+        .gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
+      supabaseAdmin.from("aura_provider_events").select("created_at,provider,model,task,outcome,total_ms")
+        .gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
+    ]);
+    if (builds.error || engines.error) throw new Error("App builder history could not be loaded");
+    const [{ summarizeBuilds, summarizeEngines }, { codingModels }, { getAppSettings }, { coderModelList }] = await Promise.all([
+      import("./appBuildStats"), import("./auraFleet.server"), import("./appSettings.server"), import("./appSettings"),
+    ]);
+    const settings = await getAppSettings();
+    return {
+      days: data.days,
+      enabled: settings.app_builder_enabled,
+      models: codingModels("lite", coderModelList(settings.coder_models)),
+      ownerModels: coderModelList(settings.coder_models).length > 0,
+      summary: summarizeBuilds(builds.data ?? []),
+      recent: (builds.data ?? []).slice(0, 40),
+      engines: summarizeEngines(engines.data ?? []),
+      // Both lists stop at the newest 1,000 rows; say so rather than show a short total as complete.
+      capped: (builds.data?.length ?? 0) >= 1000 || (engines.data?.length ?? 0) >= 1000,
+    };
+  });

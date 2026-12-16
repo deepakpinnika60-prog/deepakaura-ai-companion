@@ -66,7 +66,7 @@ export const ChatRequest = z.object({
   knowledge: z.array(z.object({ source: z.string().max(500).optional(), content: z.string().max(180000).optional() })).max(24).optional(),
   library: z.boolean().optional(),
   grounding: z.boolean().optional(), incognito: z.boolean().optional(), voice: z.boolean().optional(),
-  stream: z.boolean().optional(), intelligentUI: z.boolean().optional(), thinking: z.boolean().optional(), appBuild: z.boolean().optional(),
+  stream: z.boolean().optional(), intelligentUI: z.boolean().optional(), thinking: z.boolean().optional(), appBuild: z.boolean().optional(), appTests: z.array(z.unknown()).max(4).optional(),
   auraModel: z.enum(["AURA Lite", "AURA Ultra", "AURA Flash"]).optional(),
   projectId: z.string().uuid().optional(),
   dataInput: z.object({ path: z.string().min(1).max(1000), name: z.string().min(1).max(200) }).optional(),

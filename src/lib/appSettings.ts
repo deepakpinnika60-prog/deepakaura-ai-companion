@@ -25,6 +25,13 @@ export type AppSettings = {
   telegram_alerts: boolean;
   alert_min_severity: Severity;
   bug_scan_enabled: boolean;
+  app_builder_enabled: boolean;
+  max_enabled: boolean;
+  operator_enabled: boolean;
+  images_enabled: boolean;
+  videos_enabled: boolean;
+  /** Comma-separated coding models, tried in order; empty keeps the built-in list. */
+  coder_models: string;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -44,7 +51,18 @@ export const DEFAULT_SETTINGS: AppSettings = {
   telegram_alerts: true,
   alert_min_severity: "medium",
   bug_scan_enabled: true,
+  app_builder_enabled: true,
+  max_enabled: true,
+  operator_enabled: true,
+  images_enabled: true,
+  videos_enabled: true,
+  coder_models: "",
 };
+
+/** Valid coding model names from the owner's comma-separated list (at most 6, duplicates dropped). */
+export function coderModelList(raw: string): string[] {
+  return [...new Set(raw.split(",").map(v => v.trim().toLowerCase()).filter(v => /^gemini-[a-z0-9.-]{1,60}$/.test(v)))].slice(0, 6);
+}
 
 const LIMIT_MAX = 100_000;
 
@@ -59,6 +77,7 @@ export function parseSettings(raw: unknown): AppSettings {
     else if (typeof d === "number" && typeof v === "number" && Number.isFinite(v)) (out as Record<string, unknown>)[key] = Math.min(LIMIT_MAX, Math.max(0, Math.floor(v)));
     else if (key === "alert_min_severity" && SEVERITIES.includes(v as Severity)) out.alert_min_severity = v as Severity;
     else if (key === "maintenance_message" && typeof v === "string") out.maintenance_message = v.trim().slice(0, 300);
+    else if (key === "coder_models" && typeof v === "string") out.coder_models = coderModelList(v).join(", ");
   }
   return out;
 }

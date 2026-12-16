@@ -7,7 +7,10 @@ import {
   ArrowUp,
   ArrowUpRight,
   AppWindow,
+  Copy,
+  Download,
   Loader2,
+  Pencil,
   Plus,
   Search,
   Sparkles,
@@ -17,12 +20,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { auraAppsAction } from "@/lib/auraApps.functions";
-import { generateApp } from "@/lib/auraAppGeneration";
+import { auraAppsAction, reportAppBuild } from "@/lib/auraApps.functions";
+import { generateApp, trackedBuild } from "@/lib/auraAppGeneration";
 import { APP_SANDBOX, appDocument, isRunnableApp } from "@/lib/auraApps";
 import { APP_STARTERS } from "@/lib/appBuilder";
 export function AuraAppsLibrary({ uid }: { uid: string }) {
   const action = useServerFn(auraAppsAction),
+    report = useServerFn(reportAppBuild),
     client = useQueryClient(),
     navigate = useNavigate();
   const { data } = useSuspenseQuery({
@@ -33,11 +37,24 @@ export function AuraAppsLibrary({ uid }: { uid: string }) {
     [prompt, setPrompt] = useState(""),
     [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [category, setCategory] = useState("All"),
+    [seconds, setSeconds] = useState(0);
   const controller = useRef<AbortController | null>(null),
     upload = useRef<HTMLInputElement>(null),
     input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (!busy) return;
+    setSeconds(0);
+    const tick = setInterval(() => setSeconds((n) => n + 1), 1000);
+    return () => clearInterval(tick);
+  }, [busy]);
+  const categories = ["All", ...new Set(APP_STARTERS.map((s) => s.category))];
+  const starters = APP_STARTERS.filter((s) => category === "All" || s.category === category);
+  async function refresh() {
+    await client.invalidateQueries({ queryKey: ["aura-apps", uid] });
+  }
   const apps = (data.apps ?? []).filter((app) =>
     app.title.toLowerCase().includes(search.toLowerCase()),
   );
@@ -53,11 +70,18 @@ export function AuraAppsLibrary({ uid }: { uid: string }) {
     setStatus("Building your app…");
     const abort = new AbortController();
     controller.current = abort;
-    const timer = setTimeout(() => abort.abort(), 360000);
+    const timer = setTimeout(() => abort.abort(), 600000);
     try {
-      const artifact = await generateApp(prompt, abort.signal, setStatus);
+      const artifact = await trackedBuild("new", prompt, abort.signal, (entry) => report({ data: entry }), () =>
+        generateApp(prompt, abort.signal, setStatus),
+      );
       setStatus("Saving your app…");
       await save(artifact.name.replace(/\.html$/i, ""), artifact.content);
+      if (artifact.issues.length)
+        toast.warning(`Your app is saved, but ${artifact.issues.length} automatic check${artifact.issues.length === 1 ? "" : "s"} did not pass.`, {
+          description: `${artifact.issues[0] ?? ""} — try it, and use Edit to ask for a fix.`.slice(0, 260),
+          duration: 15000,
+        });
     } catch (e) {
       setError(
         abort.signal.aborted
@@ -140,7 +164,10 @@ export function AuraAppsLibrary({ uid }: { uid: string }) {
             {busy && (
               <p role="status" className="mt-2 flex items-center gap-2 px-1 text-sm text-primary">
                 <Loader2 className="size-4 animate-spin" />
-                {status}
+                <span className="min-w-0 flex-1">{status}</span>
+                <span className="shrink-0 tabular-nums text-muted-foreground">
+                  {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+                </span>
               </p>
             )}
             {error && (
@@ -148,9 +175,28 @@ export function AuraAppsLibrary({ uid }: { uid: string }) {
                 {error}
               </p>
             )}
+            {busy && (
+              <p className="mt-1 px-1 text-xs text-muted-foreground">
+                Large apps and games take a few minutes: AURA plans, builds, tests and repairs before saving. Keep this page open.
+              </p>
+            )}
           </form>
-          <div className="mt-5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-            {APP_STARTERS.map((s) => (
+          <div className="mt-5 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" role="tablist" aria-label="Idea categories">
+            {categories.map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="tab"
+                aria-selected={category === c}
+                onClick={() => setCategory(c)}
+                className={`shrink-0 rounded-full px-3 py-1 text-xs transition-colors ${category === c ? "bg-primary text-primary-foreground" : "bg-muted/60 text-muted-foreground hover:text-foreground"}`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+            {starters.map((s) => (
               <button
                 key={s.title}
                 type="button"
@@ -213,6 +259,58 @@ export function AuraAppsLibrary({ uid }: { uid: string }) {
                   </div>
                 </Link>
                 <div className="flex justify-end border-t border-border px-2 py-0.5">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Rename app"
+                    aria-label={`Rename ${app.title}`}
+                    onClick={async () => {
+                      const title = window.prompt("New name for this app", app.title)?.trim();
+                      if (!title || title === app.title) return;
+                      try {
+                        await action({ data: { action: "save", id: app.id, title: title.slice(0, 200), content: app.content } });
+                        await refresh();
+                        toast.success("App renamed");
+                      } catch {
+                        toast.error("Could not rename app.");
+                      }
+                    }}
+                  >
+                    <Pencil className="size-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Make a copy"
+                    aria-label={`Copy ${app.title}`}
+                    onClick={async () => {
+                      try {
+                        await action({ data: { action: "save", title: `${app.title} copy`.slice(0, 200), content: app.content } });
+                        await refresh();
+                        toast.success("Copy added to your collection");
+                      } catch {
+                        toast.error("Could not copy app.");
+                      }
+                    }}
+                  >
+                    <Copy className="size-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Download app file"
+                    aria-label={`Download ${app.title}`}
+                    onClick={() => {
+                      const url = URL.createObjectURL(new Blob([app.content], { type: "text/html" }));
+                      const link = document.createElement("a");
+                      link.href = url;
+                      link.download = `${app.title.replace(/[^\p{L}\p{N} _-]+/gu, "").trim() || "app"}.html`;
+                      link.click();
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    }}
+                  >
+                    <Download className="size-4" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"

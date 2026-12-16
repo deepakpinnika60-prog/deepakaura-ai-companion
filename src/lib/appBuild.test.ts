@@ -19,6 +19,14 @@ describe("app planning handoff", () => {
     expect(await planAppBuild({ question: "build an expense app", tier: "lite", signal: new AbortController().signal })).toEqual(brief);
     expect(mocks.stream.mock.calls.at(-1)?.[0]).toMatchObject({ task: "code", tier: "lite" });
   });
+  it("asks for the plan again when the first attempt is cut off, and gives up after the second", async () => {
+    let call = 0;
+    mocks.stream.mockImplementation(async function* () { if (++call === 1) throw new Error("Response interrupted. Please retry; the partial answer is incomplete."); yield JSON.stringify(brief); });
+    expect(await planAppBuild({ question: "build a ledger", tier: "lite", signal: new AbortController().signal })).toEqual(brief);
+    expect(call).toBe(2);
+    mocks.stream.mockImplementation(async function* () { throw new Error("Response interrupted."); });
+    await expect(planAppBuild({ question: "build a ledger", tier: "lite", signal: new AbortController().signal })).rejects.toThrow("Response interrupted");
+  });
   it("refuses a plan without executable results instead of saving an untested app", async () => {
     mocks.stream.mockImplementation(async function* () { yield JSON.stringify({ ...brief, scenarios: [] }); });
     await expect(planAppBuild({ question: "build a ledger", tier: "lite", signal: new AbortController().signal })).rejects.toThrow("executable workflow checks");

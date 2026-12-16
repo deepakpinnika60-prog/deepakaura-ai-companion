@@ -150,6 +150,8 @@ export const Route = createFileRoute("/api/operator")({
           if (cb.hasCloudBrowser() && cb.isBrowserlessEndpoint(ep)) await cb.browserClose(ep);
           return Response.json({ ok: true });
         }
+        const paused = await (await import("@/lib/appSettings.server")).featurePaused("operator_enabled");
+        if (paused) return Response.json({ error: paused }, { status: 503 });
         if (body.bridge) {
           // Typing bridge (Operator/Claude style): the phone's own keyboard types, the server inserts the
           // text into the focused field of the same cloud browser. Text is never logged or sent to a model.
