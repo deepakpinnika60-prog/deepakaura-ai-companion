@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { type ChatArtifact } from "@/lib/chatArtifacts";
 import { APP_SANDBOX, appDocument, appStateKey, validAppState, type AppState } from "@/lib/auraApps";
+import { standaloneApp } from "@/lib/appKit";
 import { toast } from "sonner";
 import { appendRevision, type ArtifactRevision } from "@/lib/artifactVersions";
 
@@ -43,7 +44,7 @@ export function ChatArtifacts({ artifacts, onClose, onSave }: { artifacts: ChatA
     try {
       let blob: Blob;
       if (active.url) { const response = await fetch(active.url); if (!response.ok) throw new Error("Download failed"); blob = await response.blob(); }
-      else blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      else blob = new Blob([active.language === "html" ? standaloneApp(content) : content], { type: "text/plain;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a"); a.href = url; a.download = active.name; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);

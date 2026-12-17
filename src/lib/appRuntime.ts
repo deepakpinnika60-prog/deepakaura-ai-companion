@@ -34,7 +34,8 @@ function checkFrame(content: string, signal: AbortSignal, state: AppState, width
     frame.setAttribute("sandbox", APP_SANDBOX);
     frame.setAttribute("aria-hidden", "true");
     frame.tabIndex = -1;
-    frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;height:900px;border:0;`;
+    // On screen but invisible: browsers stop animation frames in a frame placed outside the viewport, so a game would never advance while it is checked.
+    frame.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:900px;border:0;opacity:0;pointer-events:none;z-index:-1;`;
     const cleanup = () => {
       clearTimeout(timeout);
       signal.removeEventListener("abort", abort);

@@ -1,4 +1,5 @@
 import { previewDocument, detectArtifacts } from "./chatArtifacts";
+import { appKitTags, usesAppKit } from "./appKit";
 
 export type AppState = Record<string, string>;
 export const APP_STATE_LIMIT = 1024 * 1024;
@@ -53,8 +54,10 @@ window.addEventListener('error',e=>send('error',{message:String(e.message).slice
 window.addEventListener('unhandledrejection',e=>send('error',{message:e.reason instanceof Error?String(e.reason.message).slice(0,300):'The app could not complete an action.'}));
 window.addEventListener('DOMContentLoaded',()=>send('ready'));
 })();</script>`;
+  // The kit comes after the bridge (it uses the app's storage) and before the app's own styles and scripts.
+  const head = bridge + (usesAppKit(content) ? appKitTags(typeof location === "undefined" ? "" : location.origin) : "");
   const withBridge = /<head[\s>]/i.test(content)
-    ? content.replace(/(<head[^>]*>)/i, `$1${bridge}`)
-    : `<html><head>${bridge}</head><body>${content}</body></html>`;
+    ? content.replace(/(<head[^>]*>)/i, (tag) => tag + head)
+    : `<html><head>${head}</head><body>${content}</body></html>`;
   return previewDocument(withBridge);
 }

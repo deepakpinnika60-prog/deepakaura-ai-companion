@@ -1,0 +1,556 @@
+/* AURA App Kit runtime — window.kit for prompt-built apps: UI helpers, photos, sound and a 2D game engine. */
+(() => {
+  'use strict';
+  const D = document, W = window;
+  const PHOTO_BASE = '__AURA_PHOTO_BASE__';
+  const reduced = () => W.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
+  const randInt = (a, b) => Math.floor(rand(a, b + 1));
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const shuffle = (list) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  const hitCircle = (a, b) => dist(a, b) < (a.r || 0) + (b.r || 0);
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+  const ease = {
+    linear: (t) => t,
+    in: (t) => t * t * t,
+    out: (t) => 1 - Math.pow(1 - t, 3),
+    inOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+    back: (t) => { const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); },
+    bounce: (t) => { const n = 7.5625, d = 2.75; if (t < 1 / d) return n * t * t; if (t < 2 / d) return n * (t -= 1.5 / d) * t + 0.75; if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + 0.9375; return n * (t -= 2.625 / d) * t + 0.984375; },
+    elastic: (t) => (t === 0 || t === 1 ? t : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1),
+  };
+
+  /* ---------- events ---------- */
+  const hub = {};
+  const on = (name, fn) => { (hub[name] ||= []).push(fn); return () => { hub[name] = (hub[name] || []).filter((f) => f !== fn); }; };
+  const emit = (name, ...args) => (hub[name] || []).slice().forEach((fn) => fn(...args));
+
+  /* ---------- DOM ---------- */
+  function add(el, kids) {
+    for (const c of kids.flat(Infinity)) { if (c == null || c === false || c === true) continue; el.append(c.nodeType ? c : D.createTextNode(String(c))); }
+    return el;
+  }
+  function h(tag, props, ...kids) {
+    if (props && (props.nodeType || typeof props !== 'object' || Array.isArray(props))) { kids.unshift(props); props = null; }
+    const el = D.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+      else if (k === 'dataset') Object.assign(el.dataset, v);
+      else if (k === 'html') el.innerHTML = v;
+      else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (typeof v !== 'string' && k in el) el[k] = v;
+      else el.setAttribute(k, v === true ? '' : String(v));
+    }
+    return add(el, kids);
+  }
+  const $ = (sel, root = D) => (typeof sel === 'string' ? root.querySelector(sel) : sel);
+  const $$ = (sel, root = D) => [...root.querySelectorAll(sel)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  /* ---------- icons ---------- */
+  const ICONS = {
+    home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    check: '<path d="m5 12 5 5L20 7"/>',
+    left: '<path d="m15 18-6-6 6-6"/>',
+    right: '<path d="m9 18 6-6-6-6"/>',
+    up: '<path d="m18 15-6-6-6 6"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
+    back: '<path d="M19 12H5m7 7-7-7 7-7"/>',
+    forward: '<path d="M5 12h14m-7-7 7 7-7 7"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+    settings: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.5a7 7 0 0 1 4 5.5"/>',
+    heart: '<path d="M12 20.5s-8-4.6-8-11a4.5 4.5 0 0 1 8-2.8 4.5 4.5 0 0 1 8 2.8c0 6.4-8 11-8 11z"/>',
+    star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>',
+    play: '<path d="M7 4.5v15l12-7.5z"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
+    next: '<path d="M5 5v14l10-7zM19 5v14"/>',
+    prev: '<path d="M19 5v14L9 12zM5 5v14"/>',
+    shuffle: '<path d="M3 7h3.5c2 0 3.2 1 4.3 2.7l2.4 4.6c1.1 1.7 2.3 2.7 4.3 2.7H21m-3-3 3 3-3 3M21 7h-3.5c-1.3 0-2.3.5-3.1 1.3M3 17h3.5c1.3 0 2.3-.5 3.1-1.3M18 4l3 3-3 3"/>',
+    repeat: '<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/>',
+    volume: '<path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+    mute: '<path d="M4 9v6h4l5 4V5L8 9zM22 9l-6 6m0-6 6 6"/>',
+    trash: '<path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+    download: '<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>',
+    upload: '<path d="M12 16V5m-5 5 5-5 5 5M5 20h14"/>',
+    share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.9 7.6-3.8m-7.6 6 7.6 3.8"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3v4m8-4v4M3.5 10h17"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+    filter: '<path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+    grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/>',
+    music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    send: '<path d="M21 3 3 10.5l7 3 3 7.5zM10 13.5 21 3"/>',
+    cart: '<path d="M3 4h2.5l2.2 11h10.6L20 7H6.5"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>',
+    tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>',
+    pin: '<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
+    moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
+    bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3m10-4h3v1a3 3 0 0 1-3 3M12 14v4m-4 3h8m-6-3h4"/>',
+    flame: '<path d="M12 3c1 3.5 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.5 1 2.3 2 2.5C10.5 8.5 11 5.5 12 3z"/>',
+    chart: '<path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/>',
+    wallet: '<path d="M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16.5 14.5h.01"/>',
+    book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>',
+    folder: '<path d="M3 6a1 1 0 0 1 1-1h5l2 2.5h9a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-9.5h.01"/>',
+    alert: '<path d="M12 3 2 20h20zM12 10v4.5m0 3h.01"/>',
+    refresh: '<path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    gamepad: '<rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 11v3m-1.5-1.5h3M15.5 13.5h.01M18 11.5h.01"/>',
+    sparkles: '<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/>',
+    bookmark: '<path d="M6 3h12v18l-6-4.5L6 21z"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+    message: '<path d="M4 5h16v11H9l-5 4z"/>',
+    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/>',
+    logout: '<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 16l4-4-4-4M19 12H9"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/>',
+    gift: '<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7c-1.5-4-6-3.5-5-1 .6 1.3 3 1 5 1zm0 0c1.5-4 6-3.5 5-1-.6 1.3-3 1-5 1z"/>',
+    dot: '<circle cx="12" cy="12" r="3"/>',
+  };
+  const FILLED = new Set(['play', 'next', 'prev', 'bolt', 'more', 'dot']);
+  function iconMarkup(name, size) {
+    const key = ICONS[name] ? name : 'dot';
+    const fill = FILLED.has(key);
+    return `<svg class="k-ico" viewBox="0 0 24 24" ${size ? `width="${+size}" height="${+size}" ` : ''}fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${fill ? 1.5 : 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[key]}</svg>`;
+  }
+  function icon(name, size) { const t = D.createElement('template'); t.innerHTML = iconMarkup(name, size); return t.content.firstChild; }
+
+  /* ---------- photos ---------- */
+  const hashOf = (s) => { let n = 2166136261; for (let i = 0; i < s.length; i++) { n ^= s.charCodeAt(i); n = Math.imul(n, 16777619); } return n >>> 0; };
+  function placeholder(seed) {
+    const n = hashOf(String(seed || 'aura')), a = n % 360, b = (a + 40 + ((n >> 9) % 80)) % 360;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${a},70%,52%)"/><stop offset="1" stop-color="hsl(${b},75%,32%)"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><circle cx="${90 + (n % 220)}" cy="${80 + ((n >> 5) % 240)}" r="${90 + ((n >> 3) % 90)}" fill="#fff" opacity=".09"/><circle cx="${300 - ((n >> 7) % 200)}" cy="${330 - ((n >> 11) % 160)}" r="${60 + ((n >> 13) % 80)}" fill="#000" opacity=".1"/></svg>`;
+    return 'data:image/svg+xml,' + encodeURIComponent(svg);
+  }
+  /** A real photo of `subject`. `n` picks a different photo of the same subject; `w` is the wanted width in px. */
+  function photo(subject, opts = {}) {
+    const q = String(subject || '').trim().slice(0, 120);
+    if (!q || !/^https:/.test(PHOTO_BASE)) return placeholder(q);
+    const w = [240, 480, 960, 1600].find((s) => s >= (opts.w || 480)) || 1600;
+    return `${PHOTO_BASE}?q=${encodeURIComponent(q)}&w=${w}&n=${clamp(Math.floor(opts.n || 0), 0, 49)}`;
+  }
+  function wirePhoto(img) {
+    const q = img.dataset.photo || '';
+    const rect = img.getBoundingClientRect();
+    const want = Math.max(Number(img.dataset.w) || 0, Math.round((rect.width || 0) * Math.min(2, W.devicePixelRatio || 1)));
+    const src = photo(q, { w: want || 480, n: Number(img.dataset.n) || 0 });
+    if (img.dataset.kSrc === src) return;
+    img.dataset.kSrc = src;
+    delete img.dataset.kFail;
+    img.classList.remove('k-ok');
+    if (!img.hasAttribute('alt')) img.alt = q;
+    if (!img.hasAttribute('loading') && !img.hasAttribute('data-eager')) img.loading = 'lazy';
+    img.decoding = 'async';
+    img.src = src;
+  }
+  D.addEventListener('load', (e) => { const t = e.target; if (t && t.tagName === 'IMG') t.classList.add('k-ok'); }, true);
+  D.addEventListener('error', (e) => {
+    const t = e.target;
+    if (!t || t.tagName !== 'IMG' || t.dataset.kFail) return;
+    t.dataset.kFail = '1';
+    t.src = placeholder(t.dataset.photo || t.alt || t.currentSrc || 'aura');
+  }, true);
+
+  function enhance(root = D) {
+    if (!root.querySelectorAll) return;
+    const each = (sel, fn) => { if (root.matches && root.matches(sel)) fn(root); root.querySelectorAll(sel).forEach(fn); };
+    each('[data-icon]', (el) => { const name = el.dataset.icon; if (el.dataset.kIcon === name) return; el.dataset.kIcon = name; el.innerHTML = iconMarkup(name, el.dataset.size); });
+    each('img[data-photo]', wirePhoto);
+  }
+
+  /* ---------- storage ---------- */
+  function store(key, fallback) {
+    const read = () => { try { const raw = localStorage.getItem(key); return raw == null ? fallback : JSON.parse(raw); } catch { return fallback; } };
+    let value = read();
+    const api = {
+      get: () => value,
+      set(next) { value = next; try { localStorage.setItem(key, JSON.stringify(next)); } catch { toast('Storage is full. Changes may not be saved.', { type: 'bad' }); } emit('store:' + key, value); return value; },
+      update(fn) { return api.set(fn(value)); },
+      reset() { return api.set(fallback); },
+      watch: (fn) => on('store:' + key, fn),
+    };
+    return api;
+  }
+  function scores(key = 'scores', max = 10) {
+    const s = store('kit:' + key, []);
+    return {
+      list: () => s.get(),
+      best: () => (s.get()[0] ? s.get()[0].score : 0),
+      /** Saves a score and returns its 1-based rank, or 0 when it did not make the table. */
+      add(score, name = 'You') {
+        const entry = { id: uid(), name: String(name).slice(0, 24), score: Number(score) || 0, at: Date.now() };
+        const next = [...s.get(), entry].sort((a, b) => b.score - a.score).slice(0, max);
+        s.set(next);
+        return next.findIndex((e) => e.id === entry.id) + 1;
+      },
+      clear: () => s.set([]),
+    };
+  }
+
+  /* ---------- formatting ---------- */
+  const fmt = {
+    number: (n, digits = 0) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: digits }),
+    money: (n, currency = 'INR') => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2 }).format(Number(n) || 0); } catch { return `${currency} ${Number(n || 0).toFixed(2)}`; } },
+    time: (sec) => { sec = Math.max(0, Math.floor(sec || 0)); const hh = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60; return (hh ? hh + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); },
+    date: (d, opts = { day: 'numeric', month: 'short', year: 'numeric' }) => { const x = new Date(d); return isNaN(x) ? '' : x.toLocaleDateString(undefined, opts); },
+    ago: (d) => { const s = (Date.now() - new Date(d).getTime()) / 1000; if (!isFinite(s)) return ''; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' h ago'; if (s < 604800) return Math.floor(s / 86400) + ' d ago'; return fmt.date(d); },
+  };
+
+  /* ---------- toast / dialog ---------- */
+  let toastBox;
+  function toast(message, opts = {}) {
+    if (!D.body) return;
+    if (!toastBox || !toastBox.isConnected) { toastBox = h('div', { class: 'k-toasts', role: 'status', 'aria-live': 'polite' }); D.body.append(toastBox); }
+    toastBox.classList.toggle('raised', !!D.querySelector('.k-bar'));
+    const type = opts.type || '';
+    const el = h('div', { class: 'k-toast ' + type }, type === 'ok' ? h('span', { 'data-icon': 'check' }) : type === 'bad' ? h('span', { 'data-icon': 'alert' }) : null, String(message));
+    toastBox.append(el);
+    while (toastBox.children.length > 3) toastBox.firstChild.remove();
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, opts.duration || 2600);
+    return el;
+  }
+  /**
+   * kit.dialog({title, text, content, actions:[{label, value, primary, danger}], sheet, dismiss}) → Promise<value | null>.
+   * `content` is a node (or a function returning one). A function `value` runs on click; returning false keeps the dialog open.
+   */
+  function dialog(opts = {}) {
+    return new Promise((resolve) => {
+      const previous = D.activeElement;
+      const actions = opts.actions || [{ label: 'Close', value: null }];
+      let done = false;
+      const close = (value) => {
+        if (done) return; done = true;
+        D.removeEventListener('keydown', onKey, true);
+        scrim.classList.add('out');
+        setTimeout(() => scrim.remove(), 170);
+        if (previous && previous.focus) try { previous.focus(); } catch { /* element is gone */ }
+        resolve(value === undefined ? null : value);
+      };
+      const body = typeof opts.content === 'function' ? opts.content(close) : opts.content;
+      const box = h('div', { class: 'k-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title || 'Dialog', tabindex: '-1', style: opts.width ? { '--width': opts.width + 'px' } : null },
+        opts.title ? h('h2', { class: 'k-h2' }, opts.title) : null,
+        opts.text ? h('p', { class: 'k-muted' }, opts.text) : null,
+        body || null,
+        actions.length ? h('div', { class: 'k-actions' }, actions.map((a) => h('button', {
+          type: 'button', id: a.id || null, class: 'k-btn' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : ''),
+          onclick: async () => { if (typeof a.value === 'function') { const r = await a.value(); if (r === false) return; close(r === undefined ? true : r); } else close(a.value === undefined ? a.label : a.value); },
+        }, a.label))) : null);
+      if (opts.width) box.style.setProperty('--width', opts.width + 'px');
+      const scrim = h('div', { class: 'k-scrim' + (opts.sheet ? ' sheet' : '') + (opts.center ? ' center' : '') }, box);
+      scrim.addEventListener('pointerdown', (e) => { if (e.target === scrim && opts.dismiss !== false) close(null); });
+      const onKey = (e) => {
+        if (e.key === 'Escape' && opts.dismiss !== false) { e.stopPropagation(); close(null); }
+        if (e.key === 'Tab') { const f = $$('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])', box).filter((x) => !x.disabled); if (!f.length) return; const first = f[0], last = f[f.length - 1]; if (e.shiftKey && D.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && D.activeElement === last) { e.preventDefault(); first.focus(); } }
+      };
+      D.addEventListener('keydown', onKey, true);
+      D.body.append(scrim);
+      const focus = box.querySelector('[autofocus],input,select,textarea') || box.querySelector('.k-btn.primary') || box;
+      focus.focus();
+    });
+  }
+  const confirm = (text, opts = {}) => dialog({ title: opts.title || 'Are you sure?', text, center: true, actions: [{ label: opts.cancel || 'Cancel', value: false }, { label: opts.ok || 'Confirm', value: true, primary: !opts.danger, danger: !!opts.danger }] }).then((v) => v === true);
+  function ask(label, opts = {}) {
+    const input = h('input', { class: 'k-input', value: opts.value || '', placeholder: opts.placeholder || '', type: opts.type || 'text', maxlength: opts.max || 200, 'aria-label': label, id: opts.id || null });
+    const error = h('p', { class: 'k-error', hidden: true });
+    return dialog({
+      title: label, text: opts.text, content: h('div', { class: 'k-stack' }, input, error),
+      actions: [{ label: 'Cancel', value: null }, { label: opts.ok || 'Save', primary: true, id: opts.id ? opts.id + '-ok' : null, value: () => { const v = input.value.trim(); const problem = !v ? 'Enter a value.' : opts.validate ? opts.validate(v) : ''; if (problem) { error.textContent = problem; error.hidden = false; input.setAttribute('aria-invalid', 'true'); input.focus(); return false; } return v; } }],
+    });
+  }
+
+  /* ---------- views ---------- */
+  let view = '';
+  function go(name) {
+    const next = $$('[data-view]').find((v) => v.dataset.view === name);
+    if (!next) return false;
+    const group = [...next.parentElement.children].filter((c) => c.dataset && c.dataset.view);
+    const names = new Set(group.map((c) => c.dataset.view));
+    group.forEach((v) => { v.hidden = v !== next; });
+    next.classList.remove('k-view-in'); void next.offsetWidth; next.classList.add('k-view-in');
+    $$('[data-go]').forEach((b) => { if (!names.has(b.dataset.go)) return; if (b.dataset.go === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    view = name;
+    if (group.length && next.parentElement.closest('[data-view]') === null) W.scrollTo(0, 0);
+    emit('view', name);
+    return true;
+  }
+  D.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-go]'); if (!b || b.disabled) return; if (b.tagName === 'A') e.preventDefault(); go(b.dataset.go); });
+
+  /* ---------- number animation ---------- */
+  function count(el, to, opts = {}) {
+    el = $(el); if (!el) return;
+    const format = opts.format || ((n) => fmt.number(n, opts.digits || 0));
+    const from = opts.from ?? (Number(el.dataset.kValue) || 0), duration = reduced() ? 0 : opts.duration ?? 700, start = performance.now();
+    el.dataset.kValue = String(to);
+    if (!duration) { el.textContent = format(to); return; }
+    const step = (now) => { const t = clamp((now - start) / duration, 0, 1); if (el.dataset.kValue !== String(to)) return; el.textContent = format(lerp(from, to, ease.out(t))); if (t < 1) requestAnimationFrame(step); else el.textContent = format(to); };
+    requestAnimationFrame(step);
+  }
+  /** Replays a kit animation class (k-pop, k-bounce, k-shake…) on an element. */
+  function animate(el, cls = 'k-pop') { el = $(el); if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+  /* ---------- sound ---------- */
+  let ac = null, master = null, armed = false, musicTimer = 0, musicOn = false;
+  const mutedStore = store('kit:muted', false);
+  const arm = () => { armed = true; if (ac && ac.state === 'suspended') ac.resume(); };
+  ['pointerdown', 'keydown', 'touchstart'].forEach((t) => W.addEventListener(t, arm, { capture: true, passive: true }));
+  function audio() {
+    if (!armed) return null;
+    if (!ac) { const C = W.AudioContext || W.webkitAudioContext; if (!C) return null; try { ac = new C(); } catch { return null; } master = ac.createGain(); master.gain.value = mutedStore.get() ? 0 : 0.6; master.connect(ac.destination); }
+    if (ac.state === 'suspended') ac.resume();
+    return ac;
+  }
+  function tone(freq, duration = 0.12, opts = {}) {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime + (opts.delay || 0), o = a.createOscillator(), g = a.createGain();
+    o.type = opts.type || 'sine'; o.frequency.setValueAtTime(freq, t);
+    if (opts.to) o.frequency.exponentialRampToValueAtTime(Math.max(1, opts.to), t + duration);
+    const vol = opts.vol ?? 0.25;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + duration + 0.03);
+  }
+  function noise(duration = 0.25, opts = {}) {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime + (opts.delay || 0), len = Math.max(1, Math.floor(a.sampleRate * duration)), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    const src = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = opts.cutoff || 1400; g.gain.value = opts.vol ?? 0.35;
+    src.buffer = buf; src.connect(f); f.connect(g); g.connect(master); src.start(t);
+  }
+  const SFX = {
+    click: () => tone(520, 0.05, { type: 'triangle', vol: 0.12 }),
+    pop: () => tone(380, 0.09, { to: 760, type: 'sine', vol: 0.2 }),
+    coin: () => { tone(988, 0.07, { type: 'square', vol: 0.12 }); tone(1319, 0.16, { type: 'square', vol: 0.12, delay: 0.07 }); },
+    jump: () => tone(300, 0.16, { to: 720, type: 'square', vol: 0.12 }),
+    hit: () => { tone(180, 0.12, { to: 60, type: 'sawtooth', vol: 0.22 }); noise(0.08, { vol: 0.18 }); },
+    laser: () => tone(1100, 0.13, { to: 220, type: 'sawtooth', vol: 0.12 }),
+    boom: () => { noise(0.45, { vol: 0.45, cutoff: 900 }); tone(110, 0.3, { to: 35, type: 'sine', vol: 0.35 }); },
+    power: () => [392, 523, 659, 784].forEach((f, i) => tone(f, 0.1, { type: 'triangle', vol: 0.16, delay: i * 0.06 })),
+    win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.16, { type: 'triangle', vol: 0.2, delay: i * 0.1 })),
+    lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.22, { type: 'sawtooth', vol: 0.14, delay: i * 0.16 })),
+    error: () => { tone(160, 0.12, { type: 'square', vol: 0.12 }); tone(120, 0.16, { type: 'square', vol: 0.12, delay: 0.1 }); },
+    tick: () => tone(880, 0.03, { type: 'square', vol: 0.06 }),
+    whoosh: () => noise(0.22, { vol: 0.14, cutoff: 2600 }),
+  };
+  const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  const sound = {
+    play(name) { try { (SFX[name] || SFX.click)(); } catch { /* audio is optional */ } },
+    tone, noise,
+    /** Loops a melody: an array of MIDI note numbers, 0 for a rest. Starts after the first user gesture. */
+    music(notes, opts = {}) {
+      sound.stopMusic();
+      if (!notes || !notes.length) return;
+      musicOn = true;
+      const stepMs = 60000 / (opts.bpm || 120) / 2; let i = 0;
+      const step = () => { if (!musicOn) return; const n = notes[i++ % notes.length]; if (n && !D.hidden) tone(midi(n), (stepMs / 1000) * 0.9, { type: opts.type || 'triangle', vol: opts.vol ?? 0.07 }); musicTimer = setTimeout(step, stepMs); };
+      step();
+    },
+    stopMusic() { musicOn = false; clearTimeout(musicTimer); },
+    get muted() { return !!mutedStore.get(); },
+    set muted(v) { mutedStore.set(!!v); if (master) master.gain.value = v ? 0 : 0.6; emit('mute', !!v); },
+    toggle() { sound.muted = !sound.muted; return sound.muted; },
+  };
+
+  /* ---------- 2D game engine ---------- */
+  function game(target, opts = {}) {
+    const canvas = $(target);
+    if (!canvas || !canvas.getContext) throw new Error('kit.game needs a <canvas> element.');
+    const ctx = canvas.getContext('2d');
+    const fill = !!opts.fill;
+    const g = { canvas, ctx, w: opts.width || 360, h: opts.height || 640, time: 0, frame: 0, running: false, paused: false, keys: new Set(), pointer: { x: 0, y: 0, down: false }, scale: 1 };
+    const listeners = {}, just = new Set();
+    let parts = [], texts = [], tweens = [], timers = [];
+    let raf = 0, last = 0, dpr = 1, shakeT = 0, shakeD = 0, shakeP = 0, flashT = 0, flashD = 0, flashC = '#fff', stopT = 0, pad = null;
+    g.on = (name, fn) => { (listeners[name] ||= []).push(fn); return g; };
+    const fire = (name, ...a) => (listeners[name] || []).slice().forEach((fn) => fn(...a));
+
+    function fit() {
+      const parent = canvas.parentElement || D.body, stage = canvas.closest('.k-stage');
+      const bw = Math.max(80, parent.clientWidth || W.innerWidth), bh = Math.max(80, (stage ? stage.clientHeight : 0) || W.innerHeight);
+      if (fill) { g.w = bw; g.h = bh; g.scale = 1; } else g.scale = Math.min(bw / g.w, bh / g.h);
+      const cw = Math.round(g.w * g.scale), ch = Math.round(g.h * g.scale);
+      dpr = Math.min(2.5, W.devicePixelRatio || 1);
+      canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+      canvas.width = Math.max(1, Math.round(cw * dpr)); canvas.height = Math.max(1, Math.round(ch * dpr));
+      fire('resize', g);
+      if (!g.running || g.paused) render();
+    }
+    const toLocal = (e) => { const r = canvas.getBoundingClientRect(); return { x: ((e.clientX - r.left) / (r.width || 1)) * g.w, y: ((e.clientY - r.top) / (r.height || 1)) * g.h }; };
+
+    /* input */
+    const keyName = (e) => (e.key === ' ' || e.code === 'Space' ? 'space' : String(e.key).toLowerCase());
+    const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName) || (e.target && e.target.isContentEditable);
+    const press = (k) => { if (!g.keys.has(k)) { g.keys.add(k); just.add(k); fire('key', k); } };
+    const onDown = (e) => { if (typing(e)) return; const k = keyName(e); if (g.running && !g.paused && /^(arrow|space$)/.test(k)) e.preventDefault(); if (!e.repeat) press(k); };
+    const onUp = (e) => g.keys.delete(keyName(e));
+    let startP = null, startT = 0;
+    const pDown = (e) => { try { canvas.setPointerCapture(e.pointerId); } catch { /* not capturable */ } const p = toLocal(e); Object.assign(g.pointer, p, { down: true }); startP = { ...p, cx: e.clientX, cy: e.clientY }; startT = performance.now(); fire('down', p); };
+    const pMove = (e) => {
+      const p = toLocal(e); Object.assign(g.pointer, p); fire('move', p);
+      if (!g.pointer.down || !startP) return;
+      const dx = e.clientX - startP.cx, dy = e.clientY - startP.cy;
+      if (Math.hypot(dx, dy) > 26) { const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; fire('swipe', dir, { dx, dy }); startP = { ...p, cx: e.clientX, cy: e.clientY, swiped: true }; }
+    };
+    const pUp = (e) => { const p = toLocal(e); const was = startP; g.pointer.down = false; startP = null; fire('up', p); if (was && !was.swiped && Math.hypot(e.clientX - was.cx, e.clientY - was.cy) < 12 && performance.now() - startT < 600) fire('tap', p); };
+    const pCancel = () => { g.pointer.down = false; startP = null; };
+    const onVis = () => { if (D.hidden && g.running && !g.paused) g.pause(true); };
+    const onBlur = () => g.keys.clear();
+    W.addEventListener('keydown', onDown); W.addEventListener('keyup', onUp); W.addEventListener('blur', onBlur); W.addEventListener('resize', fit);
+    D.addEventListener('visibilitychange', onVis);
+    canvas.addEventListener('pointerdown', pDown); canvas.addEventListener('pointermove', pMove); canvas.addEventListener('pointerup', pUp); canvas.addEventListener('pointercancel', pCancel);
+    canvas.style.touchAction = 'none';
+    const ro = W.ResizeObserver ? new ResizeObserver(fit) : null;
+    if (ro) ro.observe(canvas.parentElement || D.body);
+
+    /** True only on the frame a key went down. Names are lower-case: 'arrowleft', 'space', 'a', 'enter'. */
+    g.pressed = (k) => just.has(k);
+    g.down = (k) => g.keys.has(k);
+    /** Direction from arrow keys, WASD or the on-screen pad: {x:-1|0|1, y:-1|0|1}. */
+    g.axis = () => ({ x: (g.keys.has('arrowright') || g.keys.has('d') ? 1 : 0) - (g.keys.has('arrowleft') || g.keys.has('a') ? 1 : 0), y: (g.keys.has('arrowdown') || g.keys.has('s') ? 1 : 0) - (g.keys.has('arrowup') || g.keys.has('w') ? 1 : 0) });
+    /** On-screen controls for touch devices: g.controls({dpad:true, buttons:[{key:'space', label:'Fire'}]}). */
+    g.controls = (o = {}) => {
+      if (pad) pad.remove();
+      pad = null;
+      if (!o.always && !W.matchMedia('(pointer: coarse)').matches) return g;
+      const key = (k, label, style) => {
+        const b = h('button', { type: 'button', class: 'k-key', 'aria-label': label, style: style || null }, label);
+        const off = () => { g.keys.delete(k); b.classList.remove('on'); };
+        b.addEventListener('pointerdown', (e) => { e.preventDefault(); press(k); b.classList.add('on'); });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => b.addEventListener(t, off));
+        return b;
+      };
+      const dpad = o.dpad ? h('div', { class: 'k-dpad' }, key('arrowup', '▲', { gridArea: '1/2' }), key('arrowleft', '◀', { gridArea: '2/1' }), key('arrowright', '▶', { gridArea: '2/3' }), key('arrowdown', '▼', { gridArea: '3/2' })) : h('div');
+      pad = h('div', { class: 'k-pad' }, dpad, h('div', { class: 'k-padbtns' }, (o.buttons || []).map((b) => key(String(b.key).toLowerCase(), b.label || b.key))));
+      (canvas.closest('.k-stage') || canvas.parentElement || D.body).append(pad);
+      return g;
+    };
+
+    /* effects */
+    g.burst = (x, y, o = {}) => {
+      const n = Math.round((o.count || 14) * (reduced() ? 0.3 : 1)), colors = Array.isArray(o.color) ? o.color : [o.color || '#fff'];
+      for (let i = 0; i < n; i++) { const a = o.angle != null ? o.angle + rand(-(o.spread ?? 0.5), o.spread ?? 0.5) : rand(Math.PI * 2), s = (o.speed || 160) * rand(0.35, 1); const life = (o.life || 0.6) * rand(0.6, 1); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, size: (o.size || 4) * rand(0.5, 1), color: pick(colors), gravity: o.gravity ?? 220, shape: o.shape || 'circle', spin: rand(-6, 6), rot: rand(6) }); }
+      if (parts.length > 700) parts.splice(0, parts.length - 700);
+    };
+    g.text = (x, y, value, o = {}) => { texts.push({ x, y, value: String(value), life: o.life || 0.9, max: o.life || 0.9, color: o.color || '#fff', size: o.size || 20, rise: o.rise ?? 46 }); if (texts.length > 60) texts.shift(); };
+    g.shake = (power = 6, duration = 0.25) => { if (reduced()) return; shakeP = power; shakeT = shakeD = duration; };
+    g.flash = (color = '#fff', duration = 0.14) => { flashC = color; flashT = flashD = duration; };
+    g.hitstop = (seconds = 0.06) => { stopT = Math.max(stopT, seconds); };
+    /** Animates numeric properties: await g.tween(obj, {x: 100, alpha: 0}, 0.3, 'back'). */
+    g.tween = (obj, to, duration = 0.3, easing = 'out') => new Promise((done) => { const from = {}; for (const k in to) from[k] = Number(obj[k]) || 0; tweens.push({ obj, from, to, t: 0, d: Math.max(0.0001, duration), e: typeof easing === 'function' ? easing : ease[easing] || ease.out, done }); });
+    g.after = (seconds, fn) => { const t = { left: seconds, fn, every: 0 }; timers.push(t); return () => { t.dead = true; }; };
+    g.every = (seconds, fn) => { const t = { left: seconds, fn, every: seconds }; timers.push(t); return () => { t.dead = true; }; };
+
+    /* drawing helpers (logical coordinates) */
+    g.rect = (x, y, w, hh, color, radius = 0) => { ctx.fillStyle = color; if (radius && ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, w, hh, radius); ctx.fill(); } else ctx.fillRect(x, y, w, hh); };
+    g.circle = (x, y, r, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2); ctx.fill(); };
+    g.line = (x1, y1, x2, y2, color, width = 2) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+    g.label = (value, x, y, o = {}) => { ctx.font = `${o.weight || 700} ${o.size || 18}px ${o.font || getComputedStyle(D.body).fontFamily}`; ctx.textAlign = o.align || 'center'; ctx.textBaseline = o.baseline || 'middle'; ctx.fillStyle = o.color || '#fff'; ctx.fillText(String(value), x, y); };
+    /** Draws inside fn with a soft glow: g.glow('#0ff', 18, () => g.circle(x, y, 8, '#0ff')). */
+    g.glow = (color, blur, fn) => { ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = blur; fn(); ctx.restore(); };
+
+    function update(dt) {
+      for (const t of timers) { if (t.dead) continue; t.left -= dt; if (t.left <= 0) { t.fn(g); if (t.every) t.left += t.every; else t.dead = true; } }
+      timers = timers.filter((t) => !t.dead);
+      for (const t of tweens) { t.t += dt; const k = clamp(t.t / t.d, 0, 1), e = t.e(k); for (const p in t.to) t.obj[p] = lerp(t.from[p], t.to[p], e); if (k >= 1) { t.dead = true; t.done(); } }
+      tweens = tweens.filter((t) => !t.dead);
+      if (opts.update) opts.update(dt, g);
+      for (const p of parts) { p.life -= dt; p.vy += p.gravity * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt; }
+      parts = parts.filter((p) => p.life > 0);
+      for (const t of texts) { t.life -= dt; t.y -= t.rise * dt; }
+      texts = texts.filter((t) => t.life > 0);
+    }
+    function render() {
+      const k = dpr * g.scale;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      ctx.globalAlpha = 1;
+      if (typeof opts.background === 'string') { ctx.fillStyle = opts.background; ctx.fillRect(0, 0, g.w, g.h); } else ctx.clearRect(0, 0, g.w, g.h);
+      ctx.save();
+      if (shakeT > 0) { const s = shakeP * (shakeT / shakeD); ctx.translate(rand(-s, s), rand(-s, s)); }
+      if (typeof opts.background === 'function') opts.background(ctx, g);
+      if (opts.draw) opts.draw(ctx, g);
+      for (const p of parts) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.color; if (p.shape === 'square') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size); ctx.restore(); } else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * (p.life / p.max)), 0, Math.PI * 2); ctx.fill(); } }
+      for (const t of texts) { ctx.globalAlpha = clamp(t.life / t.max, 0, 1); g.label(t.value, t.x, t.y, { size: t.size, color: t.color, weight: 800 }); }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+      if (flashT > 0) { ctx.globalAlpha = 0.55 * (flashT / flashD); ctx.fillStyle = flashC; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1; }
+    }
+    // Browsers slow or stop animation frames in frames they judge not visible; a timer keeps the game moving there.
+    let watchdog = 0;
+    const schedule = () => { raf = requestAnimationFrame(tick); watchdog = setTimeout(() => { cancelAnimationFrame(raf); tick(performance.now()); }, 40); };
+    const unschedule = () => { cancelAnimationFrame(raf); clearTimeout(watchdog); };
+    function tick(now) {
+      unschedule();
+      if (!g.running) return;
+      schedule();
+      let dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+      try {
+        if (!g.paused) {
+          if (stopT > 0) { stopT -= dt; dt = 0; }
+          if (shakeT > 0) shakeT -= dt;
+          if (flashT > 0) flashT -= dt;
+          if (dt > 0) { g.time += dt; g.frame++; update(dt); }
+        }
+        render();
+      } catch (error) { g.stop(); throw error; }
+      just.clear();
+    }
+    /** Starts the loop. Calling it again while running does nothing, so there is never a second loop. */
+    g.start = () => { g.paused = false; if (g.running) return g; g.running = true; last = performance.now(); schedule(); fire('start'); return g; };
+    g.pause = (auto) => { if (!g.running || g.paused) return g; g.paused = true; g.keys.clear(); fire('pause', !!auto); return g; };
+    g.resume = () => { if (!g.running || !g.paused) return g; g.paused = false; last = performance.now(); fire('resume'); return g; };
+    g.toggle = () => (g.paused ? g.resume() : g.pause());
+    g.stop = () => { g.running = false; g.paused = false; unschedule(); return g; };
+    /** Clears particles, floating text, tweens, timers and held keys; call it when a round restarts. */
+    g.reset = () => { parts = []; texts = []; tweens = []; timers = []; g.keys.clear(); just.clear(); shakeT = flashT = stopT = 0; g.time = 0; g.frame = 0; return g; };
+    g.redraw = () => { render(); return g; };
+    g.destroy = () => { g.stop(); if (ro) ro.disconnect(); if (pad) pad.remove(); W.removeEventListener('keydown', onDown); W.removeEventListener('keyup', onUp); W.removeEventListener('blur', onBlur); W.removeEventListener('resize', fit); D.removeEventListener('visibilitychange', onVis); canvas.removeEventListener('pointerdown', pDown); canvas.removeEventListener('pointermove', pMove); canvas.removeEventListener('pointerup', pUp); canvas.removeEventListener('pointercancel', pCancel); };
+    fit();
+    return g;
+  }
+
+  const kit = {
+    version: 1, h, $, $$, esc, on, icon, icons: Object.keys(ICONS), photo, placeholder, enhance, store, scores, fmt, toast, dialog, confirm, ask, go, count, animate,
+    get view() { return view; },
+    sound, game, ease, clamp, lerp, rand, randInt, pick, shuffle, dist, hit, hitCircle, uid, debounce, reduced,
+  };
+  Object.defineProperty(W, 'kit', { value: kit, configurable: true });
+
+  function boot() {
+    enhance(D);
+    new MutationObserver((list) => {
+      for (const m of list) {
+        if (m.type === 'attributes') enhance(m.target);
+        else m.addedNodes.forEach((n) => { if (n.nodeType === 1) enhance(n); });
+      }
+    }).observe(D.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-icon', 'data-photo', 'data-n'] });
+    // Show one view per group: the one marked data-view-default, otherwise the first.
+    const groups = new Map();
+    $$('[data-view]').forEach((v) => { const list = groups.get(v.parentElement) || []; list.push(v); groups.set(v.parentElement, list); });
+    groups.forEach((list) => { const first = list.find((v) => v.hasAttribute('data-view-default')) || list.find((v) => !v.hidden) || list[0]; list.forEach((v) => { v.hidden = v !== first; }); $$('[data-go]').forEach((b) => { if (b.dataset.go === first.dataset.view) b.setAttribute('aria-current', 'page'); }); if (!view && list[0].parentElement.closest('[data-view]') === null) view = first.dataset.view; });
+  }
+  if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
+})();

@@ -28,3 +28,12 @@
 - [ ] Not verified with a real build: no AI keys in this workspace, so no app was actually generated after the fix. Needs one real build on the published app after publishing; "gemini-flash-latest" as a backup name is unconfirmed until the App Builder tab shows it answering.
 - [ ] Not seen in a browser: /apps and /admin need a signed-in (admin) session, which this workspace does not have.
 - [ ] Builds started from a chat message are not in the build history (only My Apps).
+
+## App builder quality (17 Dec)
+- [x] AURA App Kit: every new build starts from a ready design system (light/dark, brand hue, layout, components, motion), window.kit helpers (views, dialogs, toasts, storage, icons, sound) and a 2D game engine (one loop, keyboard + touch + on-screen pad, particles, shake, tweens, high scores). Checked in a real browser with a sample app and a sample game on desktop and phone sizes.
+- [x] Real photographs in built apps (data-photo / kit.photo) through /api/public/app-photo; gradient fallback, never a broken image. Checked with 8 live lookups.
+- [x] Builder instructions rewritten around design quality, pictures and game feel; the old "no images, system fonts only" rule removed; Google Fonts allowed.
+- [x] Automatic checks now see games running (check frame on screen, timer fallback in the engine); the real checker passed a kit app and a kit game and caught a broken one.
+- [x] Documentation removed from the side menu (page still at /docs).
+- [ ] Not verified with a real AI build: this workspace has no AI keys, so how well the coding model uses the kit is unknown until a build is run on the published app. Older saved apps are unchanged (they do not use the kit) and need "Update" or a rebuild to get the new look.
+- [ ] Photo relevance drops for a higher data-n on the same subject (free sources rank by words, not looks); some free-licence photos expect a credit line that built apps do not show.

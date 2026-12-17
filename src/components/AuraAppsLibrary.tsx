@@ -24,6 +24,7 @@ import { auraAppsAction, reportAppBuild } from "@/lib/auraApps.functions";
 import { generateApp, trackedBuild } from "@/lib/auraAppGeneration";
 import { APP_SANDBOX, appDocument, isRunnableApp } from "@/lib/auraApps";
 import { APP_STARTERS } from "@/lib/appBuilder";
+import { standaloneApp } from "@/lib/appKit";
 export function AuraAppsLibrary({ uid }: { uid: string }) {
   const action = useServerFn(auraAppsAction),
     report = useServerFn(reportAppBuild),
@@ -301,7 +302,7 @@ export function AuraAppsLibrary({ uid }: { uid: string }) {
                     title="Download app file"
                     aria-label={`Download ${app.title}`}
                     onClick={() => {
-                      const url = URL.createObjectURL(new Blob([app.content], { type: "text/html" }));
+                      const url = URL.createObjectURL(new Blob([standaloneApp(app.content)], { type: "text/html" }));
                       const link = document.createElement("a");
                       link.href = url;
                       link.download = `${app.title.replace(/[^\p{L}\p{N} _-]+/gu, "").trim() || "app"}.html`;

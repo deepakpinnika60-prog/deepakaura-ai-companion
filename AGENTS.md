@@ -41,6 +41,7 @@
 - Telegram payment callbacks acknowledge alongside lookup, then show Processing alongside payment update and subscription read; show Approved only after subscription save and await all work within the request to avoid false success or lost Worker work.
 - Workspace actions use owner RLS to keep user data private.
 - Aura* file names only; /api/jarvis-chat path kept (live app/APK call it).
-- App builds use APP_BUILDER_DIRECTIVE (src/lib/appBuilder.ts); apps load https images but connect-src stays 'none' — AI reaches them only via the window.aura bridge → /api/app-ai.
+- App builds use APP_BUILDER_DIRECTIVE (src/lib/appBuilder.ts); apps load https images and Google Fonts but connect-src stays 'none' — AI reaches them only via the window.aura bridge → /api/app-ai.
+- Built apps start from the AURA App Kit (src/lib/appKit: design system, window.kit, 2D game engine), added when an app opens or is downloaded, never stored in the app — apps stay small and every app gets kit fixes; kit changes must stay backward compatible and appKitGuide.ts must match it (appKit.test.ts).
 - fleetStream continues finish_reason "length"; Live has googleSearch.
 - Chat turns are planned once by auraBrainV2 planTurn (tools: providers may only narrow; self-harm answered deterministically); only rated non-private turns become redacted learning candidates, admin-approved before export — safety and training must not depend on providers.

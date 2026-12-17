@@ -45,6 +45,7 @@ import { Route as ApiMcpConnectRouteImport } from './routes/api/mcp.connect'
 import { Route as ApiMcpDisconnectRouteImport } from './routes/api/mcp.disconnect'
 import { Route as ApiMcpListRouteImport } from './routes/api/mcp.list'
 import { Route as ApiMcpRunRouteImport } from './routes/api/mcp.run'
+import { Route as ApiPublicAppPhotoRouteImport } from './routes/api/public/app-photo'
 import { Route as ApiPublicErrorReportRouteImport } from './routes/api/public/error-report'
 import { Route as ApiPublicImgRouteImport } from './routes/api/public/img'
 import { Route as ApiPublicInngestRouteImport } from './routes/api/public/inngest'
@@ -239,6 +240,11 @@ const ApiMcpRunRoute = ApiMcpRunRouteImport.update({
   path: '/api/mcp/run',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAppPhotoRoute = ApiPublicAppPhotoRouteImport.update({
+  id: '/api/public/app-photo',
+  path: '/api/public/app-photo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicErrorReportRoute = ApiPublicErrorReportRouteImport.update({
   id: '/api/public/error-report',
   path: '/api/public/error-report',
@@ -348,6 +354,7 @@ export interface FileRoutesByFullPath {
   '/api/mcp/disconnect': typeof ApiMcpDisconnectRoute
   '/api/mcp/list': typeof ApiMcpListRoute
   '/api/mcp/run': typeof ApiMcpRunRoute
+  '/api/public/app-photo': typeof ApiPublicAppPhotoRoute
   '/api/public/error-report': typeof ApiPublicErrorReportRoute
   '/api/public/img': typeof ApiPublicImgRoute
   '/api/public/inngest': typeof ApiPublicInngestRoute
@@ -399,6 +406,7 @@ export interface FileRoutesByTo {
   '/api/mcp/disconnect': typeof ApiMcpDisconnectRoute
   '/api/mcp/list': typeof ApiMcpListRoute
   '/api/mcp/run': typeof ApiMcpRunRoute
+  '/api/public/app-photo': typeof ApiPublicAppPhotoRoute
   '/api/public/error-report': typeof ApiPublicErrorReportRoute
   '/api/public/img': typeof ApiPublicImgRoute
   '/api/public/inngest': typeof ApiPublicInngestRoute
@@ -451,6 +459,7 @@ export interface FileRoutesById {
   '/api/mcp/disconnect': typeof ApiMcpDisconnectRoute
   '/api/mcp/list': typeof ApiMcpListRoute
   '/api/mcp/run': typeof ApiMcpRunRoute
+  '/api/public/app-photo': typeof ApiPublicAppPhotoRoute
   '/api/public/error-report': typeof ApiPublicErrorReportRoute
   '/api/public/img': typeof ApiPublicImgRoute
   '/api/public/inngest': typeof ApiPublicInngestRoute
@@ -504,6 +513,7 @@ export interface FileRouteTypes {
     | '/api/mcp/disconnect'
     | '/api/mcp/list'
     | '/api/mcp/run'
+    | '/api/public/app-photo'
     | '/api/public/error-report'
     | '/api/public/img'
     | '/api/public/inngest'
@@ -555,6 +565,7 @@ export interface FileRouteTypes {
     | '/api/mcp/disconnect'
     | '/api/mcp/list'
     | '/api/mcp/run'
+    | '/api/public/app-photo'
     | '/api/public/error-report'
     | '/api/public/img'
     | '/api/public/inngest'
@@ -606,6 +617,7 @@ export interface FileRouteTypes {
     | '/api/mcp/disconnect'
     | '/api/mcp/list'
     | '/api/mcp/run'
+    | '/api/public/app-photo'
     | '/api/public/error-report'
     | '/api/public/img'
     | '/api/public/inngest'
@@ -658,6 +670,7 @@ export interface RootRouteChildren {
   ApiMcpDisconnectRoute: typeof ApiMcpDisconnectRoute
   ApiMcpListRoute: typeof ApiMcpListRoute
   ApiMcpRunRoute: typeof ApiMcpRunRoute
+  ApiPublicAppPhotoRoute: typeof ApiPublicAppPhotoRoute
   ApiPublicErrorReportRoute: typeof ApiPublicErrorReportRoute
   ApiPublicImgRoute: typeof ApiPublicImgRoute
   ApiPublicInngestRoute: typeof ApiPublicInngestRoute
@@ -927,6 +940,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMcpRunRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/app-photo': {
+      id: '/api/public/app-photo'
+      path: '/api/public/app-photo'
+      fullPath: '/api/public/app-photo'
+      preLoaderRoute: typeof ApiPublicAppPhotoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/error-report': {
       id: '/api/public/error-report'
       path: '/api/public/error-report'
@@ -1058,6 +1078,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMcpDisconnectRoute: ApiMcpDisconnectRoute,
   ApiMcpListRoute: ApiMcpListRoute,
   ApiMcpRunRoute: ApiMcpRunRoute,
+  ApiPublicAppPhotoRoute: ApiPublicAppPhotoRoute,
   ApiPublicErrorReportRoute: ApiPublicErrorReportRoute,
   ApiPublicImgRoute: ApiPublicImgRoute,
   ApiPublicInngestRoute: ApiPublicInngestRoute,

@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { auraAppsAction, reportAppBuild } from "@/lib/auraApps.functions";
 import { APP_SANDBOX, appDocument, appStateKey, validAppState, type AppState } from "@/lib/auraApps";
 import { generateApp, trackedBuild } from "@/lib/auraAppGeneration";
+import { standaloneApp } from "@/lib/appKit";
 import { authHeaders } from "@/lib/authHeaders";
 import { appDataCall } from "@/lib/appData";
 type InstallEvent = Event & {
@@ -274,7 +275,7 @@ export function AuraAppRunner({ uid, id }: { uid: string; id: string }) {
             title="Download app"
             onClick={() =>
               download(
-                app.content,
+                standaloneApp(app.content),
                 `${app.title.replace(/[^\p{L}\p{N} _-]/gu, "") || "app"}.html`,
                 "text/html",
               )

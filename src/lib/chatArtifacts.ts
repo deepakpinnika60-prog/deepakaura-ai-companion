@@ -34,8 +34,8 @@ export function detectArtifacts(answer: string): ChatArtifact[] {
   return result.slice(0, 6);
 }
 export function previewDocument(content: string): string {
-  // Opaque origin, no network, no forms/popups/top navigation; scripts may only operate inside the preview.
-  const policy = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob: https:; media-src data: blob: https:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
+  // Opaque origin, no network requests from scripts, no forms/popups/top navigation; only pictures and Google web fonts load from outside.
+  const policy = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline' https://fonts.googleapis.com; img-src data: blob: https:; media-src data: blob: https:; font-src data: https://fonts.gstatic.com; connect-src 'none'; form-action 'none'; base-uri 'none'";
   const base = /<style|style=|<svg/i.test(content) ? "" : "<style>body{margin:0;padding:24px;font-family:system-ui,sans-serif;color:#1f2937;background:linear-gradient(135deg,#fff7ed,#fdf2f8 50%,#eef2ff);min-height:100vh}button{background:linear-gradient(135deg,#f97316,#ec4899);color:#fff;border:0;border-radius:10px;padding:8px 16px;cursor:pointer}</style>";
   const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="viewport" content="width=device-width,initial-scale=1">${base}`;
   // Fit any generated layout to the preview: tall content grows and scrolls instead of being cut at top/bottom.
