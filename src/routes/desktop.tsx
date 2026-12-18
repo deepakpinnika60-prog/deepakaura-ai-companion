@@ -51,7 +51,7 @@ function DesktopPage() {
       {!st ? (
         <section className="space-y-3 rounded-xl border border-border p-4">
           <h2 className="font-semibold">Install (one click)</h2>
-          <a className={btn + " inline-block"} href="https://github.com/justdeepak000-star/aura-si/releases/download/desktop-latest/Aura-Setup.exe">Download AURA for Windows</a>
+          <a className={btn + " inline-block"} href="https://github.com/deepakpinnika60-prog/deepakaura-ai-companion/releases/download/desktop-latest/Aura-Setup.exe">Download AURA for Windows</a>
           <p className="text-muted-foreground">Aura-Setup.exe open చేయండి — 1 click లో install అవుతుంది, admin password అవసరం లేదు. Windows "protected your PC" చూపిస్తే "More info → Run anyway" నొక్కండి. తర్వాత ఈ page ఆటోమేటిక్‌గా connect అవుతుంది.</p>
         </section>
       ) : (
