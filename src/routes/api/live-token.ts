@@ -5,6 +5,7 @@ import { readJson } from "@/lib/requestGuard.server";
 import { resolvePersona } from "@/lib/auraPersonas";
 import { liveVoiceFor, buildLiveInstruction, buildLiveSetup } from "@/lib/auraLivePrompt";
 import { parseLiveConfig } from "@/lib/auraLiveConfig";
+import { buildSkyInstruction, buildSkySetup } from "@/lib/skycloud/skyProtocol";
 import { LIVE_TIMING } from "@/lib/auraLiveControl";
 import { liveCredentials, mintLiveToken, signLiveReceipt, verifyLiveReceipt, type LiveReceipt } from "@/lib/auraLiveKeys.server";
 import { LIVE_RECOVERY } from "@/lib/auraLiveRecovery";
@@ -42,9 +43,14 @@ export const Route = createFileRoute("/api/live-token")({
         if (role.error || subscription.error || plan.error) return Response.json({ error: "LIVE_PLAN_CHECK_FAILED", message: "We couldn't check your Live access. Please try again." }, { status: 503 });
         const paid = role.data === true || !!subscription.data || (plan.data && plan.data.plan !== "free" && (!plan.data.expires_at || Date.parse(plan.data.expires_at) > Date.now()));
         const tier = paid ? "ultra" : "lite";
+        const sky = body.surface === "skycloud";
+        // Sky Cloud: everyone may be guided; only AURA Ultra (or an admin) gets the tool that acts on the laptop.
+        const drive = sky && !!paid;
         if (!existing && role.data !== true) {
           const { getAppSettings } = await import("@/lib/appSettings.server");
-          if (!(await getAppSettings()).live_enabled) return Response.json({ error: "LIVE_DISABLED", message: "AURA Live is paused for maintenance right now. Please continue in chat." }, { status: 503 });
+          const settings = await getAppSettings();
+          if (!settings.live_enabled) return Response.json({ error: "LIVE_DISABLED", message: "AURA Live is paused for maintenance right now. Please continue in chat." }, { status: 503 });
+          if (sky && !settings.skycloud_enabled) return Response.json({ error: "LIVE_DISABLED", message: "Sky Cloud is paused by the owner right now. Please try again later." }, { status: 503 });
         }
         let receipt: LiveReceipt = existing ?? { id: crypto.randomUUID(), owner: user.userId, expires: Date.now() + LIVE_RECOVERY.sessionMs, tier, slot: "", failed: [], reconnects: 0 };
         if (existing && existing.tier !== tier) return Response.json({ error: "LIVE_SESSION_EXPIRED", message: "Your Live access changed. Start a new conversation." }, { status: 409 });
@@ -56,7 +62,7 @@ export const Route = createFileRoute("/api/live-token")({
         if (existing && !body.failover && receipt.slot) credentials.sort((a, b) => Number(b.slot === receipt.slot) - Number(a.slot === receipt.slot));
         if (!credentials.length) return Response.json({ error: "LIVE_PROVIDER_LIMIT", message: "AURA Live is temporarily unavailable. Please continue in chat or try again later." }, { status: 503 });
         const persona = resolvePersona(body.persona);
-        const text = buildLiveInstruction({
+        const text = sky ? buildSkyInstruction({ userName: body.userName, memories: body.memories, customInstructions: body.customInstructions, drive }) : buildLiveInstruction({
           personaLabel: persona.label,
           personality: persona.personality,
           userName: body.userName,
@@ -70,7 +76,7 @@ export const Route = createFileRoute("/api/live-token")({
           const claimed = await user.sb.rpc("claim_aura_live_recovery", { _session: existing.id, _revision: existing.reconnects });
           if (claimed.error || !claimed.data) return Response.json({ error: "LIVE_SESSION_EXPIRED", message: "This connection was already resumed or expired. Please start a new conversation." }, { status: 409 });
         }
-        const setup = buildLiveSetup({ instruction: text, voiceName: liveVoiceFor(persona.id) });
+        const setup = sky ? buildSkySetup({ instruction: text, voiceName: liveVoiceFor(persona.id), drive }) : buildLiveSetup({ instruction: text, voiceName: liveVoiceFor(persona.id) });
         // Resumption handles belong to the original credential/project. A key switch starts a fresh provider session.
         const result = await mintLiveToken(credentials, (credentialSlot: string) => ({ ...setup, sessionResumption: handle && credentialSlot === receipt.slot ? { handle } : {} }), AbortSignal.any([request.signal, AbortSignal.timeout(LIVE_TIMING.setupMs)]));
         receipt = { ...receipt, failed: [...new Set([...receipt.failed, ...result.failed])], slot: result.slot ?? receipt.slot };
@@ -92,7 +98,7 @@ export const Route = createFileRoute("/api/live-token")({
           await supabaseAdmin.from("aura_live_sessions").delete().eq("user_id", user.userId).lt("expires_at", new Date().toISOString());
         }
         const sessionTicket = await signLiveReceipt(receipt, secret);
-        return Response.json({ token: result.token, sessionTicket, resumed: !!handle && result.slot === existing?.slot }, { headers });
+        return Response.json({ token: result.token, sessionTicket, resumed: !!handle && result.slot === existing?.slot, ...(sky ? { drive } : {}) }, { headers });
       },
     },
   },

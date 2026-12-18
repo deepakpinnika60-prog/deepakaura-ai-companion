@@ -131,3 +131,47 @@ describe("Live runtime lifecycle under adversarial transport", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+describe("Live product tools (Sky Cloud)", () => {
+  it("answers each product tool when its handler settles and keeps guidance tools silent", async () => {
+    harness();
+    let release: (v: { response: Record<string, unknown> }) => void = () => {};
+    const tool = vi.fn((name: string) => name === "act" ? new Promise<{ response: Record<string, unknown> }>((r) => { release = r; }) : { response: { result: "shown" }, silent: true });
+    const interrupted = vi.fn(), granted = vi.fn();
+    const session = new AuraLiveSession(() => ({ surface: "skycloud" }), { onState: vi.fn(), onError: vi.fn(), onTurn: vi.fn(), onUserText: vi.fn(), onAuraText: vi.fn(), onTool: tool, onInterrupted: interrupted, onSession: granted });
+    await session.start();
+    expect(granted).toHaveBeenCalledWith({ drive: false });
+    const socket = Socket.instances[0]; if (!socket) throw new Error("Missing socket");
+    await socket.receive({ setupComplete: {} });
+    await socket.receive({ toolCall: { functionCalls: [
+      { id: "1", name: "point", args: { x: 500, y: 200, label: "Save" } },
+      { id: "2", name: "start_guidance", args: { task: "export" } },
+      { id: "3", name: "act", args: { action: "click", x: 1, y: 2 } },
+    ] } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tool).toHaveBeenCalledWith("point", { x: 500, y: 200, label: "Save" });
+    expect(socket.sent).toContainEqual({ toolResponse: { functionResponses: [{ id: "2", name: "start_guidance", scheduling: "SILENT", response: { result: "ok" } }] } });
+    expect(socket.sent).toContainEqual({ toolResponse: { functionResponses: [{ id: "1", name: "point", scheduling: "SILENT", response: { result: "shown" } }] } });
+    expect(socket.sent.some((m) => JSON.stringify(m).includes('"id":"3"'))).toBe(false);
+    release({ response: { result: "done" } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(socket.sent).toContainEqual({ toolResponse: { functionResponses: [{ id: "3", name: "act", response: { result: "done" } }] } });
+    await socket.receive({ serverContent: { interrupted: true } });
+    expect(interrupted).toHaveBeenCalledOnce();
+    session.sendNote("mode");
+    expect(socket.sent).toContainEqual({ realtimeInput: { text: "mode" } });
+    session.close();
+  });
+  it("drops a tool answer that arrives after the session ended", async () => {
+    harness();
+    let release: (v: { response: Record<string, unknown> }) => void = () => {};
+    const session = new AuraLiveSession(() => ({}), { onState: vi.fn(), onError: vi.fn(), onTurn: vi.fn(), onUserText: vi.fn(), onAuraText: vi.fn(), onTool: () => new Promise((r) => { release = r; }) });
+    await session.start();
+    const socket = Socket.instances[0]; if (!socket) throw new Error("Missing socket");
+    await socket.receive({ setupComplete: {} });
+    await socket.receive({ toolCall: { functionCalls: [{ id: "9", name: "act", args: {} }] } });
+    session.close();
+    release({ response: { result: "done" } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(socket.sent).toEqual([{ setup: {} }].filter(() => false));
+  });
+});

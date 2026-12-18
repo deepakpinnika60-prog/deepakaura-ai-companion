@@ -24,6 +24,7 @@ const SWITCHES: [keyof AppSettings, string, string][] = [
   ["operator_enabled", "Web Operator", "Turn off to stop the cloud browser. Closing an open session still works."],
   ["images_enabled", "Picture creation", "Turn off to pause image generation for everyone."],
   ["videos_enabled", "Video creation", "Turn off to pause video generation for everyone."],
+  ["skycloud_enabled", "Sky Cloud", "Turn off to stop new Sky Cloud sessions for everyone except admins."],
   ["bug_scan_enabled", "Automatic health checks", "Bug detector tests Live, chat, voice, email, pages and tasks every 30 minutes."],
   ["telegram_alerts", "Telegram error alerts", "New issues, issues that come back, and ongoing serious ones."],
 ];

@@ -23,7 +23,12 @@ export type LiveConfig = {
   memories?: string[];
   customInstructions?: string;
   history?: { role: "user" | "assistant"; content: string }[];
+  /** Which product opens the session; Sky Cloud gets its own instructions and tools from the server. */
+  surface?: "live" | "skycloud";
 };
+
+/** What a product-specific tool handler gives back to the model. `silent` keeps the model from talking about it. */
+export type LiveToolResult = { response: Record<string, unknown>; silent?: boolean };
 
 export type LiveCallbacks = {
   onState: (s: LiveState) => void;
@@ -35,6 +40,12 @@ export type LiveCallbacks = {
   onLevel?: (lvl: number) => void;
   /** AURA started / stopped guiding a step-by-step task through the camera. */
   onGuide?: (task: string | null) => void;
+  /** Tools the session itself does not know (Sky Cloud's ink and actions). Answered when the promise settles. */
+  onTool?: (name: string, args: Record<string, unknown>) => Promise<LiveToolResult> | LiveToolResult;
+  /** The user talked over AURA: anything still queued for this turn should stop. */
+  onInterrupted?: () => void;
+  /** Facts about the session the server granted (for example whether it may drive). */
+  onSession?: (info: { drive: boolean }) => void;
 };
 
 const WS_URL =
@@ -256,7 +267,7 @@ export class AuraLiveSession {
         signal: abort.signal,
       });
       if (this.closed) return;
-      const d = (await res.json().catch(() => ({}))) as { token?: string; error?: string; message?: string; sessionTicket?: string; resumed?: boolean };
+      const d = (await res.json().catch(() => ({}))) as { token?: string; error?: string; message?: string; sessionTicket?: string; resumed?: boolean; drive?: boolean };
       if (d.sessionTicket) this.sessionTicket = d.sessionTicket;
       if (!res.ok || !d.token) {
         if (res.status === 401 || res.status === 403 || d.error === "GEMINI_NOT_CONFIGURED") {
@@ -267,6 +278,7 @@ export class AuraLiveSession {
         throw new Error(d.error || `Live ${res.status}`);
       }
       token = d.token;
+      this.cb.onSession?.({ drive: d.drive === true });
       if (d.resumed === false) this.handle = undefined;
       this.failover = false;
     } catch {
@@ -350,7 +362,7 @@ export class AuraLiveSession {
     if (m.sessionResumptionUpdate?.resumable === false) this.handle = undefined;
     if (m.goAway) { try { this.ws?.close(); } catch { /* noop */ } return; }
     if (m.toolCall?.functionCalls?.length) this.onToolCall(m.toolCall.functionCalls);
-    if (m.toolCallCancellation) this.guidance.complete();
+    if (m.toolCallCancellation) { this.guidance.complete(); this.cb.onInterrupted?.(); }
     const sc = m.serverContent;
     if (!sc) return;
     if (sc.interrupted || sc.turnComplete) this.dropAudio = false;
@@ -359,6 +371,7 @@ export class AuraLiveSession {
       this.stopPlayback();
       this.responseActive = false;
       this.turns.complete();
+      this.cb.onInterrupted?.();
       this.set("hearing");
     }
     if (sc.inputTranscription?.text) {
@@ -389,17 +402,32 @@ export class AuraLiveSession {
   }
 
   private onToolCall(calls: NonNullable<NonNullable<LiveServerMessage["toolCall"]>["functionCalls"]>) {
+    const own: typeof calls = [];
     for (const c of calls) {
-      if (c.name === "start_guidance") this.setGuide(true, c.args?.task ?? "");
+      const task = c.args?.["task"];
+      if (c.name === "start_guidance") this.setGuide(true, typeof task === "string" ? task : "");
       else if (c.name === "end_guidance") this.setGuide(false);
       else if (c.name === "stay_quiet") this.guidance.complete();
+      else if (c.name && this.cb.onTool) { void this.runTool(c.id, c.name, c.args ?? {}); continue; }
+      own.push(c);
     }
+    if (!own.length) return;
     // Answer silently so AURA does not talk about the tool itself.
     this.send({
       toolResponse: {
-        functionResponses: calls.map((c) => ({ id: c.id, name: c.name, scheduling: "SILENT", response: { result: "ok" } })),
+        functionResponses: own.map((c) => ({ id: c.id, name: c.name, scheduling: "SILENT", response: { result: "ok" } })),
       },
     });
+  }
+
+  /** A product tool: the handler may take seconds (an approval, a click), so each call is answered on its own. */
+  private async runTool(id: string | undefined, name: string, args: Record<string, unknown>) {
+    const ws = this.ws;
+    let result: LiveToolResult;
+    try { result = await this.cb.onTool!(name, args); } catch { result = { response: { result: "failed" } }; }
+    // A reply for a connection that is gone would answer a call the new session never made.
+    if (this.closed || this.ws !== ws) return;
+    this.send({ toolResponse: { functionResponses: [{ id, name, ...(result.silent ? { scheduling: "SILENT" } : {}), response: result.response }] } });
   }
 
   private setGuide(on: boolean, task = "") {
@@ -487,6 +515,11 @@ export class AuraLiveSession {
   setVideoAvailable(on: boolean) {
     this.videoAvailable = on;
     this.guidance.mediaOff();
+  }
+
+  /** App-to-model note (mode changes, button presses) that must not cut off what AURA is saying. */
+  sendNote(text: string) {
+    this.send({ realtimeInput: { text } });
   }
 
   sendText(text: string) {

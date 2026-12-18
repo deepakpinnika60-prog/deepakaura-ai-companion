@@ -30,6 +30,7 @@ export type AppSettings = {
   operator_enabled: boolean;
   images_enabled: boolean;
   videos_enabled: boolean;
+  skycloud_enabled: boolean;
   /** Comma-separated coding models, tried in order; empty keeps the built-in list. */
   coder_models: string;
 };
@@ -56,6 +57,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   operator_enabled: true,
   images_enabled: true,
   videos_enabled: true,
+  skycloud_enabled: true,
   coder_models: "",
 };
 

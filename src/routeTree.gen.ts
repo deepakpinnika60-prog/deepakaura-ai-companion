@@ -18,6 +18,7 @@ import { Route as DownloadRouteImport } from './routes/download'
 import { Route as MaxRouteImport } from './routes/max'
 import { Route as MeetingsRouteImport } from './routes/meetings'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SkycloudRouteImport } from './routes/skycloud'
 import { Route as ApiAiHealthRouteImport } from './routes/api/ai-health'
 import { Route as ApiAppAiRouteImport } from './routes/api/app-ai'
 import { Route as ApiAppDataRouteImport } from './routes/api/app-data'
@@ -103,6 +104,11 @@ const MeetingsRoute = MeetingsRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SkycloudRoute = SkycloudRouteImport.update({
+  id: '/skycloud',
+  path: '/skycloud',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAiHealthRoute = ApiAiHealthRouteImport.update({
@@ -327,6 +333,7 @@ export interface FileRoutesByFullPath {
   '/max': typeof MaxRoute
   '/meetings': typeof MeetingsRoute
   '/privacy': typeof PrivacyRoute
+  '/skycloud': typeof SkycloudRoute
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/app-ai': typeof ApiAppAiRoute
   '/api/app-data': typeof ApiAppDataRoute
@@ -379,6 +386,7 @@ export interface FileRoutesByTo {
   '/max': typeof MaxRoute
   '/meetings': typeof MeetingsRoute
   '/privacy': typeof PrivacyRoute
+  '/skycloud': typeof SkycloudRoute
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/app-ai': typeof ApiAppAiRoute
   '/api/app-data': typeof ApiAppDataRoute
@@ -432,6 +440,7 @@ export interface FileRoutesById {
   '/max': typeof MaxRoute
   '/meetings': typeof MeetingsRoute
   '/privacy': typeof PrivacyRoute
+  '/skycloud': typeof SkycloudRoute
   '/api/ai-health': typeof ApiAiHealthRoute
   '/api/app-ai': typeof ApiAppAiRoute
   '/api/app-data': typeof ApiAppDataRoute
@@ -486,6 +495,7 @@ export interface FileRouteTypes {
     | '/max'
     | '/meetings'
     | '/privacy'
+    | '/skycloud'
     | '/api/ai-health'
     | '/api/app-ai'
     | '/api/app-data'
@@ -538,6 +548,7 @@ export interface FileRouteTypes {
     | '/max'
     | '/meetings'
     | '/privacy'
+    | '/skycloud'
     | '/api/ai-health'
     | '/api/app-ai'
     | '/api/app-data'
@@ -590,6 +601,7 @@ export interface FileRouteTypes {
     | '/max'
     | '/meetings'
     | '/privacy'
+    | '/skycloud'
     | '/api/ai-health'
     | '/api/app-ai'
     | '/api/app-data'
@@ -643,6 +655,7 @@ export interface RootRouteChildren {
   MaxRoute: typeof MaxRoute
   MeetingsRoute: typeof MeetingsRoute
   PrivacyRoute: typeof PrivacyRoute
+  SkycloudRoute: typeof SkycloudRoute
   ApiAiHealthRoute: typeof ApiAiHealthRoute
   ApiAppAiRoute: typeof ApiAppAiRoute
   ApiAppDataRoute: typeof ApiAppDataRoute
@@ -749,6 +762,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/skycloud': {
+      id: '/skycloud'
+      path: '/skycloud'
+      fullPath: '/skycloud'
+      preLoaderRoute: typeof SkycloudRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ai-health': {
@@ -1051,6 +1071,7 @@ const rootRouteChildren: RootRouteChildren = {
   MaxRoute: MaxRoute,
   MeetingsRoute: MeetingsRoute,
   PrivacyRoute: PrivacyRoute,
+  SkycloudRoute: SkycloudRoute,
   ApiAiHealthRoute: ApiAiHealthRoute,
   ApiAppAiRoute: ApiAppAiRoute,
   ApiAppDataRoute: ApiAppDataRoute,

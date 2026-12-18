@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sky Cloud</title>
+<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
+<canvas id="c"></canvas>
+<script>
+// Sky Cloud ink over the real screen. Mirrors src/lib/skycloud/skyInk.ts (points, boxes, drawn strokes).
+const c = document.getElementById("c"), ctx = c.getContext("2d");
+const COLORS = { guide: "#62d6ff", act: "#ffae5c" };
+let marks = [];
+window.setMarks = (list) => { const now = performance.now(); marks = (Array.isArray(list) ? list : []).map((m) => ({ ...m, born: now })); };
+function frame(now) {
+  const dpr = window.devicePixelRatio || 1, W = innerWidth, H = innerHeight;
+  if (c.width !== W * dpr || c.height !== H * dpr) { c.width = W * dpr; c.height = H * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  marks = marks.filter((m) => now - m.born < m.ttl);
+  for (const m of marks) {
+    const age = now - m.born, alpha = Math.min(1, age / 160, (m.ttl - age) / 700), color = COLORS[m.tone] || COLORS.guide;
+    const x = m.x * W, y = m.y * H;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, alpha); ctx.strokeStyle = color; ctx.fillStyle = color;
+    ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.shadowColor = color; ctx.shadowBlur = 16;
+    if (m.kind === "point") {
+      const pulse = (age % 1400) / 1400;
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 18, 0, 6.2832); ctx.stroke();
+      ctx.globalAlpha = alpha * (1 - pulse); ctx.beginPath(); ctx.arc(x, y, 18 + pulse * 30, 0, 6.2832); ctx.stroke();
+      ctx.globalAlpha = alpha; ctx.beginPath(); ctx.arc(x, y, 5, 0, 6.2832); ctx.fill();
+    } else if (m.kind === "box") {
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x - 4, y - 4, m.w * W + 8, m.h * H + 8, 8); ctx.stroke();
+    } else if (m.path && m.path.length >= 4) {
+      const pts = []; for (let i = 0; i + 1 < m.path.length; i += 2) pts.push([m.path[i] * W, m.path[i + 1] * H]);
+      const progress = Math.min(1, age / 520); ctx.lineWidth = 4;
+      if (m.kind === "circle") {
+        const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+        ctx.beginPath(); ctx.ellipse((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, Math.max(16, (Math.max(...xs) - Math.min(...xs)) / 2 + 8), Math.max(16, (Math.max(...ys) - Math.min(...ys)) / 2 + 8), 0, -1.5708, -1.5708 + 6.2832 * progress); ctx.stroke();
+      } else {
+        let total = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); total += d; }
+        let left = total * progress, end = pts[0], prev = pts[0];
+        ctx.beginPath(); ctx.moveTo(end[0], end[1]);
+        for (let i = 1; i < pts.length && left > 0; i++) { const a = pts[i - 1], b = pts[i], d = seg[i - 1], t = d > 0 ? Math.min(1, left / d) : 1; prev = a; end = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; ctx.lineTo(end[0], end[1]); left -= d; }
+        ctx.stroke();
+        if (m.kind === "arrow" && progress >= 1) { const g = Math.atan2(end[1] - prev[1], end[0] - prev[0]); ctx.beginPath(); ctx.moveTo(end[0], end[1]); ctx.lineTo(end[0] - 16 * Math.cos(g - 0.45), end[1] - 16 * Math.sin(g - 0.45)); ctx.moveTo(end[0], end[1]); ctx.lineTo(end[0] - 16 * Math.cos(g + 0.45), end[1] - 16 * Math.sin(g + 0.45)); ctx.stroke(); }
+      }
+    }
+    if (m.label) {
+      ctx.shadowBlur = 0; ctx.font = "600 14px Segoe UI, system-ui, sans-serif";
+      const w = Math.min(320, ctx.measureText(m.label).width + 18);
+      let lx = x + 18, ly = y - 40; if (lx + w > W) lx = x - w - 18; if (ly < 4) ly = y + 18;
+      ctx.beginPath(); ctx.roundRect(lx, ly, w, 26, 7); ctx.fill();
+      ctx.fillStyle = "#06131c"; ctx.textBaseline = "middle"; ctx.fillText(m.label, lx + 9, ly + 13.5, w - 18);
+    }
+    ctx.restore();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

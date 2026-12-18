@@ -8,7 +8,7 @@ let stopFlag = false;
 export const desktopToken = () => (typeof localStorage === "undefined" ? null : localStorage.getItem(KEY));
 export const stopDesktopTask = () => { stopFlag = true; };
 
-async function call<T = any>(p: string, body?: unknown): Promise<T> {
+export async function desktopCall<T = any>(p: string, body?: unknown): Promise<T> {
   const r = await fetch(BASE + p, {
     method: body === undefined ? "GET" : "POST",
     headers: { "Content-Type": "application/json", "X-Aura-Token": desktopToken() ?? "" },
@@ -20,20 +20,20 @@ async function call<T = any>(p: string, body?: unknown): Promise<T> {
 }
 
 export async function pairDesktop(code: string) {
-  const d = await call<{ token: string; host: string }>("/pair", { code: code.trim() });
+  const d = await desktopCall<{ token: string; host: string }>("/pair", { code: code.trim() });
   localStorage.setItem(KEY, d.token);
   return d;
 }
 /** Connects to the local companion without any code. */
 export async function autoPairDesktop() {
-  const d = await call<{ token: string; host: string }>("/auto-pair", { token: desktopToken() ?? "" });
+  const d = await desktopCall<{ token: string; host: string }>("/auto-pair", { token: desktopToken() ?? "" });
   localStorage.setItem(KEY, d.token);
   return d;
 }
-export const desktopStatus = () => call<{ ok: boolean; host: string; paused: boolean; allowedFolders: string[] }>("/status");
-export const setDesktopPermissions = (p: { allowedFolders?: string[]; paused?: boolean }) => call("/permissions", p);
-export const desktopLog = () => call<{ log: string }>("/log");
-export async function unpairDesktop() { await call("/unpair", {}).catch(() => {}); localStorage.removeItem(KEY); }
+export const desktopStatus = () => desktopCall<{ ok: boolean; host: string; paused: boolean; allowedFolders: string[] }>("/status");
+export const setDesktopPermissions = (p: { allowedFolders?: string[]; paused?: boolean }) => desktopCall("/permissions", p);
+export const desktopLog = () => desktopCall<{ log: string }>("/log");
+export async function unpairDesktop() { await desktopCall("/unpair", {}).catch(() => {}); localStorage.removeItem(KEY); }
 
 const DESKTOP_RE = /(open|search|click|type|file|folder|download|excel|word|pdf|vs ?code|notepad|desktop|laptop|browser|chrome|edge|tab|website|site|form|fill|book|order|compare|rename|move|organi[sz]e|chey|cheyi|chesi|pettu|teruvu|vetuku)/i;
 
@@ -56,7 +56,7 @@ export async function runDesktopTask(goal: string): Promise<string | null> {
   try {
     for (let i = 0; i < 30; i++) {
       if (stopFlag) return "**🖥 AURA Desktop** — ⏹ మీరు task ఆపేశారు.";
-      const shot = await call<{ image: string; width: number; height: number }>("/screenshot", {});
+      const shot = await desktopCall<{ image: string; width: number; height: number }>("/screenshot", {});
       const a = await fetch("/api/desktop-agent", {
         method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body: JSON.stringify({ goal, history, folders: status.allowedFolders, ...shot }),
@@ -72,7 +72,7 @@ export async function runDesktopTask(goal: string): Promise<string | null> {
       }
       if (a.action === "wait") { await new Promise((r) => setTimeout(r, 1200)); history.push("waited"); continue; }
       try {
-        const { result } = await call<{ result: string }>("/action", { ...a, type: a.action });
+        const { result } = await desktopCall<{ result: string }>("/action", { ...a, type: a.action });
         history.push(`${a.action} ${a.thought ?? ""} → ${String(result).slice(0, 800)}`);
       } catch (e) {
         history.push(`${a.action} FAILED: ${(e as Error).message}`);

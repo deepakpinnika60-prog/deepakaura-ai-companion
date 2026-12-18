@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { AudioLines, Bot, Crown, MessageSquarePlus, Plug, Search, Trash2, Video, AppWindow } from "lucide-react";
+import { AudioLines, Bot, Crown, MessageSquarePlus, Plug, Search, Trash2, Video, AppWindow, Cloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AuraLogo } from "@/components/AuraMark";
 
@@ -74,6 +74,7 @@ export function DesktopRail<T extends Chat>({ history, onSelect, onDelete, onNew
         <Button variant="ghost" type="button" onClick={onOpenVoice} className={nav}><AudioLines className={navIcon} strokeWidth={1.6} />Live voice</Button>
         <Link to="/max" className={nav}><Bot className={navIcon} strokeWidth={1.6} />MAX<span className="ml-auto rounded-full bg-aura/15 px-1.5 py-0.5 font-hud text-[8px] tracking-[0.18em] text-aura">AGENT</span></Link>
         <Link to="/meetings" className={nav}><Video className={navIcon} strokeWidth={1.6} />Meetings</Link>
+        <Link to="/skycloud" className={nav}><Cloud className={navIcon} strokeWidth={1.6} />Sky Cloud<span className="ml-auto rounded-full bg-aura/15 px-1.5 py-0.5 font-hud text-[8px] tracking-[0.18em] text-aura">NEURON</span></Link>
         <Button variant="ghost" type="button" onClick={onOpenPlugins} className={nav}><Plug className={navIcon} strokeWidth={1.6} />Plugins</Button>
       </nav>
 

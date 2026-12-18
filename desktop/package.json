@@ -1,7 +1,7 @@
 {
   "name": "aura-desktop",
   "productName": "AURA",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "AURA Desktop — AI assistant that chats and does tasks on your laptop",
   "author": "Deepak",
   "main": "main.cjs",
@@ -16,7 +16,7 @@
   "build": {
     "appId": "app.aura.desktop",
     "productName": "AURA",
-    "files": ["main.cjs", "aura-companion.mjs", "icon.png", "icon.ico"],
+    "files": ["main.cjs", "overlay.html", "aura-companion.mjs", "icon.png", "icon.ico"],
     "asarUnpack": ["aura-companion.mjs"],
     "icon": "icon.png",
     "copyright": "Copyright © Deepak",

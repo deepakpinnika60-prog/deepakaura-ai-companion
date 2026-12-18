@@ -12,8 +12,8 @@ const PORT = 47821;
 const HOME = path.join(os.homedir(), ".aura-companion");
 const CFG = path.join(HOME, "config.json");
 const LOG = path.join(HOME, "activity.log");
-const ORIGINS = [/^https:\/\/aura-si\.lovable\.app$/, /^https:\/\/[a-z0-9-]+\.lovable\.app$/, /^http:\/\/localhost(:\d+)?$/];
-const AUTO_ORIGINS = [/^https:\/\/aura-si\.lovable\.app$/, /^https:\/\/id-preview--f757d944-a68f-4bba-8f80-e8007e4cb873\.lovable\.app$/, /^http:\/\/localhost(:\d+)?$/];
+const ORIGINS = [/^https:\/\/(www\.)?auramax\.space$/, /^https:\/\/[a-z0-9-]+\.lovable\.app$/, /^http:\/\/localhost(:\d+)?$/];
+const AUTO_ORIGINS = [/^https:\/\/(www\.)?auramax\.space$/, /^https:\/\/deepakaura-ai-companion\.lovable\.app$/, /^https:\/\/aura-si\.lovable\.app$/, /^https:\/\/id-preview--f757d944-a68f-4bba-8f80-e8007e4cb873\.lovable\.app$/, /^http:\/\/localhost(:\d+)?$/];
 if (!existsSync(HOME)) mkdirSync(HOME, { recursive: true });
 
 let cfg = { token: "", pairCode: "", allowedFolders: [path.join(os.homedir(), "Downloads"), path.join(os.homedir(), "Documents"), path.join(os.homedir(), "Desktop")], allowedApps: [], paused: false };
@@ -56,13 +56,25 @@ function inside(p) {
 async function act(a) {
   if (cfg.paused) throw new Error("Companion is paused");
   const X = Math.round((a.x ?? 0) * scale), Y = Math.round((a.y ?? 0) * scale);
-  const mouse = (down, up, n = 1) => ps(`${WIN32}[W]::SetCursorPos(${X},${Y});Start-Sleep -m 60;1..${n}|%{[W]::mouse_event(${down},0,0,0,0);[W]::mouse_event(${up},0,0,0,0);Start-Sleep -m 80}`);
+  // Sky Cloud sends positions as 0-1 of the main screen (nx, ny); older callers send screenshot pixels.
+  const frac = (v) => (typeof v === "number" && v >= 0 && v <= 1 ? v : null);
+  const at = (nx, ny, x, y) => frac(nx) !== null && frac(ny) !== null
+    ? `$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds;[W]::SetCursorPos([int]($b.X+$b.Width*${frac(nx)}),[int]($b.Y+$b.Height*${frac(ny)}))`
+    : `[W]::SetCursorPos(${x},${y})`;
+  const here = at(a.nx, a.ny, X, Y);
+  const mouse = (down, up, n = 1) => ps(`${WIN32}${here};Start-Sleep -m 60;1..${n}|%{[W]::mouse_event(${down},0,0,0,0);[W]::mouse_event(${up},0,0,0,0);Start-Sleep -m 80}`);
   switch (a.type) {
     case "click": await mouse(2, 4); return `clicked ${X},${Y}`;
     case "double_click": await mouse(2, 4, 2); return `double-clicked ${X},${Y}`;
     case "right_click": await mouse(8, 16); return `right-clicked ${X},${Y}`;
     case "type": await ps(`${WIN32}Set-Clipboard -Value ${q(a.text)};Start-Sleep -m 80;[System.Windows.Forms.SendKeys]::SendWait('^v')`); return `typed ${String(a.text).length} chars`;
     case "key": await ps(`${WIN32}[System.Windows.Forms.SendKeys]::SendWait(${q(a.keys)})`); return `pressed ${a.keys}`;
+    case "move": await ps(`${WIN32}${here}`); return "moved";
+    case "drag": {
+      const X2 = Math.round((a.x2 ?? 0) * scale), Y2 = Math.round((a.y2 ?? 0) * scale);
+      await ps(`${WIN32}${here};Start-Sleep -m 80;[W]::mouse_event(2,0,0,0,0);Start-Sleep -m 120;${at(a.nx2, a.ny2, X2, Y2)};Start-Sleep -m 160;[W]::mouse_event(4,0,0,0,0)`);
+      return "dragged";
+    }
     case "scroll": await ps(`${WIN32}[W]::SetCursorPos(${X || 640},${Y || 400});[W]::mouse_event(2048,0,0,${-120 * Math.round(a.amount ?? 3)},0)`); return "scrolled";
     case "open_url": if (!/^https?:\/\//i.test(a.url)) throw new Error("Only http(s) URLs"); await ps(`Start-Process ${q(a.url)}`); return `opened ${a.url}`;
     case "open_app": await ps(`Start-Process ${q(a.app)}`); return `opened app ${a.app}`;
@@ -103,11 +115,23 @@ http.createServer(async (req, res) => {
       return send(200, { token: cfg.token, platform: process.platform, host: os.hostname() });
     }
     if (!cfg.token || req.headers["x-aura-token"] !== cfg.token) return send(401, { error: "Not paired" });
-    if (req.url === "/status") return send(200, { ok: true, platform: process.platform, host: os.hostname(), paused: cfg.paused, allowedFolders: cfg.allowedFolders });
+    if (req.url === "/status") return send(200, { ok: true, version: 2, overlay: typeof process.send === "function", platform: process.platform, host: os.hostname(), paused: cfg.paused, allowedFolders: cfg.allowedFolders });
     if (req.url === "/screenshot") return send(200, await screenshot());
     if (req.url === "/permissions") { if (Array.isArray(body.allowedFolders)) cfg.allowedFolders = body.allowedFolders.map(String); if (typeof body.paused === "boolean") cfg.paused = body.paused; save(); log(`Permissions updated: ${cfg.allowedFolders.join("; ")} paused=${cfg.paused}`); return send(200, { ok: true }); }
     if (req.url === "/unpair") { cfg.token = ""; cfg.pairCode = String(crypto.randomInt(100000, 999999)); save(); log("Unpaired"); return send(200, { ok: true }); }
     if (req.url === "/log") return send(200, { log: existsSync(LOG) ? readFileSync(LOG, "utf8").split("\n").slice(-200).join("\n") : "" });
+    if (req.url === "/overlay") {
+      // Sky Cloud's marks for the see-through layer the desktop app draws over the screen. Numbers and short labels only.
+      const n = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
+      const marks = (Array.isArray(body.marks) ? body.marks : []).slice(0, 12).map((m) => ({
+        kind: String(m.kind || "point").slice(0, 12), x: n(m.x), y: n(m.y), w: n(m.w), h: n(m.h),
+        path: Array.isArray(m.path) ? m.path.slice(0, 80).map(n) : [], label: String(m.label || "").slice(0, 80),
+        tone: m.tone === "act" ? "act" : "guide", ttl: Math.min(15000, Math.max(500, Number(m.ttl) || 6000)),
+      }));
+      const shown = typeof process.send === "function";
+      if (shown) process.send({ type: "overlay", marks });
+      return send(200, { ok: true, shown });
+    }
     if (req.url === "/action") { const r = await act(body); log(`${body.type} ${JSON.stringify({ ...body, text: body.text ? `[${String(body.text).length} chars]` : undefined })} → ok`); return send(200, { ok: true, result: r }); }
     send(404, { error: "not found" });
   } catch (e) { log(`ERROR ${e.message}`); send(500, { error: e.message }); }

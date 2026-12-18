@@ -12,6 +12,6 @@ export const liveServerMessage = z.object({
   sessionResumptionUpdate: z.object({newHandle: z.string().optional(), resumable: z.boolean().optional()}).optional(),
   goAway: z.unknown().optional(),
   toolCallCancellation: z.object({ids: z.array(z.string()).optional()}).optional(),
-  toolCall: z.object({functionCalls: z.array(z.object({id: z.string().optional(), name: z.string().optional(), args: z.object({task: z.string().optional()}).optional()})).optional()}).optional(),
+  toolCall: z.object({functionCalls: z.array(z.object({id: z.string().optional(), name: z.string().optional(), args: z.record(z.string(), z.unknown()).optional()})).optional()}).optional(),
 });
 export type LiveServerMessage = z.infer<typeof liveServerMessage>;
