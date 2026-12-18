@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { X, Pin, Pencil, FolderPlus, Archive, ShieldCheck, Lock, Bot, Video, AppWindow, Cloud } from "lucide-react";
+import { X, Pin, Pencil, FolderPlus, Archive, ShieldCheck, Lock, Bot, Video, AppWindow } from "lucide-react";
+import { SkyCloudButton } from "@/components/skycloud/SkyCloudButton";
 import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
 import {
@@ -199,15 +200,6 @@ export function AuraSidebar({
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-aura/15"><Bot className="h-4 w-4 text-aura" /></span>
             <span className="text-[15px]">MAX</span>
           </Link>
-          <Link
-            to="/skycloud"
-            onClick={() => onOpenChange(false)}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-muted/50"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-aura/15"><Cloud className="h-4 w-4 text-aura" /></span>
-            <span className="text-[15px]">Sky Cloud</span>
-            <span className="ml-auto text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Neuron</span>
-          </Link>
         </div>
 
         {/* 3. Chats in the middle */}
@@ -301,21 +293,24 @@ export function AuraSidebar({
               <Plus className="h-4 w-4" />
               New chat
             </button>
-            <button
-              type="button"
-              onClick={() => { onOpenChange(false); onOpenProfileSheet(); }}
-              aria-label="Open profile menu"
-              className="flex items-center gap-2 rounded-full px-2 py-1.5 transition hover:bg-muted/50"
-            >
-              <span className="max-w-[90px] truncate text-sm text-foreground">{user.name}</span>
-              <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[color:var(--aura-lav)] to-[color:var(--jarvis-gold)] text-background">
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt={user.name} className="h-full w-full object-cover" />
-                ) : (
-                  <span className="font-hud text-xs font-bold">{initial}</span>
-                )}
-              </span>
-            </button>
+            <div className="flex min-w-0 items-center gap-1">
+              <SkyCloudButton onPress={() => onOpenChange(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted/50 hover:text-foreground" />
+              <button
+                type="button"
+                onClick={() => { onOpenChange(false); onOpenProfileSheet(); }}
+                aria-label="Open profile menu"
+                className="flex items-center gap-2 rounded-full px-2 py-1.5 transition hover:bg-muted/50"
+              >
+                <span className="max-w-[90px] truncate text-sm text-foreground">{user.name}</span>
+                <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[color:var(--aura-lav)] to-[color:var(--jarvis-gold)] text-background">
+                  {avatarUrl ? (
+                    <img src={avatarUrl} alt={user.name} className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="font-hud text-xs font-bold">{initial}</span>
+                  )}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </SheetContent>

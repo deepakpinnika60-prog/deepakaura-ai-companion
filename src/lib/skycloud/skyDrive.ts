@@ -1,17 +1,17 @@
 /** Sky Cloud executor: turns an approved action into a call to the AURA app on the user's own laptop. */
 import { autoPairDesktop, desktopCall, desktopStatus, desktopToken } from "../auraDesktop";
-import type { SkyAction, SkyMark } from "./skyProtocol";
+import type { SkyAction } from "./skyProtocol";
 
-export type SkyCompanion = { host: string; paused: boolean; overlay: boolean; width: number; height: number };
+export type SkyCompanion = { host: string; paused: boolean; width: number; height: number };
 
 /** Finds the AURA app on this laptop. Null when it is not installed, not running or not reachable. */
 export async function findCompanion(): Promise<SkyCompanion | null> {
   try {
     if (!desktopToken()) await autoPairDesktop();
-    const status = (await desktopStatus()) as { host: string; paused: boolean; overlay?: boolean };
+    const status = (await desktopStatus()) as { host: string; paused: boolean };
     // One screenshot tells us the companion's own pixel grid (older versions click in these pixels).
     const shot = await desktopCall<{ width: number; height: number }>("/screenshot", {});
-    return { host: status.host, paused: status.paused, overlay: status.overlay === true, width: shot.width, height: shot.height };
+    return { host: status.host, paused: status.paused, width: shot.width, height: shot.height };
   } catch {
     return null;
   }
@@ -34,9 +34,4 @@ export async function runAction(a: SkyAction, c: SkyCompanion): Promise<string> 
   };
   const { result } = await desktopCall<{ result: string }>("/action", body);
   return String(result).slice(0, 300);
-}
-
-/** Draws the marks on the real screen through the AURA app's see-through layer (when it has one). */
-export function pushOverlay(marks: SkyMark[]) {
-  void desktopCall("/overlay", { marks: marks.map((m) => ({ kind: m.kind, x: m.x, y: m.y, w: m.w, h: m.h, path: m.path, label: m.label, tone: m.tone, ttl: Math.max(0, m.ttl - (performance.now() - m.born)) })) }).catch(() => {});
 }

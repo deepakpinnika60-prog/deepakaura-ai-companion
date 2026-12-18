@@ -115,23 +115,11 @@ http.createServer(async (req, res) => {
       return send(200, { token: cfg.token, platform: process.platform, host: os.hostname() });
     }
     if (!cfg.token || req.headers["x-aura-token"] !== cfg.token) return send(401, { error: "Not paired" });
-    if (req.url === "/status") return send(200, { ok: true, version: 2, overlay: typeof process.send === "function", platform: process.platform, host: os.hostname(), paused: cfg.paused, allowedFolders: cfg.allowedFolders });
+    if (req.url === "/status") return send(200, { ok: true, version: 3, platform: process.platform, host: os.hostname(), paused: cfg.paused, allowedFolders: cfg.allowedFolders });
     if (req.url === "/screenshot") return send(200, await screenshot());
     if (req.url === "/permissions") { if (Array.isArray(body.allowedFolders)) cfg.allowedFolders = body.allowedFolders.map(String); if (typeof body.paused === "boolean") cfg.paused = body.paused; save(); log(`Permissions updated: ${cfg.allowedFolders.join("; ")} paused=${cfg.paused}`); return send(200, { ok: true }); }
     if (req.url === "/unpair") { cfg.token = ""; cfg.pairCode = String(crypto.randomInt(100000, 999999)); save(); log("Unpaired"); return send(200, { ok: true }); }
     if (req.url === "/log") return send(200, { log: existsSync(LOG) ? readFileSync(LOG, "utf8").split("\n").slice(-200).join("\n") : "" });
-    if (req.url === "/overlay") {
-      // Sky Cloud's marks for the see-through layer the desktop app draws over the screen. Numbers and short labels only.
-      const n = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
-      const marks = (Array.isArray(body.marks) ? body.marks : []).slice(0, 12).map((m) => ({
-        kind: String(m.kind || "point").slice(0, 12), x: n(m.x), y: n(m.y), w: n(m.w), h: n(m.h),
-        path: Array.isArray(m.path) ? m.path.slice(0, 80).map(n) : [], label: String(m.label || "").slice(0, 80),
-        tone: m.tone === "act" ? "act" : "guide", ttl: Math.min(15000, Math.max(500, Number(m.ttl) || 6000)),
-      }));
-      const shown = typeof process.send === "function";
-      if (shown) process.send({ type: "overlay", marks });
-      return send(200, { ok: true, shown });
-    }
     if (req.url === "/action") { const r = await act(body); log(`${body.type} ${JSON.stringify({ ...body, text: body.text ? `[${String(body.text).length} chars]` : undefined })} → ok`); return send(200, { ok: true, result: r }); }
     send(404, { error: "not found" });
   } catch (e) { log(`ERROR ${e.message}`); send(500, { error: e.message }); }

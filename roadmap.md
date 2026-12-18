@@ -38,12 +38,9 @@
 - [ ] Not verified with a real AI build: this workspace has no AI keys, so how well the coding model uses the kit is unknown until a build is run on the published app. Older saved apps are unchanged (they do not use the kit) and need "Update" or a rebuild to get the new look.
 - [ ] Photo relevance drops for a higher data-n on the same subject (free sources rank by words, not looks); some free-licence photos expect a credit line that built apps do not show.
 
-## Sky Cloud (18 Dec)
-- [x] /skycloud workspace: start page with consent, live screen view with ink (pointer, box, arrow, underline, circle, stroke), text bubble, captions, activity list, typed instructions, Guide / Dry run / Drive, Ask first / Hands-free, Esc twice to stop, floating always-on-top bar with close-up (Chrome/Edge).
-- [x] Same Live voice engine as AURA Live with Sky Cloud's own instructions and tools; Drive tool only for AURA Ultra; admin switch "Sky Cloud".
-- [x] Safety gate (never types secrets, asks before send/delete/pay/install, stops repeats and bursts, needs entire screen for clicks); 21 tests plus session tests; full browser run with a simulated voice service and laptop app.
-- [x] Links: side menu, desktop rail, chat bar icon (laptops).
-- [ ] Not verified with the real voice service: this workspace has no AI keys. How accurately the model points, and how it behaves in Telugu, is unknown until a real session on the published app.
-- [ ] Laptop app update (see-through ink over other apps, precise positions, drag, auramax.space allowed) is written but never run: needs the GitHub desktop build and a test on a Windows laptop. Until installed, Drive from auramax.space cannot reach an older laptop app.
-- [ ] Floating bar not opened in the test browser (headless Chromium has no picture-in-picture window).
-- [ ] Not possible on the web: phones cannot share a screen in a browser; Drive is Windows only; Esc works only while the AURA window or floating bar has focus.
+## Sky Cloud (18 Dec, rebuilt as a desktop bar)
+- [x] Old share-screen page removed. Sky Cloud is a bar at the top of the screen in the AURA desktop app (button next to the profile, or the shortcut), with its own pointer, drawings, notes and review card drawn over the real screen.
+- [x] Verified by running the real desktop app here (Linux test display, stand-in for the Windows click helper, scripted model): setup and consent, capture with no picker, ink and notes, × removal, act, password refusal, review, Stop, barge-in, "your mouse wins", minimize, settings, other sites get nothing.
+- [ ] Not verified: a real voice session with the real model (no AI keys in this workspace) — pointing accuracy and Telugu behaviour unknown.
+- [ ] Not verified: Windows itself — the installer build (GitHub Actions on push), real clicks through the helper, the bar and layer being hidden from the capture, see-through windows.
+- [ ] Not built: acting on Mac/Linux, a pointer that leaves the user's own pointer parked, model speed choice, usage notices, memory reset, pausing when the user types in another app.

@@ -58,7 +58,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Trash2, Search, User, LogOut, Settings as SettingsIcon, Send, X, Moon, Sun, EyeOff, Paperclip, Camera, Image as ImageIcon, FileText, AlertTriangle, Save, ChevronDown, Sparkles, Code2, Palette, AudioLines, Plus, ShieldCheck, Menu, Zap, Brain, Copy, ThumbsUp, ThumbsDown, Share2, MoreHorizontal, Volume2, Square, Pencil, TextSelect, Lightbulb, Compass, ArrowUp, Mic, Download, MonitorUp } from "lucide-react";
+import { Trash2, Search, User, LogOut, Settings as SettingsIcon, Send, X, Moon, Sun, EyeOff, Paperclip, Camera, Image as ImageIcon, FileText, AlertTriangle, Save, ChevronDown, Sparkles, Code2, Palette, AudioLines, Plus, ShieldCheck, Menu, Zap, Brain, Copy, ThumbsUp, ThumbsDown, Share2, MoreHorizontal, Volume2, Square, Pencil, TextSelect, Lightbulb, Compass, ArrowUp, Mic, Download } from "lucide-react";
 import { DictationMic } from "@/components/DictationMic";
 import { AuraSidebar } from "@/components/AuraSidebar";
 import { DesktopRail } from "@/components/DesktopRail";
@@ -2247,7 +2247,6 @@ function JarvisPage() {
                   })}
                 </DropdownMenuContent>
               </DropdownMenu>
-                {!busy && !textInput.trim() && !pendingImage && !pendingDoc && <Link to="/skycloud" aria-label="Open Sky Cloud, the voice and screen co-pilot" title="Sky Cloud: share your screen and talk" className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-foreground/10 hover:text-foreground lg:flex"><MonitorUp className="h-[18px] w-[18px]" strokeWidth={1.7} /></Link>}
                 {!busy && <div className={textInput.trim() || pendingImage || pendingDoc ? "hidden lg:block" : "shrink-0"}><DictationMic value={textInput} onChange={setTextInput} /></div>}
                 {busy ? (
                   <Button variant="secondary" size="icon"

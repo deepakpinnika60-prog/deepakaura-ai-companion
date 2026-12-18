@@ -3,15 +3,15 @@
  * anything touches the computer. Pure rules: the model can only make the gate stricter
  * (by declaring a risk), never looser.
  */
-import { isPointerAction, type SkyAction, type SkyMode } from "./skyProtocol";
+import { isPointerAction, type SkyAction } from "./skyProtocol";
 
-export type SkyAutonomy = "ask" | "auto";
 export type SkySurface = "monitor" | "window" | "browser" | "unknown";
-export type SkyDecision = "run" | "confirm" | "simulate" | "refuse";
+/** run = do it now. review = show it at the spot and wait for the user to click or press a key. refuse = never. */
+export type SkyDecision = "run" | "review" | "refuse";
 export type SkyVerdict = { decision: SkyDecision; code: string; reason: string };
 export type SkyHistory = { key: string; at: number };
 
-export const SKY_LIMITS = { perMinute: 30, repeat: 3, repeatWindow: 6, approvalMs: 60_000 } as const;
+export const SKY_LIMITS = { perMinute: 30, repeat: 3, repeatWindow: 6, reviewMs: 60_000 } as const;
 
 /** Fields that hold secrets: the user types these, never Sky Cloud. */
 const SECRET_FIELD = /pass ?(word|code|phrase)|\botp\b|one[- ]?time|\bpin\b|\bmpin\b|\bcvv\b|\bcvc\b|security code|verification code|card (number|no)|\b2fa\b|secret key|recovery (code|phrase)|seed phrase|పాస్\s?వర్డ్|ఓటీపీ|पासवर्ड|ओटीपी/i;
@@ -66,9 +66,9 @@ function invalid(a: SkyAction): string | null {
 
 export function judgeAction(
   a: SkyAction,
-  ctx: { mode: SkyMode; autonomy: SkyAutonomy; surface: SkySurface; companion: boolean; history: SkyHistory[]; now: number },
+  ctx: { canAct: boolean; surface: SkySurface; companion: boolean; history: SkyHistory[]; now: number },
 ): SkyVerdict {
-  if (ctx.mode === "guide") return { decision: "refuse", code: "guide", reason: "Guide mode is on: explain and point, the user does the step." };
+  if (!ctx.canAct) return { decision: "refuse", code: "plan", reason: "This account can guide but not act. Explain and point; the user does the step." };
   const bad = invalid(a);
   if (bad) return { decision: "refuse", code: "invalid", reason: bad };
   if (touchesSecret(a)) return { decision: "refuse", code: "credential", reason: "Passwords, codes, PINs and card numbers are typed by the user only. Ask them to enter it and wait." };
@@ -80,12 +80,10 @@ export function judgeAction(
   if (ctx.history.filter((h) => ctx.now - h.at < 60_000).length >= SKY_LIMITS.perMinute) {
     return { decision: "refuse", code: "rate", reason: "Too many actions in a minute. Pause and check the screen with the user." };
   }
-  if (ctx.mode === "dry") return { decision: "simulate", code: "dry", reason: "Dry run: shown to the user, not executed." };
-  if (!ctx.companion) return { decision: "refuse", code: "companion", reason: "The AURA app for Windows is not connected, so nothing can be clicked. Guide the user instead." };
+  if (!ctx.companion) return { decision: "refuse", code: "companion", reason: "Clicking and typing is not available on this computer yet, so nothing can be done for the user. Guide them instead." };
   if (isPointerAction(a.action) && ctx.surface !== "monitor") {
-    return { decision: "refuse", code: "surface", reason: "The user is sharing a window or tab, not the whole screen, so positions cannot be trusted. Ask them to share the entire screen for Drive." };
+    return { decision: "refuse", code: "surface", reason: "The screen Sky Cloud sees does not match the main screen, so positions cannot be trusted. Guide the user instead." };
   }
-  if (isRisky(a)) return { decision: "confirm", code: "risk", reason: "This step can't easily be undone." };
-  if (ctx.autonomy === "ask" && a.action !== "wait" && a.action !== "scroll") return { decision: "confirm", code: "ask", reason: "Ask-first is on." };
+  if (isRisky(a)) return { decision: "review", code: "risk", reason: "This step can't easily be undone." };
   return { decision: "run", code: "ok", reason: "" };
 }

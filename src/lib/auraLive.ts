@@ -86,6 +86,8 @@ export class AuraLiveSession {
   private micNode: AudioWorkletNode | null = null;
   private outCtx: AudioContext | null = null;
   private outGain: GainNode | null = null;
+  private speaker: GainNode | null = null;
+  private speakerOn = true;
   private analyser: AnalyserNode | null = null;
   private sources = new Set<AudioBufferSourceNode>();
   private playbackClock = new PlaybackClock();
@@ -138,8 +140,10 @@ export class AuraLiveSession {
   }
 
   /** Call from a user tap: creates audio contexts while the gesture is fresh. */
-  async start() {
+  async start(opts: { mic?: boolean } = {}) {
     this.closed = false;
+    const withMic = opts.mic !== false;
+    if (!withMic) this.micOn = false;
     try {
     const AC: typeof AudioContext =
       window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -148,11 +152,14 @@ export class AuraLiveSession {
     this.analyser = this.outCtx.createAnalyser();
     this.analyser.fftSize = 256;
     this.outGain.connect(this.analyser);
-    this.analyser.connect(this.outCtx.destination);
+    this.speaker = this.outCtx.createGain();
+    this.speaker.gain.value = this.speakerOn ? 1 : 0;
+    this.analyser.connect(this.speaker);
+    this.speaker.connect(this.outCtx.destination);
     void this.outCtx.resume().catch(() => {});
     this.tickLevel();
     try {
-      await this.startMic(AC);
+      if (withMic) await this.startMic(AC);
     } catch {
       this.close();
       this.cb.onError("Microphone access denied. Enable it in your settings.");
@@ -526,6 +533,23 @@ export class AuraLiveSession {
     this.stopPlayback();
     this.guidance.resume();
     this.send({ realtimeInput: { text } });
+  }
+
+  /** Mutes or unmutes AURA's voice without touching the session (typed turns answer on screen). */
+  setSpeaker(on: boolean) {
+    this.speakerOn = on;
+    if (this.speaker && this.outCtx) this.speaker.gain.setValueAtTime(on ? 1 : 0, this.outCtx.currentTime);
+  }
+
+  /** Opens the microphone for a session that started typed-only. False when the user or the system refuses it. */
+  async openMic(): Promise<boolean> {
+    if (this.closed) return false;
+    if (!this.micStream) {
+      const AC: typeof AudioContext = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      try { await this.startMic(AC); } catch { return false; }
+    }
+    this.setMic(true);
+    return !!this.micStream;
   }
 
   setMic(on: boolean) {

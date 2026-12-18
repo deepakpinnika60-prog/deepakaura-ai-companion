@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { AudioLines, Bot, Crown, MessageSquarePlus, Plug, Search, Trash2, Video, AppWindow, Cloud } from "lucide-react";
+import { AudioLines, Bot, Crown, MessageSquarePlus, Plug, Search, Trash2, Video, AppWindow } from "lucide-react";
+import { SkyCloudButton } from "@/components/skycloud/SkyCloudButton";
 import { Button } from "@/components/ui/button";
 import { AuraLogo } from "@/components/AuraMark";
 
@@ -74,7 +75,6 @@ export function DesktopRail<T extends Chat>({ history, onSelect, onDelete, onNew
         <Button variant="ghost" type="button" onClick={onOpenVoice} className={nav}><AudioLines className={navIcon} strokeWidth={1.6} />Live voice</Button>
         <Link to="/max" className={nav}><Bot className={navIcon} strokeWidth={1.6} />MAX<span className="ml-auto rounded-full bg-aura/15 px-1.5 py-0.5 font-hud text-[8px] tracking-[0.18em] text-aura">AGENT</span></Link>
         <Link to="/meetings" className={nav}><Video className={navIcon} strokeWidth={1.6} />Meetings</Link>
-        <Link to="/skycloud" className={nav}><Cloud className={navIcon} strokeWidth={1.6} />Sky Cloud<span className="ml-auto rounded-full bg-aura/15 px-1.5 py-0.5 font-hud text-[8px] tracking-[0.18em] text-aura">NEURON</span></Link>
         <Button variant="ghost" type="button" onClick={onOpenPlugins} className={nav}><Plug className={navIcon} strokeWidth={1.6} />Plugins</Button>
       </nav>
 
@@ -103,15 +103,18 @@ export function DesktopRail<T extends Chat>({ history, onSelect, onDelete, onNew
             <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">Unlimited MAX, Meetings, images & files</span>
           </Button>
         )}
-        <Button variant="ghost" type="button" onClick={onOpenProfile} className="flex h-auto w-full items-center justify-start gap-2.5 rounded-md p-1.5 text-left transition hover:bg-foreground/[0.06]">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-aura/40 bg-card font-serif text-sm text-aura">
-            {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : name.charAt(0).toUpperCase()}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] text-foreground">{name}</span>
-            <span className="block text-[10.5px] text-muted-foreground">{isUltra ? "AURA Ultra" : "Free plan"}</span>
-          </span>
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" type="button" onClick={onOpenProfile} className="flex h-auto min-w-0 flex-1 items-center justify-start gap-2.5 rounded-md p-1.5 text-left transition hover:bg-foreground/[0.06]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-aura/40 bg-card font-serif text-sm text-aura">
+              {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : name.charAt(0).toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] text-foreground">{name}</span>
+              <span className="block text-[10.5px] text-muted-foreground">{isUltra ? "AURA Ultra" : "Free plan"}</span>
+            </span>
+          </Button>
+          <SkyCloudButton className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-aura" />
+        </div>
       </div>
     </aside>
   );

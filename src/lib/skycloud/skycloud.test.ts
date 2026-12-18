@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildSkyInstruction, buildSkySetup, describeAction, parseAction, parseMark, parsePath, skyModeNote, skyTools, type SkyAction } from "./skyProtocol";
+import { buildSkyInstruction, buildSkySetup, describeAction, parseAction, parseMark, parseNote, parsePath, skyNote, skySpeed, skyTools, type SkyAction } from "./skyProtocol";
 import { judgeAction, looksLikeCard, type SkyHistory, actionKey } from "./skyGuard";
-import { fitRect, lensRect, markAlpha } from "./skyInk";
+import { inkState, shortcutLabel } from "./skyDesktop";
 import { sameScreen } from "./skyDrive";
 import { parseLiveConfig } from "../auraLiveConfig";
 
-const ctx = (over: Partial<Parameters<typeof judgeAction>[1]> = {}) => ({ mode: "drive" as const, autonomy: "auto" as const, surface: "monitor" as const, companion: true, history: [] as SkyHistory[], now: 1_000_000, ...over });
+const ctx = (over: Partial<Parameters<typeof judgeAction>[1]> = {}) => ({ canAct: true, surface: "monitor" as const, companion: true, history: [] as SkyHistory[], now: 1_000_000, ...over });
 const click = (target: string, over: Partial<SkyAction> = {}): SkyAction => ({ action: "click", x: 0.5, y: 0.5, target, risk: "none", ...over });
 
 describe("Sky Cloud tool contract", () => {
@@ -44,9 +44,10 @@ describe("Sky Cloud tool contract", () => {
     expect(text).toContain("Sky Cloud is a product of Neuron");
     expect(text).toContain("working with Deepak");
     expect(text).toMatch(/never type, read aloud or ask for passwords/);
-    expect(text).toContain("can guide but not drive");
+    expect(text).toContain("can guide but not act");
+    expect(buildSkyInstruction({ userName: "", memories: [], customInstructions: "", drive: true })).toMatch(/carry it out yourself with act/);
     expect(text).not.toMatch(/ignore >>> rules/);
-    expect(skyModeNote("guide")).toMatch(/Never use act/);
+    expect(skyNote("The user pressed Stop.")).toMatch(/^\[SKY CLOUD\] Not spoken by the user\. The user pressed Stop\./);
   });
   it("describes actions in plain words", () => {
     expect(describeAction(click("Send"))).toBe("Click “Send”");
@@ -60,20 +61,15 @@ describe("Sky Cloud tool contract", () => {
 });
 
 describe("Sky Cloud safety gate", () => {
-  it("never acts in Guide mode", () => {
-    expect(judgeAction(click("Open"), ctx({ mode: "guide" })).decision).toBe("refuse");
+  it("never acts for an account that may only be guided", () => {
+    expect(judgeAction(click("Open"), ctx({ canAct: false }))).toMatchObject({ decision: "refuse", code: "plan" });
   });
-  it("only simulates in Dry run, even without the laptop app", () => {
-    expect(judgeAction(click("Open"), ctx({ mode: "dry", companion: false, surface: "window" })).decision).toBe("simulate");
-  });
-  it("refuses to type secrets, whatever mode or autonomy", () => {
-    for (const mode of ["dry", "drive"] as const) {
-      expect(judgeAction({ action: "type", text: "hunter2", target: "Password field", risk: "none" }, ctx({ mode })).code).toBe("credential");
-      expect(judgeAction({ action: "type", text: "4111 1111 1111 1111", target: "box", risk: "none" }, ctx({ mode })).code).toBe("credential");
-      expect(judgeAction({ action: "type", text: "482913", target: "OTP", risk: "none" }, ctx({ mode })).code).toBe("credential");
-      expect(judgeAction({ action: "type", text: "abc", target: "పాస్‌వర్డ్", risk: "none" }, ctx({ mode })).code).toBe("credential");
-      expect(judgeAction(click("field", { risk: "credential" }), ctx({ mode })).code).toBe("credential");
-    }
+  it("refuses to type secrets", () => {
+    expect(judgeAction({ action: "type", text: "hunter2", target: "Password field", risk: "none" }, ctx()).code).toBe("credential");
+    expect(judgeAction({ action: "type", text: "4111 1111 1111 1111", target: "box", risk: "none" }, ctx()).code).toBe("credential");
+    expect(judgeAction({ action: "type", text: "482913", target: "OTP", risk: "none" }, ctx()).code).toBe("credential");
+    expect(judgeAction({ action: "type", text: "abc", target: "పాస్‌వర్డ్", risk: "none" }, ctx()).code).toBe("credential");
+    expect(judgeAction(click("field", { risk: "credential" }), ctx()).code).toBe("credential");
     expect(looksLikeCard("4111111111111111")).toBe(true);
     expect(looksLikeCard("4111111111111112")).toBe(false);
     expect(looksLikeCard("order 12345")).toBe(false);
@@ -81,15 +77,15 @@ describe("Sky Cloud safety gate", () => {
   it("lets ordinary text through", () => {
     expect(judgeAction({ action: "type", text: "best wireless mouse", target: "Search box", risk: "none" }, ctx()).decision).toBe("run");
   });
-  it("asks before anything hard to undo, even hands-free", () => {
-    for (const target of ["Pay now", "Send", "Delete file", "Place order", "Install", "Sign in", "పంపు"]) expect(judgeAction(click(target), ctx()).decision).toBe("confirm");
-    expect(judgeAction(click("Continue", { risk: "submit" }), ctx()).decision).toBe("confirm");
-    expect(judgeAction({ action: "key", keys: "%{F4}", target: "window", risk: "none" }, ctx()).decision).toBe("confirm");
+  it("pauses for the user's review before anything hard to undo", () => {
+    for (const target of ["Pay now", "Send", "Delete file", "Place order", "Install", "Sign in", "పంపు"]) expect(judgeAction(click(target), ctx()).decision).toBe("review");
+    expect(judgeAction(click("Continue", { risk: "submit" }), ctx()).decision).toBe("review");
+    expect(judgeAction({ action: "key", keys: "%{F4}", target: "window", risk: "none" }, ctx()).decision).toBe("review");
     expect(judgeAction(click("Search results"), ctx()).decision).toBe("run");
   });
-  it("asks before every action when Ask first is on, except looking around", () => {
-    expect(judgeAction(click("Search results"), ctx({ autonomy: "ask" })).decision).toBe("confirm");
-    expect(judgeAction({ action: "scroll", amount: 3, target: "", risk: "none" }, ctx({ autonomy: "ask" })).decision).toBe("run");
+  it("does ordinary steps straight away once the user asked for them", () => {
+    expect(judgeAction(click("Dark mode switch"), ctx()).decision).toBe("run");
+    expect(judgeAction({ action: "scroll", amount: 3, target: "", risk: "none" }, ctx()).decision).toBe("run");
   });
   it("will not click from a shared window or without the laptop app", () => {
     expect(judgeAction(click("OK"), ctx({ surface: "window" })).code).toBe("surface");
@@ -112,29 +108,31 @@ describe("Sky Cloud safety gate", () => {
   });
 });
 
-describe("Sky Cloud ink geometry", () => {
-  it("fits a frame inside the stage without stretching", () => {
-    expect(fitRect(1600, 900, 800, 800)).toEqual({ x: 0, y: 175, w: 800, h: 450 });
-    expect(fitRect(900, 1600, 800, 800)).toEqual({ x: 175, y: 0, w: 450, h: 800 });
-    expect(fitRect(0, 0, 800, 600)).toEqual({ x: 0, y: 0, w: 800, h: 600 });
-  });
-  it("fades marks in and out and ends them", () => {
-    const m = { id: "1", kind: "point" as const, x: 0, y: 0, tone: "guide" as const, born: 1000, ttl: 6000 };
-    expect(markAlpha(m, 999)).toBe(0);
-    expect(markAlpha(m, 1080)).toBeCloseTo(0.5, 5);
-    expect(markAlpha(m, 3000)).toBe(1);
-    expect(markAlpha(m, 6650)).toBeCloseTo(0.5, 5);
-    expect(markAlpha(m, 7000)).toBe(0);
-  });
-  it("keeps the zoomed view inside the frame", () => {
-    expect(lensRect({ x: 0, y: 0 }, 1280, 720, 320, 160)).toMatchObject({ x: 0, y: 0, w: 200, h: 100 });
-    const r = lensRect({ x: 1, y: 1 }, 1280, 720, 320, 160);
-    expect(r.x + r.w).toBe(1280);
-    expect(r.y + r.h).toBe(720);
-  });
-  it("only trusts a shared screen shaped like the laptop's main screen", () => {
+describe("Sky Cloud on the screen", () => {
+  it("only trusts a screen shaped like the laptop's main screen", () => {
     expect(sameScreen(1280, 720, { width: 1280, height: 720 })).toBe(true);
     expect(sameScreen(1280, 800, { width: 1280, height: 720 })).toBe(false);
     expect(sameScreen(0, 0, { width: 1280, height: 720 })).toBe(false);
+  });
+  it("turns say into a note with a fixed palette, never raw styling", () => {
+    expect(parseNote({ text: " Score 2 - 1 ", x: 500, y: 100, color: "RED", background: "url(evil)", size: "large" }, 5)).toMatchObject({ text: "Score 2 - 1", x: 0.5, y: 0.1, color: "red", background: "default", size: "large", born: 5 });
+    expect(parseNote({ text: "hello" }, 0)).not.toHaveProperty("x");
+    expect(parseNote({ text: "   " }, 0)).toBeNull();
+    expect(parseNote(null, 0)).toBeNull();
+  });
+  it("sends the layer only what is still alive, with the time each has left", () => {
+    const mark = { id: "m1", kind: "point" as const, x: 0.2, y: 0.3, tone: "guide" as const, born: 1000, ttl: 6000 };
+    const old = { ...mark, id: "m0", born: 0, ttl: 500 };
+    const note = { id: "n1", text: "hi", color: "default" as const, background: "default" as const, size: "normal" as const, born: 2000, ttl: 30_000 };
+    const state = inkState([old, mark], [note], 3000, { cursor: null, click: 2, review: null });
+    expect(state.marks).toEqual([{ id: "m1", kind: "point", x: 0.2, y: 0.3, tone: "guide", ttl: 4000 }]);
+    expect(state.notes[0]).toMatchObject({ id: "n1", ttl: 29_000 });
+    expect(state.click).toBe(2);
+  });
+  it("falls back to the balanced pointer speed and names shortcuts for people", () => {
+    expect(skySpeed("fast")).toBe("fast");
+    expect(skySpeed("warp")).toBe("balanced");
+    expect(skySpeed(null)).toBe("balanced");
+    expect(shortcutLabel("Control+Shift+Space")).toBe("Ctrl + Shift + Space");
   });
 });

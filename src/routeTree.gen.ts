@@ -40,6 +40,7 @@ import { Route as ApiTtsRouteImport } from './routes/api/tts'
 import { Route as ApiUsageRouteImport } from './routes/api/usage'
 import { Route as ApiYtFirstRouteImport } from './routes/api/yt-first'
 import { Route as AppsAppIdRouteImport } from './routes/apps_.$appId'
+import { Route as SkycloudBarRouteImport } from './routes/skycloud_.bar'
 import { Route as ApiMcpAgentRouteImport } from './routes/api/mcp.agent'
 import { Route as ApiMcpCallbackRouteImport } from './routes/api/mcp.callback'
 import { Route as ApiMcpConnectRouteImport } from './routes/api/mcp.connect'
@@ -216,6 +217,11 @@ const AppsAppIdRoute = AppsAppIdRouteImport.update({
   path: '/apps/$appId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SkycloudBarRoute = SkycloudBarRouteImport.update({
+  id: '/skycloud_/bar',
+  path: '/skycloud/bar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMcpAgentRoute = ApiMcpAgentRouteImport.update({
   id: '/api/mcp/agent',
   path: '/api/mcp/agent',
@@ -355,6 +361,7 @@ export interface FileRoutesByFullPath {
   '/api/usage': typeof ApiUsageRoute
   '/api/yt-first': typeof ApiYtFirstRoute
   '/apps/$appId': typeof AppsAppIdRoute
+  '/skycloud/bar': typeof SkycloudBarRoute
   '/api/mcp/agent': typeof ApiMcpAgentRoute
   '/api/mcp/callback': typeof ApiMcpCallbackRoute
   '/api/mcp/connect': typeof ApiMcpConnectRoute
@@ -408,6 +415,7 @@ export interface FileRoutesByTo {
   '/api/usage': typeof ApiUsageRoute
   '/api/yt-first': typeof ApiYtFirstRoute
   '/apps/$appId': typeof AppsAppIdRoute
+  '/skycloud/bar': typeof SkycloudBarRoute
   '/api/mcp/agent': typeof ApiMcpAgentRoute
   '/api/mcp/callback': typeof ApiMcpCallbackRoute
   '/api/mcp/connect': typeof ApiMcpConnectRoute
@@ -462,6 +470,7 @@ export interface FileRoutesById {
   '/api/usage': typeof ApiUsageRoute
   '/api/yt-first': typeof ApiYtFirstRoute
   '/apps_/$appId': typeof AppsAppIdRoute
+  '/skycloud_/bar': typeof SkycloudBarRoute
   '/api/mcp/agent': typeof ApiMcpAgentRoute
   '/api/mcp/callback': typeof ApiMcpCallbackRoute
   '/api/mcp/connect': typeof ApiMcpConnectRoute
@@ -517,6 +526,7 @@ export interface FileRouteTypes {
     | '/api/usage'
     | '/api/yt-first'
     | '/apps/$appId'
+    | '/skycloud/bar'
     | '/api/mcp/agent'
     | '/api/mcp/callback'
     | '/api/mcp/connect'
@@ -570,6 +580,7 @@ export interface FileRouteTypes {
     | '/api/usage'
     | '/api/yt-first'
     | '/apps/$appId'
+    | '/skycloud/bar'
     | '/api/mcp/agent'
     | '/api/mcp/callback'
     | '/api/mcp/connect'
@@ -623,6 +634,7 @@ export interface FileRouteTypes {
     | '/api/usage'
     | '/api/yt-first'
     | '/apps_/$appId'
+    | '/skycloud_/bar'
     | '/api/mcp/agent'
     | '/api/mcp/callback'
     | '/api/mcp/connect'
@@ -677,6 +689,7 @@ export interface RootRouteChildren {
   ApiUsageRoute: typeof ApiUsageRoute
   ApiYtFirstRoute: typeof ApiYtFirstRoute
   AppsAppIdRoute: typeof AppsAppIdRoute
+  SkycloudBarRoute: typeof SkycloudBarRoute
   ApiMcpAgentRoute: typeof ApiMcpAgentRoute
   ApiMcpCallbackRoute: typeof ApiMcpCallbackRoute
   ApiMcpConnectRoute: typeof ApiMcpConnectRoute
@@ -918,6 +931,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppsAppIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/skycloud_/bar': {
+      id: '/skycloud_/bar'
+      path: '/skycloud/bar'
+      fullPath: '/skycloud/bar'
+      preLoaderRoute: typeof SkycloudBarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mcp/agent': {
       id: '/api/mcp/agent'
       path: '/api/mcp/agent'
@@ -1093,6 +1113,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiUsageRoute: ApiUsageRoute,
   ApiYtFirstRoute: ApiYtFirstRoute,
   AppsAppIdRoute: AppsAppIdRoute,
+  SkycloudBarRoute: SkycloudBarRoute,
   ApiMcpAgentRoute: ApiMcpAgentRoute,
   ApiMcpCallbackRoute: ApiMcpCallbackRoute,
   ApiMcpConnectRoute: ApiMcpConnectRoute,
