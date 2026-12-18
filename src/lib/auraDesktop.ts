@@ -6,6 +6,7 @@ const KEY = "aura_desktop_token";
 let stopFlag = false;
 
 export const desktopToken = () => (typeof localStorage === "undefined" ? null : localStorage.getItem(KEY));
+export const setDesktopToken = (token: string) => localStorage.setItem(KEY, token);
 export const stopDesktopTask = () => { stopFlag = true; };
 
 export async function desktopCall<T = any>(p: string, body?: unknown): Promise<T> {

@@ -186,6 +186,8 @@ function wireIpc() {
     saveSky();
     return info();
   });
+  // AURA's own pages hold this link anyway; handing it over keeps laptop control working when the page lost it.
+  ipcMain.handle("sky:pair", (e) => (fromSite(e) ? text(readJson(CFG).token, 96) : ""));
   ipcMain.handle("sky:open", (e) => (fromSite(e) ? openBar() : false));
   ipcMain.on("sky:hide", (e) => { if (fromBar(e)) hideBar(); });
   ipcMain.on("sky:resize", (e, h) => {

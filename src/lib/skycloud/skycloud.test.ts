@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildSkyInstruction, buildSkySetup, describeAction, parseAction, parseMark, parseNote, parsePath, skyNote, skySpeed, skyTools, type SkyAction } from "./skyProtocol";
-import { judgeAction, looksLikeCard, type SkyHistory, actionKey } from "./skyGuard";
+import { appKind, judgeAction, looksLikeCard, type SkyHistory, actionKey } from "./skyGuard";
 import { inkState, shortcutLabel } from "./skyDesktop";
-import { sameScreen } from "./skyDrive";
+import { companionProblem, linkCompanion, sameScreen } from "./skyDrive";
 import { parseLiveConfig } from "../auraLiveConfig";
 
 const ctx = (over: Partial<Parameters<typeof judgeAction>[1]> = {}) => ({ canAct: true, surface: "monitor" as const, companion: true, history: [] as SkyHistory[], now: 1_000_000, ...over });
@@ -48,6 +48,24 @@ describe("Sky Cloud tool contract", () => {
     expect(buildSkyInstruction({ userName: "", memories: [], customInstructions: "", drive: true })).toMatch(/carry it out yourself with act/);
     expect(text).not.toMatch(/ignore >>> rules/);
     expect(skyNote("The user pressed Stop.")).toMatch(/^\[SKY CLOUD\] Not spoken by the user\. The user pressed Stop\./);
+  });
+  it("does what it is told by default on accounts that may act, and teaches only when asked", () => {
+    const acting = buildSkyInstruction({ userName: "", memories: [], customInstructions: "", drive: true });
+    expect(acting).toContain("DO IT YOURSELF BY DEFAULT");
+    expect(acting).toMatch(/Never answer such a request by telling the user to click, press or open something themselves/);
+    expect(acting).toMatch(/keep going, action after action, until the goal is visibly reached/);
+    expect(acting).toContain("TEACH ONLY WHEN ASKED");
+    expect(acting.indexOf("DO IT YOURSELF BY DEFAULT")).toBeLessThan(acting.indexOf("TEACH ONLY WHEN ASKED"));
+    const guided = buildSkyInstruction({ userName: "", memories: [], customInstructions: "", drive: false });
+    expect(guided).not.toContain("DO IT YOURSELF BY DEFAULT");
+    expect(guided).toContain("GUIDE OR DO");
+  });
+  it("reads a request to open a program", () => {
+    expect(parseAction({ action: "open_app", app: " notepad ", target: "Notepad", risk: "none" })).toEqual({ action: "open_app", app: "notepad", target: "Notepad", risk: "none" });
+    expect(describeAction({ action: "open_app", app: "explorer", target: "", risk: "none" })).toBe("Open explorer");
+    const act = skyTools(true)[0]!.functionDeclarations.find((d) => d.name === "act") as { parameters: { properties: { action: { enum: string[] }; app?: unknown } } };
+    expect(act.parameters.properties.action.enum).toContain("open_app");
+    expect(act.parameters.properties.app).toBeDefined();
   });
   it("describes actions in plain words", () => {
     expect(describeAction(click("Send"))).toBe("Click “Send”");
@@ -97,6 +115,25 @@ describe("Sky Cloud safety gate", () => {
     expect(judgeAction({ action: "open_url", url: "javascript:alert(1)", target: "", risk: "none" }, ctx()).code).toBe("invalid");
     expect(judgeAction({ action: "open_url", url: "https://example.com", target: "", risk: "none" }, ctx()).decision).toBe("run");
   });
+  it("opens programs, settings pages and folders straight away", () => {
+    const open = (app: string): SkyAction => ({ action: "open_app", app, target: app, risk: "none" });
+    for (const app of ["notepad", "explorer", "chrome.exe", "File Explorer", "ms-settings:display", "C:\\Users\\Deepak\\Downloads", "D:/Photos/trip.jpg"]) expect(judgeAction(open(app), ctx()).decision, app).toBe("run");
+    expect(judgeAction(open("notepad"), ctx({ surface: "unknown" })).decision).toBe("run");
+    expect(judgeAction(open("notepad"), ctx({ companion: false })).code).toBe("companion");
+    expect(judgeAction(open("notepad"), ctx({ canAct: false })).code).toBe("plan");
+  });
+  it("waits for the user's review before opening anything that runs commands or installs", () => {
+    const open = (app: string): SkyAction => ({ action: "open_app", app, target: app, risk: "none" });
+    for (const app of ["powershell", "cmd.exe", "regedit", "C:\\Users\\Deepak\\Downloads\\setup.exe", "C:\\temp\\run.bat", "D:/x/tool.ps1"]) expect(judgeAction(open(app), ctx()).decision, app).toBe("review");
+  });
+  it("refuses to open network locations, other link types and nameless programs", () => {
+    const open = (app?: string): SkyAction => ({ action: "open_app", ...(app === undefined ? {} : { app }), target: "x", risk: "none" });
+    for (const app of ["\\\\server\\share\\tool.exe", "ms-msdt:/id PCWDiagnostic", "search-ms:query=x", "file:///c:/secrets", "javascript:alert(1)", "C:\\Users\\..\\Windows\\x", "notepad; calc", "a|b", ""]) {
+      expect(appKind(app), app).toBeNull();
+      expect(judgeAction(open(app), ctx()).code, app).toBe("invalid");
+    }
+    expect(judgeAction(open(), ctx()).code).toBe("invalid");
+  });
   it("stops a repeated action and a runaway burst", () => {
     const a = click("Next");
     const twice = [{ key: actionKey(a), at: 999_000 }, { key: actionKey(a), at: 999_500 }];
@@ -134,5 +171,36 @@ describe("Sky Cloud on the screen", () => {
     expect(skySpeed("warp")).toBe("balanced");
     expect(skySpeed(null)).toBe("balanced");
     expect(shortcutLabel("Control+Shift+Space")).toBe("Ctrl + Shift + Space");
+  });
+});
+
+describe("Sky Cloud's link to the laptop's controls", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const stubLaptop = (valid: string, stored: Record<string, string>, bridgeToken?: string) => {
+    vi.stubGlobal("localStorage", { getItem: (k: string) => stored[k] ?? null, setItem: (k: string, v: string) => { stored[k] = v; }, removeItem: (k: string) => { delete stored[k]; } });
+    vi.stubGlobal("window", bridgeToken === undefined ? {} : { auraDesktop: { sky: { info: async () => ({}), pairToken: async () => bridgeToken } } });
+    vi.stubGlobal("fetch", async (url: string, init: { headers: Record<string, string> }) => {
+      const path = new URL(url).pathname, json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+      if (path === "/auto-pair") return json(409, { error: "Already paired with another browser. Unpair first." });
+      if (init.headers["X-Aura-Token"] !== valid) return json(401, { error: "Not paired" });
+      return path === "/status" ? json(200, { host: "LAPTOP", paused: false }) : json(200, { width: 1280, height: 720 });
+    });
+  };
+  it("links with the saved token", async () => {
+    stubLaptop("good", { aura_desktop_token: "good" });
+    expect(await linkCompanion()).toEqual({ companion: { host: "LAPTOP", paused: false, width: 1280, height: 720 }, problem: "" });
+  });
+  it("takes the current link from the desktop app when the page has none or a stale one", async () => {
+    for (const stored of [{}, { aura_desktop_token: "stale" }] as Record<string, string>[]) {
+      stubLaptop("good", stored, "good");
+      expect((await linkCompanion()).companion?.host).toBe("LAPTOP");
+      expect(stored["aura_desktop_token"]).toBe("good");
+    }
+  });
+  it("says what is wrong instead of failing silently", async () => {
+    stubLaptop("good", {});
+    expect(await linkCompanion()).toEqual({ companion: null, problem: expect.stringMatching(/linked to another browser/) });
+    expect(companionProblem(new TypeError("Failed to fetch"))).toMatch(/helper is not running/);
+    expect(companionProblem(new Error("Screen control currently supports Windows only"))).toMatch(/Windows only/);
   });
 });

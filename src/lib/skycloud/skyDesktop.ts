@@ -37,6 +37,8 @@ export type SkyDesktop = {
   busy(on: boolean): void;
   /** Sky Cloud is about to move the pointer itself for this long; do not report it as the user. */
   acting(ms: number): void;
+  /** The current link to this laptop's controls, from app versions that can hand it over. */
+  pairToken?(): Promise<string>;
   onEvent(cb: (e: SkyDesktopEvent) => void): () => void;
 };
 

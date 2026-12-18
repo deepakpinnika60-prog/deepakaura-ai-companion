@@ -20,6 +20,23 @@ const RISKY_TARGET = /\b(pay|buy|purchase|place (the |my )?order|order now|check
 /** Key presses that close, delete or run things. */
 const RISKY_KEYS = /%\{F4\}|\{DEL(ETE)?\}|\+\{DEL|\^\+?\{?[wq]\}?$|\^\{?[wq]\}?|#r|\{LWIN\}/i;
 
+/** Programs that run commands or change the system: opening one waits for the user's review. */
+const POWER_APP = /^(cmd|command|powershell|pwsh|wt|windowsterminal|terminal|regedit|reg|mshta|wscript|cscript|msiexec|rundll32|regsvr32|sc|schtasks|taskkill|diskpart|format|shutdown|bcdedit|net|netsh|gpedit|mmc|control)(\.exe|\.msc|\.cpl)?$/i;
+/** Files that run when opened. */
+const RUNNABLE = /\.(exe|msi|msix|appx|bat|cmd|com|scr|pif|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|reg|jar|cpl|msc|dll|url)$/i;
+const APP_NAME = /^[\p{L}\p{N} ._+&'()-]{1,80}$/u;
+const SETTINGS_PAGE = /^ms-settings:[a-z0-9-]*$/i;
+const LOCAL_PATH = /^[a-z]:[\\/][^<>"|?*\n]{0,240}$/i;
+
+/** What open_app may start: a program by name, a Windows settings page, or something on a local drive. */
+export function appKind(app: string | undefined): "name" | "settings" | "path" | null {
+  const a = (app ?? "").trim();
+  if (!a) return null;
+  if (SETTINGS_PAGE.test(a)) return "settings";
+  if (LOCAL_PATH.test(a) && !a.includes("..")) return "path";
+  return APP_NAME.test(a) ? "name" : null;
+}
+
 /** Indic text often carries invisible joiners; they must not hide a word from the rules. */
 const plain = (text: string) => text.normalize("NFC").replace(/[\u200b-\u200d\ufeff]/g, "");
 
@@ -45,6 +62,11 @@ export function touchesSecret(a: SkyAction): boolean {
 export function isRisky(a: SkyAction): boolean {
   if (a.risk !== "none") return true;
   if (a.action === "key") return RISKY_KEYS.test(a.keys ?? "");
+  if (a.action === "open_app") {
+    const app = (a.app ?? "").trim(), kind = appKind(app);
+    if (kind === "path") return RUNNABLE.test(app);
+    return kind === "name" && POWER_APP.test(app);
+  }
   if (a.action === "open_url" || a.action === "wait" || a.action === "scroll") return false;
   return RISKY_TARGET.test(plain(a.target));
 }
@@ -52,7 +74,7 @@ export function isRisky(a: SkyAction): boolean {
 /** Identity of an action for loop detection: same kind, same place (2% cells), same payload. */
 export function actionKey(a: SkyAction): string {
   const cell = (v: number | undefined) => (v === undefined ? "-" : Math.round(v * 50));
-  return [a.action, cell(a.x), cell(a.y), a.text ?? "", a.keys ?? "", a.url ?? ""].join("|");
+  return [a.action, cell(a.x), cell(a.y), a.text ?? "", a.keys ?? "", a.url ?? "", a.app ?? ""].join("|");
 }
 
 function invalid(a: SkyAction): string | null {
@@ -61,6 +83,7 @@ function invalid(a: SkyAction): string | null {
   if (a.action === "type" && !a.text) return "There is no text to type.";
   if (a.action === "key" && !a.keys) return "There is no key to press.";
   if (a.action === "open_url" && !/^https?:\/\/[^\s]+$/i.test(a.url ?? "")) return "Only normal web addresses can be opened.";
+  if (a.action === "open_app" && !appKind(a.app)) return "Only a program name, a Windows settings page or a folder on this computer can be opened.";
   return null;
 }
 
@@ -80,7 +103,7 @@ export function judgeAction(
   if (ctx.history.filter((h) => ctx.now - h.at < 60_000).length >= SKY_LIMITS.perMinute) {
     return { decision: "refuse", code: "rate", reason: "Too many actions in a minute. Pause and check the screen with the user." };
   }
-  if (!ctx.companion) return { decision: "refuse", code: "companion", reason: "Clicking and typing is not available on this computer yet, so nothing can be done for the user. Guide them instead." };
+  if (!ctx.companion) return { decision: "refuse", code: "companion", reason: "Acting is not available right now: Sky Cloud cannot reach this computer's controls. Tell the user that in one short sentence (restarting the AURA desktop app usually fixes it), then guide them." };
   if (isPointerAction(a.action) && ctx.surface !== "monitor") {
     return { decision: "refuse", code: "surface", reason: "The screen Sky Cloud sees does not match the main screen, so positions cannot be trusted. Guide the user instead." };
   }

@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld("auraDesktop", {
     ink: (state) => ipcRenderer.send("sky:ink", state),
     busy: (on) => ipcRenderer.send("sky:busy", on === true),
     acting: (ms) => ipcRenderer.send("sky:acting", ms),
+    pairToken: () => ipcRenderer.invoke("sky:pair"),
     onEvent: (cb) => {
       const f = (_e, event) => cb(event);
       ipcRenderer.on("sky:event", f);

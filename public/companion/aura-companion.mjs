@@ -77,7 +77,13 @@ async function act(a) {
     }
     case "scroll": await ps(`${WIN32}[W]::SetCursorPos(${X || 640},${Y || 400});[W]::mouse_event(2048,0,0,${-120 * Math.round(a.amount ?? 3)},0)`); return "scrolled";
     case "open_url": if (!/^https?:\/\//i.test(a.url)) throw new Error("Only http(s) URLs"); await ps(`Start-Process ${q(a.url)}`); return `opened ${a.url}`;
-    case "open_app": await ps(`Start-Process ${q(a.app)}`); return `opened app ${a.app}`;
+    case "open_app": {
+      // By name or path first; otherwise the closest match among the apps in the Start menu (Store apps included).
+      const app = String(a.app ?? "").trim();
+      if (!app) throw new Error("No app name");
+      await ps(`$n=${q(app)};try{Start-Process -FilePath $n -ErrorAction Stop}catch{$m=Get-StartApps|Where-Object{$_.Name -like ('*'+$n+'*')}|Sort-Object {$_.Name.Length}|Select-Object -First 1;if($m){Start-Process ('shell:AppsFolder\\'+$m.AppID)}else{throw ('App not found: '+$n)}}`);
+      return `opened app ${app}`;
+    }
     case "list_files": { const d = inside(a.path); const items = await fs.readdir(d, { withFileTypes: true }); return items.slice(0, 300).map((i) => (i.isDirectory() ? "[dir] " : "") + i.name).join("\n"); }
     case "make_folder": await fs.mkdir(inside(a.path), { recursive: true }); return `created ${a.path}`;
     case "move_file": case "rename_file": { const to = inside(a.to); await fs.mkdir(path.dirname(to), { recursive: true }); await fs.rename(inside(a.path), to); return `moved → ${to}`; }

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AuraLiveSession, type LiveState, type LiveToolResult } from "../auraLive";
 import { ScreenFeed, pickScreen } from "./skyCapture";
 import { inkState, type SkyDesktop, type SkyInkState } from "./skyDesktop";
-import { findCompanion, runAction, sameScreen, type SkyCompanion } from "./skyDrive";
+import { linkCompanion, runAction, sameScreen, type SkyCompanion } from "./skyDrive";
 import { judgeAction, SKY_LIMITS, actionKey, type SkyHistory } from "./skyGuard";
 import { describeAction, isPointerAction, parseAction, parseMark, parseNote, skyNote, SKY_SPEEDS, type SkyAction, type SkyMark, type SkyNote, type SkySpeed } from "./skyProtocol";
 
@@ -36,6 +36,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
   const session = useRef<AuraLiveSession | null>(null);
   const feed = useRef<ScreenFeed | null>(null);
   const companion = useRef<SkyCompanion | null>(null);
+  const linking = useRef<Promise<string> | null>(null);
   const marks = useRef<SkyMark[]>([]);
   const notes = useRef<SkyNote[]>([]);
   const ink = useRef<Pick<SkyInkState, "cursor" | "click" | "review">>({ cursor: null, click: 0, review: null });
@@ -81,9 +82,22 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     paint();
   }), [paint]);
 
+  /** Links to the laptop's controls, once at a time. Resolves to what is wrong, or "" when linked. */
+  const ensureCompanion = useCallback((): Promise<string> => {
+    if (companion.current && !companion.current.paused) return Promise.resolve("");
+    linking.current ??= linkCompanion().then((link) => {
+      linking.current = null;
+      companion.current = link.companion;
+      return link.companion?.paused ? "Laptop control is paused. Resume it on the Desktop page in AURA." : link.problem;
+    });
+    return linking.current;
+  }, []);
+
   const answerReview = useCallback((ok: boolean) => resolver.current?.(ok), []);
 
   const act = useCallback(async (a: SkyAction): Promise<LiveToolResult> => {
+    // The link may still be coming up, or have dropped: an action never fails just because it asked early.
+    const problem = live.current.canAct ? await ensureCompanion() : "";
     const f = feed.current, c = companion.current;
     const text = describeAction(a);
     const gen = generation.current;
@@ -94,7 +108,11 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       surface: f ? (f.surface() === "monitor" && c && !sameScreen(f.width, f.height, c) ? "window" : f.surface()) : "unknown",
       history: history.current, now: Date.now(),
     });
-    if (verdict.decision === "refuse") return { response: { result: "refused", reason: verdict.reason } };
+    if (verdict.decision === "refuse") {
+      // The user asked for something to be done: they are told why it was not, never left guessing.
+      if (verdict.code === "companion" && problem) setError(problem);
+      return { response: { result: "refused", reason: verdict.reason } };
+    }
     history.current = [...history.current.slice(-60), { key: actionKey(a), at: Date.now() }];
     window.clearTimeout(idleTimer.current);
     setWorking(true);
@@ -123,7 +141,8 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     setHeld(false);
     if (gen !== generation.current || !c) return cancelled();
     try {
-      desk?.acting(1600);
+      // The laptop can take a moment to start moving; none of that movement is the user's.
+      desk?.acting(5000);
       const detail = await runAction(a, c);
       // Our own pointer move is over: from here on, movement is the user's again.
       desk?.acting(150);
@@ -134,10 +153,13 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       settle();
       return { response: { result: "done", detail, note: "A fresh frame was just sent. Check it before the next action." } };
     } catch (e) {
+      desk?.acting(150);
+      // A dropped link is looked up again before the next action.
+      if (e instanceof TypeError) companion.current = null;
       settle();
       return { response: { result: "failed", reason: e instanceof Error ? e.message.slice(0, 200) : "The laptop did not answer." } };
     }
-  }, [askReview, desk, paint, settle]);
+  }, [askReview, desk, ensureCompanion, paint, settle]);
 
   const onTool = useCallback(async (name: string, args: Record<string, unknown>): Promise<LiveToolResult> => {
     if (name === "clear_marks") { marks.current = []; notes.current = []; paint(); return { response: { result: "cleared" }, silent: true }; }
@@ -196,7 +218,8 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     const f = feed.current ?? new ScreenFeed(() => { setError("The screen feed ended."); endRef.current(); });
     feed.current = f;
     await f.start(stream);
-    void findCompanion().then((c) => { companion.current = c; });
+    companion.current = null;
+    void ensureCompanion();
     let greeted = false;
     const s = new AuraLiveSession(() => {
       const p = live.current.profile();
@@ -221,7 +244,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     s.setSpeaker(withMic);
     setVoice(withMic);
     void s.start({ mic: withMic });
-  }, [cancelPending]);
+  }, [cancelPending, ensureCompanion]);
 
   /** The microphone / waveform button: start talking, or end the voice connection and keep typing. Resolves to whether voice is on. */
   const toggleVoice = useCallback(async (): Promise<boolean> => {
