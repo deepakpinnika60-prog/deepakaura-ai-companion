@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildSkyInstruction, buildSkySetup, describeAction, parseAction, parseMark, parseNote, parsePath, skyNote, skySpeed, skyTools, type SkyAction } from "./skyProtocol";
 import { appKind, judgeAction, looksLikeCard, type SkyHistory, actionKey } from "./skyGuard";
 import { inkState, shortcutLabel } from "./skyDesktop";
-import { companionProblem, linkCompanion, sameScreen } from "./skyDrive";
+import { createRequire } from "node:module";
+import { companionProblem, controlProblem, linkCompanion, runAction, sameScreen, SkyLinkLost, SKY_OUTDATED } from "./skyDrive";
 import { parseLiveConfig } from "../auraLiveConfig";
 
 const ctx = (over: Partial<Parameters<typeof judgeAction>[1]> = {}) => ({ canAct: true, surface: "monitor" as const, companion: true, history: [] as SkyHistory[], now: 1_000_000, ...over });
@@ -202,5 +203,77 @@ describe("Sky Cloud's link to the laptop's controls", () => {
     expect(await linkCompanion()).toEqual({ companion: null, problem: expect.stringMatching(/linked to another browser/) });
     expect(companionProblem(new TypeError("Failed to fetch"))).toMatch(/helper is not running/);
     expect(companionProblem(new Error("Screen control currently supports Windows only"))).toMatch(/Windows only/);
+  });
+  it("tells the owner of an old app to update instead of blaming pairing", async () => {
+    stubLaptop("good", {}, "");
+    expect(await linkCompanion()).toEqual({ companion: null, problem: SKY_OUTDATED });
+  });
+});
+
+describe("Sky Cloud acting through the desktop app itself", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  type Reply = { ok: boolean; result?: string; error?: string; paused?: boolean };
+  const stubApp = (control: Reply, act: (a: Record<string, unknown>) => Reply = () => ({ ok: true, result: "clicked" })) => {
+    const sent: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", async () => { throw new Error("the network must not be used"); });
+    vi.stubGlobal("window", { auraDesktop: { sky: { info: async () => ({}), control: async () => control, act: async (a: Record<string, unknown>) => { sent.push(a); return act(a); } } } });
+    return sent;
+  };
+  const direct = { host: "this laptop", paused: false, width: 0, height: 0, direct: true as const };
+  it("needs no pairing and no network when the app carries the actions", async () => {
+    stubApp({ ok: true, paused: false });
+    expect(await linkCompanion()).toEqual({ companion: direct, problem: "" });
+  });
+  it("names the real cause when the laptop cannot be controlled", async () => {
+    stubApp({ ok: false, error: "windows" });
+    expect((await linkCompanion()).problem).toMatch(/Windows only/);
+    stubApp({ ok: false, error: "shell" });
+    expect((await linkCompanion()).problem).toMatch(/PowerShell/);
+    stubApp({ ok: false, error: "helper" });
+    expect((await linkCompanion()).problem).toMatch(/helper is not running/);
+    expect(controlProblem(undefined)).toMatch(/helper is not running/);
+  });
+  it("sends positions as fractions of the screen and only the fields the action has", async () => {
+    const sent = stubApp({ ok: true });
+    expect(await runAction({ action: "click", x: 0.25, y: 0.5, target: "OK", risk: "none" }, direct)).toBe("clicked");
+    await runAction({ action: "open_app", app: "notepad", target: "Notepad", risk: "none" }, direct);
+    expect(sent).toEqual([{ type: "click", ms: 900, nx: 0.25, ny: 0.5 }, { type: "open_app", ms: 900, app: "notepad" }]);
+  });
+  it("reports a failed step in the laptop's own words and re-links after a dropped helper", async () => {
+    stubApp({ ok: true }, () => ({ ok: false, error: "No app called zzz was found on this computer." }));
+    await expect(runAction({ action: "open_app", app: "zzz", target: "", risk: "none" }, direct)).rejects.toThrow(/No app called zzz/);
+    stubApp({ ok: true }, () => ({ ok: false, error: "helper" }));
+    await expect(runAction({ action: "key", keys: "{ENTER}", target: "", risk: "none" }, direct)).rejects.toBeInstanceOf(SkyLinkLost);
+  });
+});
+
+describe("what the desktop app lets the bar ask of the laptop", () => {
+  const { cleanAction, pressesEsc, hits } = createRequire(import.meta.url)("../../../desktop/sky-act.cjs") as {
+    cleanAction: (raw: unknown) => Record<string, unknown> | null;
+    pressesEsc: (a: Record<string, unknown>) => boolean;
+    hits: (a: Record<string, unknown>, rect: { x: number; y: number; width: number; height: number }, screen: { x: number; y: number; width: number; height: number }) => boolean;
+  };
+  it("rebuilds every action from scratch and drops anything it does not know", () => {
+    expect(cleanAction({ type: "click", nx: 0.5, ny: 0.5, own: [1], extra: "x", text: "ignored" })).toEqual({ type: "click", nx: 0.5, ny: 0.5 });
+    expect(cleanAction({ type: "type", text: "hello" })).toEqual({ type: "type", text: "hello" });
+    expect(cleanAction({ type: "scroll", amount: 99 })).toEqual({ type: "scroll", amount: 20 });
+    expect(cleanAction({ type: "wait" })).toEqual({ type: "wait", ms: 900 });
+    for (const bad of [null, "click", { type: "shell" }, { type: "click" }, { type: "click", nx: 2, ny: 0.5 }, { type: "drag", nx: 0.1, ny: 0.1 }, { type: "type", text: "" }, { type: "key" }]) expect(cleanAction(bad)).toBeNull();
+  });
+  it("opens only normal web addresses, programs, settings pages and local paths", () => {
+    for (const app of ["notepad", "Google Chrome", "ms-settings:display", "C:\\Users\\me\\Documents", "Downloads"]) expect(cleanAction({ type: "open_app", app })).toEqual({ type: "open_app", app });
+    for (const app of ["", "\\\\server\\share\\x.exe", "//server/x", "file:///c:/x", "javascript:alert(1)", "C:\\a\\..\\b", "a\nb", "shell:startup"]) expect(cleanAction({ type: "open_app", app })).toBeNull();
+    expect(cleanAction({ type: "open_url", url: "https://example.com/a?b=1" })).toEqual({ type: "open_url", url: "https://example.com/a?b=1" });
+    for (const url of ["ftp://x", "file:///c:/x", "https://a b", "notaurl"]) expect(cleanAction({ type: "open_url", url })).toBeNull();
+  });
+  it("lets Sky Cloud's own Esc reach the app, and its clicks reach what is behind the bar", () => {
+    expect(pressesEsc({ type: "key", keys: "{ESC}" })).toBe(true);
+    expect(pressesEsc({ type: "key", keys: "{ENTER}" })).toBe(false);
+    expect(pressesEsc({ type: "type", text: "{ESC}" })).toBe(false);
+    const screen = { x: 0, y: 0, width: 1920, height: 1080 }, bar = { x: 650, y: 10, width: 620, height: 64 };
+    expect(hits({ type: "click", nx: 0.5, ny: 0.03 }, bar, screen)).toBe(true);
+    expect(hits({ type: "click", nx: 0.5, ny: 0.5 }, bar, screen)).toBe(false);
+    expect(hits({ type: "drag", nx: 0.1, ny: 0.5, nx2: 0.5, ny2: 0.03 }, bar, screen)).toBe(true);
+    expect(hits({ type: "key", keys: "a", nx: 0.5, ny: 0.03 }, bar, screen)).toBe(false);
   });
 });

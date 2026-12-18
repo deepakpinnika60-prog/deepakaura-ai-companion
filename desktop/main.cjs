@@ -7,6 +7,7 @@ const { fork } = require("child_process");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
+const { cleanAction, pressesEsc, hits } = require("./sky-act.cjs");
 
 const SITE = process.env.AURA_SITE_URL || "https://auramax.space";
 const ORIGIN = new URL(SITE).origin;
@@ -16,6 +17,10 @@ const SKY_CFG = path.join(HOME, "sky.json");
 const SHORTCUTS = ["Control+Space", "Alt+Space", "Control+Shift+Space", "Control+Alt+S"];
 const BAR_W = 620, BAR_MIN = 64, BAR_MAX = 460, BAR_TOP = 10;
 let companion, win, bar, overlay, tray;
+let quitting = false, companionStarts = 0, askSeq = 0;
+const asks = new Map();
+// Clicking and typing is built for Windows. (Build machines set the second switch to check the wiring.)
+const CAN_ACT = process.platform === "win32" || !!process.env.AURA_COMPANION_SHELL;
 let barReady = false, overlaySolid = false, busy = false, quietUntil = 0, watch = null, lastCursor = null, lastUserEvent = 0, shortcutOk = false;
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return {}; } };
@@ -30,13 +35,40 @@ const fromSite = (e) => { try { return new URL(e.senderFrame.url).origin === ORI
 const fromBar = (e) => alive(bar) && e.sender === bar.webContents && fromSite(e);
 const fromOverlay = (e) => alive(overlay) && e.sender === overlay.webContents;
 const tellBar = (event) => { if (alive(bar)) bar.webContents.send("sky:event", event); };
-const info = () => ({ version: 2, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: process.platform === "win32" });
+const info = () => ({ version: 3, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
 
+// The helper that moves the mouse and types. The app owns it and talks to it directly, so there is
+// no pairing to lose; if it ever stops, it is started again.
 function startCompanion() {
   const script = path.join(__dirname, "aura-companion.mjs").replace("app.asar", "app.asar.unpacked");
   if (!fs.existsSync(script)) return;
-  companion = fork(script, [], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, stdio: "ignore", windowsHide: true });
+  let child;
+  try { child = fork(script, [], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, stdio: "ignore", windowsHide: true }); } catch { return; }
+  companion = child;
+  child.on("message", (m) => {
+    const ask = m && asks.get(m.id);
+    if (!ask) return;
+    asks.delete(m.id); clearTimeout(ask.timer); companionStarts = 0;
+    ask.done(m);
+  });
+  child.on("error", () => { /* reported by exit */ });
+  child.on("exit", () => {
+    if (companion === child) companion = null;
+    for (const ask of asks.values()) { clearTimeout(ask.timer); ask.done({ ok: false, error: "helper" }); }
+    asks.clear();
+    if (!quitting && companionStarts++ < 20) setTimeout(() => { if (!companion && !quitting) startCompanion(); }, 1200);
+  });
 }
+const askCompanion = (msg, ms) => new Promise((done) => {
+  if (!companion || !companion.connected) { if (!companion && !quitting) startCompanion(); done({ ok: false, error: "helper" }); return; }
+  const id = ++askSeq;
+  const timer = setTimeout(() => { asks.delete(id); done({ ok: false, error: "timeout" }); }, ms);
+  asks.set(id, { done, timer });
+  try { companion.send({ kind: "sky", id, ...msg }); } catch { asks.delete(id); clearTimeout(timer); done({ ok: false, error: "helper" }); }
+});
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+/** A window's own handle, so the helper can tell Sky Cloud's windows from the user's. */
+const handle = (w) => { try { const b = w.getNativeWindowHandle(); return b.length >= 8 ? Number(b.readBigInt64LE(0)) : b.readInt32LE(0); } catch { return 0; } };
 
 // ── The see-through layer ────────────────────────────────────────────────────────────────
 function ensureOverlay() {
@@ -154,11 +186,13 @@ function openSetup() {
 
 // ── Stop keys and "your mouse wins" ──────────────────────────────────────────────────────
 // Esc is taken from other apps only while Sky Cloud is acting or waiting on a review.
+const escOn = () => { try { globalShortcut.register("Escape", () => tellBar({ type: "escape" })); } catch { /* Stop on the bar still works */ } };
+const escOff = () => { try { globalShortcut.unregister("Escape"); } catch { /* was not registered */ } };
 function setBusy(on) {
   if (on === busy) return;
   busy = on;
   if (on) {
-    try { globalShortcut.register("Escape", () => tellBar({ type: "escape" })); } catch { /* Stop on the bar still works */ }
+    escOn();
     lastCursor = screen.getCursorScreenPoint();
     watch = setInterval(() => {
       const p = screen.getCursorScreenPoint(), now = Date.now();
@@ -167,7 +201,7 @@ function setBusy(on) {
       if (moved && now > quietUntil && now - lastUserEvent > 150) { lastUserEvent = now; tellBar({ type: "user-input" }); }
     }, 70);
   } else {
-    try { globalShortcut.unregister("Escape"); } catch { /* was not registered */ }
+    escOff();
     clearInterval(watch); watch = null;
   }
 }
@@ -188,6 +222,36 @@ function wireIpc() {
   });
   // AURA's own pages hold this link anyway; handing it over keeps laptop control working when the page lost it.
   ipcMain.handle("sky:pair", (e) => (fromSite(e) ? text(readJson(CFG).token, 96) : ""));
+  // Is this laptop ready to be clicked and typed on? Asking also wakes the helper up.
+  ipcMain.handle("sky:control", async (e) => {
+    if (!fromBar(e)) return { ok: false, error: "refused" };
+    if (!CAN_ACT) return { ok: false, error: "windows" };
+    let r = await askCompanion({ op: "status" }, 45000);
+    for (let i = 0; i < 3 && r.error === "helper"; i++) { await pause(1200); r = await askCompanion({ op: "status" }, 45000); }
+    if (!r.ok) return { ok: false, error: text(r.error, 40) };
+    return r.shell ? { ok: false, error: "shell", detail: text(r.shell, 200) } : { ok: true, paused: r.paused === true };
+  });
+  // One action, straight to the helper. Only the bar may ask, and only for what cleanAction lets through.
+  ipcMain.handle("sky:act", async (e, raw) => {
+    if (!fromBar(e)) return { ok: false, error: "refused" };
+    if (!CAN_ACT) return { ok: false, error: "windows" };
+    const a = cleanAction(raw);
+    if (!a) return { ok: false, error: "invalid" };
+    const esc = busy && pressesEsc(a);
+    // The bar is invisible to Sky Cloud's eyes; a click aimed behind it must reach what is behind it.
+    const through = alive(bar) && bar.isVisible() && hits(a, bar.getBounds(), screen.getPrimaryDisplay().bounds);
+    quietUntil = Date.now() + 8000;
+    if (esc) escOff();
+    if (through) bar.setIgnoreMouseEvents(true);
+    try {
+      const r = await askCompanion({ op: "act", action: a, own: [handle(bar), handle(overlay)].filter((h) => h > 0) }, 30000);
+      return r.ok ? { ok: true, result: text(r.result, 300) } : { ok: false, error: text(r.error, 300) };
+    } finally {
+      quietUntil = Date.now() + 250;
+      if (through && alive(bar)) bar.setIgnoreMouseEvents(false);
+      if (esc && busy) escOn();
+    }
+  });
   ipcMain.handle("sky:open", (e) => (fromSite(e) ? openBar() : false));
   ipcMain.on("sky:hide", (e) => { if (fromBar(e)) hideBar(); });
   ipcMain.on("sky:resize", (e, h) => {
@@ -267,6 +331,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => { if (alive(win)) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
   app.whenReady().then(() => { startCompanion(); wireIpc(); wireCapture(); bindShortcut(); createTray(); createWindow(); });
-  app.on("will-quit", () => { globalShortcut.unregisterAll(); clearInterval(watch); });
-  app.on("window-all-closed", () => { companion?.kill(); app.quit(); });
+  app.on("before-quit", () => { quitting = true; });
+  app.on("will-quit", () => { quitting = true; globalShortcut.unregisterAll(); clearInterval(watch); companion?.kill(); });
+  app.on("window-all-closed", () => { quitting = true; companion?.kill(); app.quit(); });
 }

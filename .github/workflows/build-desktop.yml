@@ -30,6 +30,12 @@ jobs:
           cp ../public/aura-icon.png icon.png
           test -f icon.ico || echo "icon.ico missing"
       - run: npm install --no-audit --no-fund
+      # Really clicks, opens Notepad and types on the build machine. Its report is published next to the
+      # installer; a failure here does not hold the installer back.
+      - name: Check that the helper can click and type
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        run: node selftest.mjs
       - run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -43,4 +49,5 @@ jobs:
             desktop/dist/Aura-Windows.zip
             desktop/dist/Aura.dmg
             desktop/dist/Aura.AppImage
+            desktop/Aura-selftest.txt
           fail_on_unmatched_files: false

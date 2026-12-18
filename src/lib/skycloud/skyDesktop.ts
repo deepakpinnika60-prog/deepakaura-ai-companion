@@ -10,6 +10,11 @@ export const SKY_SHORTCUTS = ["Control+Space", "Alt+Space", "Control+Shift+Space
 export const SKY_DEFAULT_SHORTCUT = "Control+Space";
 
 export type SkyDesktopInfo = { version: number; platform: string; consent: boolean; shortcut: string; shortcutOk: boolean; canAct: boolean };
+/** The app version from which Sky Cloud clicks and types through the app itself. */
+export const SKY_APP_VERSION = 3;
+/** One action for the laptop: positions are 0-1 of the main screen. */
+export type SkyDeskAction = { type: string; nx?: number; ny?: number; nx2?: number; ny2?: number; text?: string; keys?: string; amount?: number; url?: string; app?: string; ms?: number };
+export type SkyDeskReply = { ok: boolean; result?: string; error?: string; paused?: boolean };
 export type SkyDesktopEvent =
   | { type: "shown" | "hidden" | "escape" | "user-input" }
   | { type: "removed"; id: string }
@@ -39,6 +44,10 @@ export type SkyDesktop = {
   acting(ms: number): void;
   /** The current link to this laptop's controls, from app versions that can hand it over. */
   pairToken?(): Promise<string>;
+  /** Whether this laptop is ready to be clicked and typed on (current app versions). */
+  control?(): Promise<SkyDeskReply>;
+  /** Does one action on this laptop, through the app's own helper (current app versions). */
+  act?(a: SkyDeskAction): Promise<SkyDeskReply>;
   onEvent(cb: (e: SkyDesktopEvent) => void): () => void;
 };
 

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, Cloud, Download, Eye, Keyboard, Mic, MousePointer2, RotateCcw } from "lucide-react";
 import { SkyBar, type SkyBarView } from "./SkyBar";
-import { SKY_SHORTCUTS, shortcutLabel, skyDesktop, type SkyDesktop, type SkyDesktopInfo } from "@/lib/skycloud/skyDesktop";
+import { SKY_APP_VERSION, SKY_SHORTCUTS, shortcutLabel, skyDesktop, type SkyDesktop, type SkyDesktopInfo } from "@/lib/skycloud/skyDesktop";
 import { skySpeed, type SkySpeed } from "@/lib/skycloud/skyProtocol";
 
 const STEPS: { title: string; view: SkyBarView | null; typing: boolean }[] = [
@@ -100,6 +100,8 @@ export function SkyCloudHome({ signedIn }: { signedIn: boolean | null }) {
     await desk.open();
   };
   const inApp = !!desk && !!info;
+  // An app from before Sky Cloud did its own clicking can still point and explain, but not act.
+  const outdated = inApp && info.platform === "win32" && info.version < SKY_APP_VERSION;
   return (
     <main className="sky-workspace sky-home">
       <header className="sky-top">
@@ -118,6 +120,11 @@ export function SkyCloudHome({ signedIn }: { signedIn: boolean | null }) {
           <div className="sky-card">
             <p><b>Sky Cloud runs in the AURA app for your computer.</b> A browser tab can't float over your other apps or see the screen without asking every time, so it is not offered here.</p>
             <Link to="/download" className="sky-go"><Download className="h-4 w-4" aria-hidden="true" />Get the AURA app</Link>
+          </div>
+        ) : outdated ? (
+          <div className="sky-card">
+            <p><b>Update the AURA app.</b> This version can't click or type for you. Install the new one over it; your sign-in stays.</p>
+            <Link to="/download" className="sky-go"><Download className="h-4 w-4" aria-hidden="true" />Get the new AURA app</Link>
           </div>
         ) : info.consent ? (
           <div className="sky-card">

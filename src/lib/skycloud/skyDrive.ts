@@ -3,7 +3,20 @@ import { autoPairDesktop, desktopCall, desktopStatus, desktopToken, setDesktopTo
 import { skyDesktop } from "./skyDesktop";
 import type { SkyAction } from "./skyProtocol";
 
-export type SkyCompanion = { host: string; paused: boolean; width: number; height: number };
+/** `direct` means the desktop app carries the actions itself: no pairing, and the screen it sees is the screen it clicks. */
+export type SkyCompanion = { host: string; paused: boolean; width: number; height: number; direct?: true };
+/** The laptop's controls dropped out mid-task; they are looked up again before the next action. */
+export class SkyLinkLost extends Error {}
+
+export const SKY_OUTDATED = "This AURA app is too old to click and type. Install the new one from auramax.space/download, then open Sky Cloud again.";
+const HELPER_DOWN = "The AURA app's helper is not running. Quit AURA from its tray icon and open it again.";
+
+/** What the desktop app said is wrong, in words for the user. */
+export function controlProblem(code: string | undefined): string {
+  if (code === "windows") return "Clicking and typing works on Windows only for now.";
+  if (code === "shell") return "Windows PowerShell did not start on this laptop, so Sky Cloud can't click or type. Restart the laptop and try again.";
+  return HELPER_DOWN;
+}
 export type SkyCompanionLink = { companion: SkyCompanion | null; problem: string };
 
 /** Why the laptop's controls could not be reached, in words for the user. */
@@ -26,6 +39,18 @@ export async function linkCompanion(): Promise<SkyCompanionLink> {
     const shot = await desktopCall<{ width: number; height: number }>("/screenshot", {});
     return { host: status.host, paused: status.paused, width: shot.width, height: shot.height };
   };
+  const desk = skyDesktop();
+  if (desk?.act && desk.control) {
+    try {
+      const r = await desk.control();
+      if (!r.ok) return { companion: null, problem: controlProblem(r.error) };
+      return { companion: { host: "this laptop", paused: r.paused === true, width: 0, height: 0, direct: true }, problem: "" };
+    } catch {
+      return { companion: null, problem: HELPER_DOWN };
+    }
+  }
+  // Older app versions: the page talks to the helper itself and needs its link.
+  const failed = (e: unknown) => ({ companion: null, problem: desk ? SKY_OUTDATED : companionProblem(e) });
   try {
     if (!desktopToken()) await autoPairDesktop();
     return { companion: await look(), problem: "" };
@@ -34,9 +59,9 @@ export async function linkCompanion(): Promise<SkyCompanionLink> {
       const token = await skyDesktop()?.pairToken?.();
       if (token && token !== desktopToken()) { setDesktopToken(token); return { companion: await look(), problem: "" }; }
     } catch (second) {
-      return { companion: null, problem: companionProblem(second) };
+      return failed(second);
     }
-    return { companion: null, problem: companionProblem(first) };
+    return failed(first);
   }
 }
 
@@ -50,6 +75,20 @@ export function sameScreen(frameW: number, frameH: number, c: { width: number; h
 }
 
 export async function runAction(a: SkyAction, c: SkyCompanion): Promise<string> {
+  if (c.direct) {
+    const act = skyDesktop()?.act;
+    if (!act) throw new SkyLinkLost("The laptop's controls are not available.");
+    const r = await act({
+      type: a.action, ms: 900,
+      ...(a.x !== undefined ? { nx: a.x } : {}), ...(a.y !== undefined ? { ny: a.y } : {}),
+      ...(a.x2 !== undefined ? { nx2: a.x2 } : {}), ...(a.y2 !== undefined ? { ny2: a.y2 } : {}),
+      ...(a.text !== undefined ? { text: a.text } : {}), ...(a.keys ? { keys: a.keys } : {}),
+      ...(a.amount !== undefined ? { amount: a.amount } : {}), ...(a.url ? { url: a.url } : {}), ...(a.app ? { app: a.app } : {}),
+    });
+    if (r.ok) return String(r.result ?? "done").slice(0, 300);
+    if (r.error === "helper" || r.error === "timeout") throw new SkyLinkLost("The laptop's controls stopped answering. Check the screen, then try once more.");
+    throw new Error(r.error === "invalid" ? "That action was not understood." : String(r.error ?? "The step failed.").slice(0, 300));
+  }
   const px = (v: number | undefined, size: number) => (v === undefined ? undefined : Math.round(v * size));
   const body = {
     type: a.action,

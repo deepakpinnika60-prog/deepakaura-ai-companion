@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AuraLiveSession, type LiveState, type LiveToolResult } from "../auraLive";
 import { ScreenFeed, pickScreen } from "./skyCapture";
 import { inkState, type SkyDesktop, type SkyInkState } from "./skyDesktop";
-import { linkCompanion, runAction, sameScreen, type SkyCompanion } from "./skyDrive";
+import { linkCompanion, runAction, sameScreen, SkyLinkLost, type SkyCompanion } from "./skyDrive";
 import { judgeAction, SKY_LIMITS, actionKey, type SkyHistory } from "./skyGuard";
 import { describeAction, isPointerAction, parseAction, parseMark, parseNote, skyNote, SKY_SPEEDS, type SkyAction, type SkyMark, type SkyNote, type SkySpeed } from "./skyProtocol";
 
@@ -105,13 +105,14 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       canAct: live.current.canAct,
       companion: !!c && !c.paused,
       // A capture that is not the main screen's shape would put every click in the wrong place.
-      surface: f ? (f.surface() === "monitor" && c && !sameScreen(f.width, f.height, c) ? "window" : f.surface()) : "unknown",
+      // The desktop app only ever hands over the main screen, the same one its helper clicks on.
+      surface: !f ? "unknown" : c?.direct ? "monitor" : f.surface() === "monitor" && c && !sameScreen(f.width, f.height, c) ? "window" : f.surface(),
       history: history.current, now: Date.now(),
     });
     if (verdict.decision === "refuse") {
       // The user asked for something to be done: they are told why it was not, never left guessing.
       if (verdict.code === "companion" && problem) setError(problem);
-      return { response: { result: "refused", reason: verdict.reason } };
+      return { response: { result: "refused", reason: verdict.code === "companion" && problem ? `${verdict.reason} What the user is told on the bar: ${problem}` : verdict.reason } };
     }
     history.current = [...history.current.slice(-60), { key: actionKey(a), at: Date.now() }];
     window.clearTimeout(idleTimer.current);
@@ -155,7 +156,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     } catch (e) {
       desk?.acting(150);
       // A dropped link is looked up again before the next action.
-      if (e instanceof TypeError) companion.current = null;
+      if (e instanceof TypeError || e instanceof SkyLinkLost) companion.current = null;
       settle();
       return { response: { result: "failed", reason: e instanceof Error ? e.message.slice(0, 200) : "The laptop did not answer." } };
     }
