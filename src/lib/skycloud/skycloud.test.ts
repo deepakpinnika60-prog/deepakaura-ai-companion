@@ -161,7 +161,7 @@ describe("Sky Cloud safety gate", () => {
     const twice = [{ key: actionKey(a), at: 999_000 }, { key: actionKey(a), at: 999_500 }];
     expect(judgeAction(a, ctx({ history: twice })).code).toBe("repeat");
     expect(judgeAction(click("Next", { x: 0.9 }), ctx({ history: twice })).decision).toBe("run");
-    const burst = Array.from({ length: 40 }, (_, i) => ({ key: `k${i}`, at: 990_000 + i }));
+    const burst = Array.from({ length: 60 }, (_, i) => ({ key: `k${i}`, at: 990_000 + i }));
     expect(judgeAction(a, ctx({ history: burst })).code).toBe("rate");
     expect(judgeAction(a, ctx({ history: burst.map((h) => ({ ...h, at: 1 })) })).decision).toBe("run");
   });

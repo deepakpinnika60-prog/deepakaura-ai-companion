@@ -11,7 +11,7 @@ export type SkyDecision = "run" | "review" | "refuse";
 export type SkyVerdict = { decision: SkyDecision; code: string; reason: string };
 export type SkyHistory = { key: string; at: number };
 
-export const SKY_LIMITS = { perMinute: 40, repeat: 3, repeatWindow: 6, reviewMs: 60_000 } as const;
+export const SKY_LIMITS = { perMinute: 60, repeat: 3, repeatWindow: 6, reviewMs: 60_000 } as const;
 
 /** Fields that hold secrets: the user types these, never Sky Cloud. */
 const SECRET_FIELD = /pass ?(word|code|phrase)|\botp\b|one[- ]?time|\bpin\b|\bmpin\b|\bcvv\b|\bcvc\b|security code|verification code|card (number|no)|\b2fa\b|secret key|recovery (code|phrase)|seed phrase|పాస్\s?వర్డ్|ఓటీపీ|पासवर्ड|ओटीपी/i;

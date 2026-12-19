@@ -89,10 +89,13 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     window.clearTimeout(taskTimer.current);
     taskTimer.current = window.setTimeout(() => {
       const next = task.current.check(ticket);
-      if (next === "nudge") session.current?.sendNote(skyNote(SKY_CONTINUE));
+      // A reminder can itself get lost (the connection was being renewed): silence after it is watched too.
+      if (next === "nudge") { session.current?.sendNote(skyNote(SKY_CONTINUE)); watchRef.current(SKY_TASK.stallMs); }
       else if (next === "give-up") { endTask(); setReply("I stopped part-way. Say or type “continue” and I'll carry on."); }
     }, ms);
   }, [endTask]);
+  const watchRef = useRef(watch);
+  watchRef.current = watch;
 
   const askReview = useCallback((text: string, reason: string, at: { x?: number; y?: number }) => new Promise<boolean>((resolve) => {
     resolver.current?.(false);

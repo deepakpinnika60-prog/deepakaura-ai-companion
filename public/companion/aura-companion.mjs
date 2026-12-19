@@ -386,7 +386,8 @@ async function act(a) {
       return "dragged";
     }
     case "scroll": {
-      const spot = frac(a.nx) !== null && frac(a.ny) !== null ? here : a.x || a.y ? `[void][W]::SetCursorPos(${X},${Y})` : "[W]::Go(0.5,0.5)";
+      // The pointer travels to where it scrolls, like every other move it makes.
+      const spot = frac(a.nx) !== null && frac(a.ny) !== null ? `[W]::GlideTo(${frac(a.nx)},${frac(a.ny)},140)` : a.x || a.y ? `[void][W]::SetCursorPos(${X},${Y})` : "[W]::Go(0.5,0.5)";
       await ps(`${spot};Start-Sleep -m 40;[W]::Wheel(${Math.max(-20, Math.min(20, Math.round(a.amount ?? 3)))})`);
       return "scrolled";
     }
