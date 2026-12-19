@@ -3,55 +3,69 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
 <title>Sky Cloud</title>
 <style>
-  /* Sky Cloud's layer over the real screen. AURA orange on warm black, the same as its dock. */
+  /* Sky Cloud's layer over the real screen: black glass lit by AURA orange, the same as its dock. */
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; user-select: none; cursor: default; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
-  /* The pointer: moved every frame along a soft arc, with a tail of light behind it (drawn on the canvas). */
-  #cursor { position: fixed; left: 0; top: 0; opacity: 0; will-change: transform; transition: opacity 200ms; pointer-events: none; }
-  #cursor svg { display: block; transform-origin: 4px 3px; filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 12px rgba(255, 122, 47, 0.8)); }
-  #cursor.press svg { animation: press 260ms ease-out; }
-  @keyframes press { 35% { transform: scale(0.78); } }
-  #cursor span { position: absolute; left: 26px; top: 24px; display: flex; align-items: center; gap: 7px; max-width: 300px; padding: 5px 11px 5px 9px; border-radius: 10px; background: rgba(20, 14, 10, 0.94); border: 1px solid rgba(255, 122, 47, 0.55); color: #fff4ea; font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.7); }
-  #cursor span::before { content: ""; width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; background: #ff7a2f; box-shadow: 0 0 8px #ff7a2f; }
+  @property --turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+  /* The pointer: moved every frame along a soft arc, trailing light and sparks (drawn on the canvas). */
+  #cursor { position: fixed; left: 0; top: 0; opacity: 0; will-change: transform; transition: opacity 220ms; pointer-events: none; }
+  #cursor::before { content: ""; position: absolute; left: -14px; top: -14px; width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(rgba(255, 122, 47, 0.6), transparent 68%); animation: halo 1.7s ease-in-out infinite; }
+  #cursor svg { position: relative; display: block; transform-origin: 4px 3px; filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 12px rgba(255, 122, 47, 0.9)); }
+  #cursor.press svg { animation: press 300ms cubic-bezier(0.2, 1.4, 0.3, 1); }
+  @keyframes press { 30% { transform: scale(0.72) rotate(-6deg); } }
+  @keyframes halo { 50% { transform: scale(1.45); opacity: 0.45; } }
+  #cursor span { position: absolute; left: 28px; top: 26px; display: flex; align-items: center; gap: 7px; max-width: 300px; padding: 6px 12px 6px 9px; border-radius: 15px; background: linear-gradient(180deg, rgba(38, 33, 32, 0.96), rgba(14, 12, 11, 0.97)); box-shadow: inset 0 0 0 1px rgba(255, 122, 47, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 22px -8px rgba(0, 0, 0, 0.75); color: #f6f2ed; font-size: 12px; font-weight: 600; white-space: nowrap; animation: pop 320ms cubic-bezier(0.2, 1.3, 0.3, 1); }
+  #cursor span::before { content: ""; width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3e2, #ff8a3d 55%, #e8380a); box-shadow: 0 0 9px #ff7a2f; animation: beat 1.1s ease-in-out infinite; }
   #cursor span b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
   #cursor span.off { display: none; }
-  .ripple { position: fixed; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 2px solid #ff7a2f; box-shadow: 0 0 12px rgba(255, 122, 47, 0.85); pointer-events: none; animation: ripple 560ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
-  .ripple.late { border-color: #ffe2c9; animation-delay: 120ms; opacity: 0; }
-  @keyframes ripple { from { opacity: 1; } to { transform: scale(4.6); opacity: 0; } }
-  /* While Sky Cloud is the one working: a line of light travels round the edge of the screen, and a small tag says how to stop it. */
-  @property --turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-  #glow { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 450ms ease; box-shadow: inset 0 0 90px 0 rgba(255, 122, 47, 0.2); }
-  #glow::before { content: ""; position: absolute; inset: 0; padding: 3px; background: conic-gradient(from var(--turn), rgba(255, 122, 47, 0.35) 0 55%, #ff7a2f 75%, #fff1e0 86%, #ff7a2f 94%, rgba(255, 122, 47, 0.35)); mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0); mask-clip: content-box, border-box; mask-composite: exclude; animation: turn 3.2s linear infinite; }
+  @keyframes pop { from { opacity: 0; transform: scale(0.5); } }
+  .ripple { position: fixed; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid #ff7a2f; box-shadow: 0 0 14px rgba(255, 122, 47, 0.9), inset 0 0 8px rgba(255, 176, 112, 0.7); pointer-events: none; animation: ripple 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  .ripple.late { border-color: #ffe2c9; animation-delay: 110ms; opacity: 0; }
+  .ripple.flash { border: 0; background: radial-gradient(#fff3e2, rgba(255, 122, 47, 0.5) 55%, transparent 70%); box-shadow: none; animation: flash 300ms ease-out forwards; }
+  @keyframes ripple { from { opacity: 1; } to { transform: scale(5); opacity: 0; } }
+  @keyframes flash { from { opacity: 0.95; transform: scale(0.6); } to { opacity: 0; transform: scale(2.6); } }
+  /* While Sky Cloud is the one working: light travels round the edge of the screen, with a soft bloom behind it, and a small pill says how to stop it. */
+  #glow { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 500ms ease; box-shadow: inset 0 0 110px 0 rgba(255, 96, 20, 0.2); }
+  #glow::before, #glow::after { content: ""; position: absolute; inset: 0; background: conic-gradient(from var(--turn), rgba(255, 122, 47, 0.3) 0 48%, #ff4a0a 62%, #ff7a2f 74%, #fff1e0 84%, #ff3d6e 92%, rgba(255, 122, 47, 0.3)); mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0); mask-clip: content-box, border-box; mask-composite: exclude; animation: turn 3s linear infinite; }
+  #glow::before { padding: 3px; }
+  #glow::after { padding: 12px; filter: blur(16px); opacity: 0.75; }
   #glow.on { opacity: 1; }
   @keyframes turn { to { --turn: 360deg; } }
-  #badge { position: fixed; left: 50%; bottom: 22px; display: flex; align-items: center; gap: 9px; padding: 7px 13px; border-radius: 12px; background: rgba(20, 14, 10, 0.92); border: 1px solid rgba(255, 122, 47, 0.4); color: #fff4ea; font-size: 12.5px; font-weight: 600; opacity: 0; transform: translate(-50%, 10px); transition: opacity 300ms, transform 300ms; pointer-events: none; }
+  #badge { position: fixed; left: 50%; bottom: 24px; display: flex; align-items: center; gap: 9px; padding: 7px 14px 7px 8px; border-radius: 20px; background: linear-gradient(180deg, rgba(38, 33, 32, 0.96), rgba(14, 12, 11, 0.97)); box-shadow: inset 0 0 0 1px rgba(255, 122, 47, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 22px -6px rgba(255, 96, 20, 0.6); color: #f6f2ed; font-size: 12.5px; font-weight: 600; opacity: 0; transform: translate(-50%, 14px) scale(0.9); transition: opacity 300ms, transform 450ms cubic-bezier(0.2, 1.3, 0.3, 1); pointer-events: none; }
   #badge.on { opacity: 1; transform: translate(-50%, 0); }
-  #badge i { width: 8px; height: 8px; border-radius: 50%; background: #ff7a2f; box-shadow: 0 0 9px #ff7a2f; animation: beat 1.2s ease-in-out infinite; }
-  #badge kbd { padding: 1px 6px; border-radius: 5px; font: 600 11px inherit; color: #ffb87f; background: rgba(255, 255, 255, 0.1); }
-  #badge em { font-style: normal; font-weight: 500; color: #b5a497; }
-  @keyframes beat { 50% { transform: scale(0.6); opacity: 0.6; } }
-  .note { position: fixed; max-width: min(420px, 60vw); padding: 11px 15px 11px 16px; border-radius: 14px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; color: #fff4ea; background: rgba(20, 14, 10, 0.94); border: 1px solid rgba(255, 232, 214, 0.14); border-left: 3px solid #ff7a2f; box-shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.7); animation: rise 220ms ease-out; }
+  #badge i { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3e2, #ff8a3d 50%, #e8380a); box-shadow: 0 0 12px #ff7a2f; animation: beat 1.2s ease-in-out infinite; }
+  #badge s { display: flex; align-items: center; gap: 2.5px; height: 14px; }
+  #badge s u { width: 2.5px; height: 100%; border-radius: 2px; background: #ffb070; transform: scaleY(0.25); animation: eq 0.8s ease-in-out infinite alternate; }
+  #badge s u:nth-child(2) { animation-duration: 0.55s; animation-delay: -0.2s; }
+  #badge s u:nth-child(3) { animation-duration: 0.7s; animation-delay: -0.45s; }
+  #badge kbd { padding: 2px 6px; border-radius: 6px; font: 600 11px inherit; color: #ffb070; background: rgba(255, 255, 255, 0.1); }
+  #badge em { font-style: normal; font-weight: 500; color: #a59d95; }
+  @keyframes beat { 50% { transform: scale(0.72); opacity: 0.7; } }
+  @keyframes eq { to { transform: scaleY(1); } }
+  .note { position: fixed; max-width: min(420px, 60vw); padding: 12px 16px; border-radius: 18px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; color: #f6f2ed; background: linear-gradient(180deg, rgba(38, 33, 32, 0.97), rgba(14, 12, 11, 0.98)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 3px 0 0 #ff7a2f, 0 18px 44px -14px rgba(0, 0, 0, 0.75), 0 0 26px -10px rgba(255, 122, 47, 0.8); animation: rise 420ms cubic-bezier(0.2, 1.3, 0.3, 1); }
   .note[data-size="large"] { font-size: 24px; font-weight: 600; max-width: min(640px, 75vw); }
-  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
-  #review { position: fixed; display: none; width: 304px; padding: 14px; border-radius: 16px; color: #fff4ea; background: rgba(20, 14, 10, 0.97); border: 1px solid rgba(255, 194, 75, 0.6); border-top: 3px solid #ffc24b; box-shadow: 0 20px 50px -14px rgba(0, 0, 0, 0.75); animation: rise 220ms ease-out; }
-  #review b { display: block; font-size: 13.5px; }
-  #review p { margin: 5px 0 12px; font-size: 12.5px; line-height: 1.45; color: #cbbcae; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px) scale(0.94); } }
+  #review { position: fixed; display: none; width: 304px; box-sizing: border-box; padding: 16px; border-radius: 22px; color: #f6f2ed; background: linear-gradient(180deg, rgba(38, 33, 32, 0.98), rgba(14, 12, 11, 0.99)); box-shadow: inset 0 0 0 1.5px rgba(255, 194, 75, 0.75), 0 22px 54px -14px rgba(0, 0, 0, 0.8), 0 0 34px -10px rgba(255, 194, 75, 0.7); animation: rise 420ms cubic-bezier(0.2, 1.3, 0.3, 1); }
+  #review b { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  #review b::before { content: "!"; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; color: #1b1203; background: #ffc24b; box-shadow: 0 0 12px rgba(255, 194, 75, 0.8); }
+  #review p { margin: 8px 0 14px; font-size: 12.5px; line-height: 1.5; color: #c3bab1; }
   #review div { display: flex; gap: 8px; }
-  #review button { flex: 1; height: 32px; border: 0; border-radius: 10px; font: 600 12.5px inherit; cursor: pointer; }
+  #review button { flex: 1; height: 36px; border: 0; border-radius: 18px; font: 600 13px inherit; cursor: pointer; transition: transform 200ms cubic-bezier(0.2, 1.3, 0.3, 1); }
+  #review button:hover { transform: scale(1.05); }
   #ok { background: #ffc24b; color: #1b1203; }
-  #no { background: rgba(255, 255, 255, 0.12); color: #fff4ea; }
-  #ring { position: fixed; display: none; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 14px; border: 2.5px solid #ffc24b; box-shadow: 0 0 18px rgba(255, 194, 75, 0.8); pointer-events: none; animation: pulse 1.2s ease-in-out infinite; }
-  @keyframes pulse { 50% { transform: scale(1.16); opacity: 0.6; } }
-  #x { position: fixed; display: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 8px; background: #140e0a; color: #fff; font: 600 13px/22px inherit; text-align: center; cursor: pointer; box-shadow: 0 0 0 1px rgba(255, 232, 214, 0.35), 0 4px 12px rgba(0, 0, 0, 0.5); }
-  @media (prefers-reduced-motion: reduce) { .ripple, #ring, .note, #glow::before, #review, #badge i, #cursor.press svg { animation: none; } }
+  #no { background: rgba(255, 255, 255, 0.12); color: #f6f2ed; }
+  #ring { position: fixed; display: none; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; border: 2.5px solid #ffc24b; box-shadow: 0 0 20px rgba(255, 194, 75, 0.85), inset 0 0 12px rgba(255, 194, 75, 0.5); pointer-events: none; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.22); opacity: 0.55; } }
+  #x { position: fixed; display: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: #0e0c0b; color: #fff; font: 600 13px/22px inherit; text-align: center; cursor: pointer; box-shadow: 0 0 0 1px rgba(255, 176, 112, 0.6), 0 4px 12px rgba(0, 0, 0, 0.55); }
+  @media (prefers-reduced-motion: reduce) { .ripple, #ring, .note, #glow::before, #glow::after, #review, #badge i, #badge s u, #cursor::before, #cursor span, #cursor span::before, #cursor.press svg { animation: none; } }
 </style>
 <div id="glow"></div>
 <canvas id="c"></canvas>
 <div id="notes"></div>
 <div id="ring"></div>
 <div id="review"><b>Approve this step?</b><p id="what"></p><div><button id="ok">Do it</button><button id="no">Skip</button></div></div>
-<div id="cursor"><svg width="28" height="30" viewBox="0 0 28 30"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc79b"/><stop offset="0.55" stop-color="#ff7a2f"/><stop offset="1" stop-color="#d9480f"/></linearGradient></defs><path d="M4.6 3.2 Q3.6 2.6 3.8 3.9 L7.2 24.6 Q7.5 26 8.5 25 L13.2 19.6 Q13.9 18.9 14.8 19 L22.4 19.6 Q23.8 19.6 22.7 18.6 Z" fill="url(#g)" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="tag" class="off"><b id="doing"></b></span></div>
-<div id="badge"><i></i>Sky Cloud is working<em>·</em><kbd>Esc</kbd><kbd>Esc</kbd><em>stops it</em></div>
+<div id="cursor"><svg width="30" height="32" viewBox="0 0 30 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#ffd9b8"/><stop offset="1" stop-color="#ff9a55"/></linearGradient><linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a2f"/><stop offset="1" stop-color="#ff3d6e"/></linearGradient></defs><path d="M4 3 L4.6 24.2 Q4.7 25.6 5.8 24.7 L10.9 20.3 L14.4 28 Q14.9 29 15.9 28.6 L18 27.7 Q19 27.2 18.6 26.2 L15.2 18.7 L21.9 18.3 Q23.3 18.2 22.3 17.2 L5.6 2.4 Q4 1.2 4 3 Z" fill="url(#g)" stroke="url(#r)" stroke-width="2" stroke-linejoin="round"/></svg><span id="tag" class="off"><b id="doing"></b></span></div>
+<div id="badge"><i></i>Sky Cloud is working<s><u></u><u></u><u></u></s><kbd>Esc</kbd><kbd>Esc</kbd><em>stops it</em></div>
 <button id="x" aria-label="Remove">×</button>
 <script>
 // Sky Cloud's see-through layer over the real screen: ink (points, boxes, strokes), notes, Sky Cloud's own
@@ -62,7 +76,7 @@ const c = $("c"), ctx = c.getContext("2d"), cursorEl = $("cursor"), notesEl = $(
 const TONE = { guide: "#ff7a2f", act: "#ffc24b" };
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // The pointer's journey: where it set off from, where it is going, when, and the light it leaves behind.
-let trip = null, here = null, tail = [];
+let trip = null, here = null, tail = [], sparks = [];
 const PALETTE = { white: "#ffffff", black: "#0b0d12", red: "#ff5a52", orange: "#ff9f43", yellow: "#ffd84d", green: "#3ddc84", blue: "#4da3ff", purple: "#b18cff" };
 const TEXT_ON = { white: "#0b0d12", yellow: "#0b0d12", green: "#06200f", orange: "#201003" };
 let marks = [], notes = [], review = null, clicks = -1, cursorAt = null, hoverId = "", solid = false, idle = true, glowing = false;
@@ -90,11 +104,13 @@ function setInk(s) {
     cursorAt = { x, y };
   } else { cursorEl.style.opacity = "0"; cursorAt = null; trip = null; here = null; tail = []; }
   if (clicks >= 0 && s.click > clicks && cursorAt) {
-    for (const cls of ["ripple", "ripple late"]) {
+    for (const cls of ["ripple flash", "ripple", "ripple late"]) {
       const r = document.createElement("div"); r.className = cls; r.style.left = cursorAt.x + "px"; r.style.top = cursorAt.y + "px";
       document.body.appendChild(r); setTimeout(() => r.remove(), 760);
     }
     cursorEl.classList.remove("press"); void cursorEl.offsetWidth; cursorEl.classList.add("press");
+    // A click throws sparks outwards from the tip.
+    if (!still) for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.2832 + Math.random() * 0.4, v = 0.1 + Math.random() * 0.22; sparks.push({ x: cursorAt.x, y: cursorAt.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, at: now, life: 380 + Math.random() * 260, r: 1.4 + Math.random() * 2 }); }
   }
   clicks = s.click || 0;
   glowing = s.glow === true;
@@ -185,16 +201,33 @@ function frame(now) {
   if (trip) {
     const t = trip.ms > 0 ? Math.min(1, (now - trip.t0) / trip.ms) : 1, e = 1 - Math.pow(1 - t, 3), arc = Math.sin(Math.PI * e);
     here = { x: trip.fx + (trip.tx - trip.fx) * e + trip.bx * arc, y: trip.fy + (trip.ty - trip.fy) * e + trip.by * arc };
-    if (t >= 1) trip = null; else tail.push({ x: here.x, y: here.y, at: now });
+    if (t >= 1) trip = null;
+    else {
+      tail.push({ x: here.x, y: here.y, at: now });
+      if (!still) sparks.push({ x: here.x + (Math.random() - 0.5) * 8, y: here.y + (Math.random() - 0.5) * 8, vx: (Math.random() - 0.5) * 0.05, vy: (Math.random() - 0.5) * 0.05 + 0.015, at: now, life: 320 + Math.random() * 300, r: 1 + Math.random() * 2 });
+    }
   }
   if (here && cursorAt) cursorEl.style.transform = `translate(${here.x - 4}px, ${here.y - 3}px)`;
-  tail = tail.filter((p) => now - p.at < 240);
+  tail = tail.filter((p) => now - p.at < 300);
   if (tail.length > 1 && here) {
-    ctx.save(); ctx.lineCap = "round"; ctx.shadowColor = "#ff7a2f"; ctx.shadowBlur = 12;
+    // A comet tail: a wide orange glow with a thin white-hot core.
+    ctx.save(); ctx.lineCap = "round"; ctx.shadowColor = "#ff7a2f"; ctx.shadowBlur = 16;
     for (let i = 1; i < tail.length; i++) {
-      const a = tail[i - 1], b = tail[i], life = 1 - (now - b.at) / 240;
-      ctx.globalAlpha = 0.55 * life; ctx.strokeStyle = "#ffb87f"; ctx.lineWidth = 1 + 5 * life;
+      const a = tail[i - 1], b = tail[i], life = 1 - (now - b.at) / 300;
+      ctx.globalAlpha = 0.6 * life; ctx.strokeStyle = "#ff7a2f"; ctx.lineWidth = 1 + 8 * life;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.globalAlpha = 0.9 * life; ctx.strokeStyle = "#fff3e2"; ctx.lineWidth = 0.5 + 2 * life;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  sparks = sparks.filter((p) => now - p.at < p.life);
+  if (sparks.length) {
+    ctx.save(); ctx.shadowColor = "#ff7a2f"; ctx.shadowBlur = 10;
+    for (const p of sparks) {
+      const age = now - p.at, k = 1 - age / p.life;
+      ctx.globalAlpha = k; ctx.fillStyle = k > 0.6 ? "#fff3e2" : k > 0.3 ? "#ffb070" : "#ff5a1a";
+      ctx.beginPath(); ctx.arc(p.x + p.vx * age, p.y + p.vy * age + 0.00015 * age * age, p.r * (0.4 + 0.6 * k), 0, 6.2832); ctx.fill();
     }
     ctx.restore();
   }
@@ -241,7 +274,7 @@ function frame(now) {
     }
     ctx.restore();
   }
-  const empty = !marks.length && !notes.length && !review && !cursorAt && !glowing;
+  const empty = !marks.length && !notes.length && !review && !cursorAt && !glowing && !sparks.length;
   if (empty && !idle) { idle = true; xEl.style.display = "none"; if (solid) { solid = false; bridge?.hit(false); } bridge?.idle(); }
   requestAnimationFrame(frame);
 }

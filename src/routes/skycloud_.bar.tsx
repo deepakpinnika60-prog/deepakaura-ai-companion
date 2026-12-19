@@ -107,7 +107,7 @@ function SkyBarWindow() {
     return (
       <main className="sky-workspace sky-plain">
         <p>The Sky Cloud bar opens from the AURA app on your computer.</p>
-        <Link to="/skycloud" className="sk-btn">About Sky Cloud</Link>
+        <Link to="/skycloud" className="sp-btn">About Sky Cloud</Link>
       </main>
     );
   }

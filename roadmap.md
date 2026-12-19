@@ -52,3 +52,4 @@
 - [x] Completely new look for the dock, on-screen pointer layer, Sky Cloud page and download page (checked in a browser at desktop and phone sizes).
 - [x] 1301 tests pass; helper code compiles and its Windows commands parse; Windows self test extended (control list, travelling pointer).
 - [ ] Not verified: a real voice session on a Windows laptop (no AI keys or Windows here). Read Aura-selftest.txt from the next installer build; the owner must publish and reinstall the app.
+- [x] Second redesign (owner found the first "just OK"): black-glass dock with a living orb and ring of light, new demo screen, both pages, pointer with comet tail and sparks; checked in a browser at laptop and phone sizes.
