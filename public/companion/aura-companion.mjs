@@ -110,6 +110,8 @@ if(Array.IndexOf(own,GetForegroundWindow().ToInt64())<0)return;
 long[] w=Wins();long pick=0;
 foreach(long h in w){if(Array.IndexOf(own,h)>=0)continue;if(!Top(new IntPtr(h))){pick=h;break;}if(pick==0)pick=h;}
 if(pick!=0){Focus(new IntPtr(pick));Thread.Sleep(120);}}
+// A window's title, and whether it is a dialog box.
+public static string Info(long h){if(h==0)return ((char)9).ToString();IntPtr p=new IntPtr(h);StringBuilder s=new StringBuilder(160);GetWindowText(p,s,160);StringBuilder c=new StringBuilder(64);GetClassName(p,c,64);return s.ToString().Replace((char)9,' ')+((char)9).ToString()+(c.ToString()=="#32770"?"dialog":"");}
 // The window that appeared since "before", brought to the front.
 public static bool Fresh(long[] before,int tries){
 if(before==null)before=new long[0];
@@ -154,13 +156,16 @@ double cx=r.X+r.Width/2,cy=r.Y+r.Height/2;
 try{System.Windows.Point p;if(e.TryGetClickablePoint(out p)&&p.X>=r.X&&p.X<=r.X+r.Width&&p.Y>=r.Y&&p.Y<=r.Y+r.Height){cx=p.X;cy=p.Y;}}catch(Exception){}
 return Out(cx,cy,how,label,"");}
 // Every control on show in one window, read in one go. A window that takes too long is skipped.
-static void All(IntPtr h,List<AutomationElement> into,int ms){
+static void All(IntPtr h,List<AutomationElement> into,int ms){All(h,into,ms,false);}
+// deep also reads what each control holds (its value), for reading a window's text.
+static void All(IntPtr h,List<AutomationElement> into,int ms,bool deep){
 List<AutomationElement> got=new List<AutomationElement>();
 Thread t=new Thread(delegate(){
 try{
 AutomationElement root=AutomationElement.FromHandle(h);
 CacheRequest cr=new CacheRequest();
 cr.Add(AutomationElement.NameProperty);cr.Add(AutomationElement.ControlTypeProperty);cr.Add(AutomationElement.BoundingRectangleProperty);cr.Add(AutomationElement.IsEnabledProperty);
+if(deep){cr.Add(AutomationElement.IsPasswordProperty);cr.Add(ValuePattern.ValueProperty);}
 using(cr.Activate()){
 AutomationElementCollection c=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsOffscreenProperty,false));
 lock(got){foreach(AutomationElement e in c)got.Add(e);}
@@ -199,6 +204,64 @@ rows.Add(new KeyValuePair<long,string>((long)(gy/12)*10000+gx,q+name+q+" "+gx+",
 rows.Sort(delegate(KeyValuePair<long,string> a,KeyValuePair<long,string> b){return a.Key.CompareTo(b.Key);});
 StringBuilder o=new StringBuilder();int n=0;
 foreach(KeyValuePair<long,string> k in rows){if(n++>=max||o.Length>1500)break;if(o.Length>0)o.Append("; ");o.Append(k.Value);}
+return o.ToString();
+}catch(Exception){return "";}}
+static string Flat(string s,int max){
+if(s==null)return "";
+s=s.Replace((char)9,' ').Replace((char)10,' ').Replace((char)13,' ').Trim();
+return s.Length>max?s.Substring(0,max):s;}
+// Where the keyboard is right now: its kind (secret = a password box, text = something that takes typing,
+// other = anything else), the control's label, and what it holds ("?" when Windows cannot say).
+public static string[] Field(){
+string[] r=new string[]{"other","","?"};
+Thread t=new Thread(delegate(){
+try{
+AutomationElement e=AutomationElement.FocusedElement;if(e==null)return;
+ControlType ct=e.Current.ControlType;string label=Label(e.Current.Name,ct);
+if(e.Current.IsPassword){lock(r){r[0]="secret";r[1]=label;}return;}
+bool edit=ct==ControlType.Edit||ct==ControlType.Document||ct==ControlType.ComboBox;
+string val=null;object p;
+if(e.TryGetCurrentPattern(ValuePattern.Pattern,out p)){ValuePattern v=(ValuePattern)p;if(!v.Current.IsReadOnly)edit=true;val=v.Current.Value;}
+else if(e.TryGetCurrentPattern(TextPattern.Pattern,out p)){val=((TextPattern)p).DocumentRange.GetText(4000);}
+lock(r){r[0]=edit?"text":"other";r[1]=label;r[2]=val==null?"?":Flat(val,4000);}
+}catch(Exception){}
+});
+t.IsBackground=true;t.Start();t.Join(700);
+lock(r){return new string[]{r[0],r[1],r[2]};}
+}
+// The words in a window, top to bottom: labels, list rows, and what text boxes hold. Password boxes are skipped.
+// Read from Windows itself, so small print is exact and nothing has to be on show at a readable size.
+public static string Read(long h,int max){
+try{
+if(h==0)return "";
+int sw=GetSystemMetrics(0),sh=GetSystemMetrics(1);
+List<AutomationElement> all=new List<AutomationElement>();
+All(new IntPtr(h),all,1200,true);
+List<KeyValuePair<long,string>> rows=new List<KeyValuePair<long,string>>();
+Dictionary<string,bool> seen=new Dictionary<string,bool>();
+foreach(AutomationElement c in all){
+string name;ControlType t;System.Windows.Rect r;string val="";
+try{
+name=c.Cached.Name;t=c.Cached.ControlType;r=c.Cached.BoundingRectangle;
+object pw=c.GetCachedPropertyValue(AutomationElement.IsPasswordProperty);
+if(pw is bool&&(bool)pw)continue;
+object v=c.GetCachedPropertyValue(ValuePattern.ValueProperty,true);
+if(v is string)val=(string)v;
+}catch(Exception){continue;}
+if(t==ControlType.Window||t==ControlType.Pane||t==ControlType.TitleBar||t==ControlType.ScrollBar||t==ControlType.Thumb||r.IsEmpty)continue;
+bool big=t==ControlType.Document||t==ControlType.Edit;
+if(big&&val.Length==0){try{object p;if(c.TryGetCurrentPattern(TextPattern.Pattern,out p))val=((TextPattern)p).DocumentRange.GetText(max);}catch(Exception){}}
+name=Flat(name,200);val=Flat(val,big?max:300);
+string text=val.Length==0||val==name?name:(name.Length==0?val:name+": "+val);
+if(text.Length==0||seen.ContainsKey(text))continue;
+seen[text]=true;
+double cx=r.X+r.Width/2,cy=r.Y+r.Height/2;
+int gx=(int)(cx*1000/sw),gy=(int)(cy*1000/sh);
+rows.Add(new KeyValuePair<long,string>((long)(gy/12)*10000+gx,text));
+}
+rows.Sort(delegate(KeyValuePair<long,string> a,KeyValuePair<long,string> b){return a.Key.CompareTo(b.Key);});
+StringBuilder o=new StringBuilder();
+foreach(KeyValuePair<long,string> k in rows){if(o.Length+k.Value.Length>max)break;if(o.Length>0)o.Append((char)10);o.Append(k.Value);}
 return o.ToString();
 }catch(Exception){return "";}}
 // Where to really click. The model gives a rough spot and the name of the thing; Windows knows where
@@ -330,6 +393,8 @@ function inside(p) {
   return abs;
 }
 
+/** What open_url may open: web addresses, and links that only ever open an app at a place (never a file or a command). */
+const LINK = /^(https?:\/\/[^\s]+|(mailto|tel|sms|whatsapp|tg|msteams|zoommtg|spotify|bingmaps|ms-settings|ms-clock|ms-photos|ms-calculator|onenote):[^\s"<>|\u0000-\u001f]{1,580})$/i;
 /** Folders people ask for by name. */
 const FOLDERS = { desktop: "Desktop", documents: "MyDocuments", "my documents": "MyDocuments", pictures: "MyPictures", photos: "MyPictures", music: "MyMusic", videos: "MyVideos", home: "UserProfile", "user folder": "UserProfile" };
 const EXPLORER = /^(file ?explorer|windows explorer|explorer|files|my files|this pc|my computer)$/i;
@@ -345,6 +410,18 @@ function aimed(verb, want, out) {
   const nx = Number(x) / Number(sw), ny = Number(y) / Number(sh);
   const result = (title ? `${text}; window in front: "${title.slice(0, 120)}"` : text).slice(0, 600);
   return nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1 ? { result, at: { nx, ny } } : { result };
+}
+
+/** What typing really did, in words for the model: where the text went and whether the field shows it. */
+function typed(text, keys, out) {
+  const [kind = "text", label = "", val = "?"] = String(out).split("\t");
+  const flat = (v) => String(v).replace(/\s+/g, " ").trim().toLowerCase();
+  const n = String(text).length, after = keys ? `, then pressed ${keys}` : "";
+  const where = label && !label.startsWith('""') ? ` into ${label}` : "";
+  if (kind === "other") return `pasted ${n} chars${after}, but the keyboard was not in a text box${label ? ` (it was on ${label})` : ""}. Check the newest frame: if the text is not there, type again and give the field's x, y and target so it is clicked first`;
+  if (val === "?" || val.length >= 3900) return `typed ${n} chars${where}${after}`;
+  if (flat(val).includes(flat(text).slice(0, 24))) return `typed ${n} chars${where}${after}; the field shows the text`;
+  return `pasted ${n} chars${where}${after}, but the field does not show them yet (it reads "${val.slice(0, 80)}"). Check the newest frame before typing again`;
 }
 
 async function act(a) {
@@ -370,10 +447,24 @@ async function act(a) {
     case "double_click": return mouse(2, 4, 2, "double-clicked");
     case "right_click": return mouse(8, 16, 1, "right-clicked");
     case "type": {
-      // Text goes in as one paste; keys given with it (Enter, Tab) are pressed straight after, in the same step.
-      const then = a.keys ? `Start-Sleep -m 120;[System.Windows.Forms.SendKeys]::SendWait(${q(a.keys)});Start-Sleep -m 60;` : "";
-      const title = await ps(`[W]::Away(${own});Set-Clipboard -Value ${q(a.text)};Start-Sleep -m 60;[System.Windows.Forms.SendKeys]::SendWait('^v');Start-Sleep -m 70;${then}[W]::Title()`);
-      return front(`typed ${String(a.text).length} chars${a.keys ? `, then pressed ${a.keys}` : ""}`, title);
+      // With a position, the field is clicked first, so the text can only go where it was meant to. The keyboard's
+      // place is then checked: a password box is never typed into, and the result says whether the text arrived.
+      const text = String(a.text ?? ""), want = String(a.target ?? "").slice(0, 160);
+      const spot = frac(a.nx) !== null && frac(a.ny) !== null;
+      const focus = spot
+        ? `$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};[W]::Glide([int]$t[0],[int]$t[1],${glide});Start-Sleep -m 35;[W]::Press(2,4,1);Start-Sleep -m 150;`
+        : `[W]::Away(${own});`;
+      const field = "$(if($global:skyU -eq 'ok'){[U]::Field()}else{@('text','','?')})";
+      const clear = a.clear === true ? "if($f[0] -eq 'text'){[System.Windows.Forms.SendKeys]::SendWait('^a');Start-Sleep -m 50};" : "";
+      const then = a.keys ? `Start-Sleep -m 60;[System.Windows.Forms.SendKeys]::SendWait(${q(a.keys)});Start-Sleep -m 60;` : "";
+      let out;
+      try {
+        out = await ps(`${focus}$f=${field};if($f[0] -eq 'secret'){throw 'SKY-SECRET'};${clear}Set-Clipboard -Value ${q(text)};Start-Sleep -m 60;[System.Windows.Forms.SendKeys]::SendWait('^v');Start-Sleep -m 110;$g=${field};${then}(@($g)+[W]::Title()) -join [char]9`);
+      } catch (e) {
+        if (/SKY-SECRET/.test(e.message)) throw new Error("The keyboard is in a password box, so nothing was typed. Passwords and codes are typed by the user: ask them to type it, then carry on.");
+        throw e;
+      }
+      return front(typed(text, a.keys, out), String(out).split("\t")[3]);
     }
     case "key": return front(`pressed ${a.keys}`, await ps(`[W]::Away(${own});[System.Windows.Forms.SendKeys]::SendWait(${q(a.keys)});Start-Sleep -m 60;[W]::Title()`));
     case "move": await ps(here); return "moved";
@@ -392,9 +483,12 @@ async function act(a) {
       return "scrolled";
     }
     case "open_url": {
-      if (!/^https?:\/\//i.test(a.url)) throw new Error("Only http(s) URLs");
-      await ps(`$b=[W]::Wins();Start-Process ${q(a.url)};[void][W]::Fresh($b,8)`);
-      return `opened ${a.url}`;
+      // A web address, or a link that opens an app at the right place (a chat, a new email, a settings page).
+      if (!LINK.test(String(a.url))) throw new Error("Only web addresses and app links can be opened");
+      if (/^https?:/i.test(a.url)) { await ps(`$b=[W]::Wins();Start-Process ${q(a.url)};[void][W]::Fresh($b,8)`); return `opened ${a.url}`; }
+      const scheme = String(a.url).split(":")[0].toLowerCase();
+      const title = await ps(`$b=[W]::Wins();try{Start-Process ${q(a.url)}}catch{throw 'No app on this computer opens ${scheme} links. Open the app by name instead.'};[void][W]::Fresh($b,12);[W]::Title()`);
+      return front(`opened the ${scheme} link`, title);
     }
     case "open_app": {
       const app = String(a.app ?? "").trim(), name = app.toLowerCase();
@@ -414,6 +508,14 @@ async function act(a) {
     case "write_text": await fs.writeFile(inside(a.path), String(a.text ?? "")); return `wrote ${a.path}`;
     // The controls on the screen right now, by name and position. Nothing is touched.
     case "look": return ps(`$h=[W]::Front(${own});if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,48)}else{''}`, 8000);
+    // The words in the window in front, read from Windows. Nothing is touched.
+    case "read": return ps(`$h=[W]::Front(${own});if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Read($h,3000)}else{''}`, 12000);
+    // For the app itself after each step: which window is in front, whether it is a dialog box, and its controls.
+    case "scan": {
+      const out = await ps(`$h=[W]::Front(${own});[W]::Info($h)+[char]9+$(if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,48)}else{''})`, 8000);
+      const [title = "", kind = "", controls = ""] = String(out).split("\t");
+      return { result: controls, front: title, dialog: kind === "dialog" };
+    }
     case "wait": await new Promise((r) => setTimeout(r, Math.min(5000, a.ms ?? 1000))); return "waited";
     default: throw new Error("Unknown action " + a.type);
   }
@@ -481,8 +583,9 @@ if (process.send) {
         const a = m.action && typeof m.action === "object" ? m.action : {};
         const done = await act({ ...a, own: m.own });
         const result = typeof done === "string" ? done : done.result;
-        if (a.type !== "look") log(`sky ${a.type} ${JSON.stringify({ ...a, text: a.text ? `[${String(a.text).length} chars]` : undefined })} → ${String(result).slice(0, 160)}`);
-        return reply({ ok: true, result, ...(typeof done === "object" && done.at ? { at: done.at } : {}) });
+        if (a.type !== "look" && a.type !== "scan" && a.type !== "read") log(`sky ${a.type} ${JSON.stringify({ ...a, text: a.text ? `[${String(a.text).length} chars]` : undefined })} → ${String(result).slice(0, 160)}`);
+        const more = typeof done === "object" ? { ...(done.at ? { at: done.at } : {}), ...(typeof done.front === "string" ? { front: done.front, dialog: done.dialog === true } : {}) } : {};
+        return reply({ ok: true, result, ...more });
       }
       reply({ ok: false, error: "Unknown request" });
     } catch (e) {

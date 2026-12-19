@@ -2,7 +2,7 @@
 // (sender origin, shapes, limits), so a page that is not AURA gets nothing from these calls.
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("auraDesktop", {
-  version: 4,
+  version: 5,
   platform: process.platform,
   sky: {
     info: () => ipcRenderer.invoke("sky:info"),

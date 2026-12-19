@@ -35,7 +35,7 @@ const fromSite = (e) => { try { return new URL(e.senderFrame.url).origin === ORI
 const fromBar = (e) => alive(bar) && e.sender === bar.webContents && fromSite(e);
 const fromOverlay = (e) => alive(overlay) && e.sender === overlay.webContents;
 const tellBar = (event) => { if (alive(bar)) bar.webContents.send("sky:event", event); };
-const info = () => ({ version: 4, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
+const info = () => ({ version: 5, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
 
 // The helper that moves the mouse and types. The app owns it and talks to it directly, so there is
 // no pairing to lose; if it ever stops, it is started again.
@@ -67,6 +67,8 @@ const askCompanion = (msg, ms) => new Promise((done) => {
   try { companion.send({ kind: "sky", id, ...msg }); } catch { asks.delete(id); clearTimeout(timer); done({ ok: false, error: "helper" }); }
 });
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+/** The title of the window that was in front after Sky Cloud's last step. */
+let lastFront = "";
 /** A window's own handle, so the helper can tell Sky Cloud's windows from the user's. */
 const handle = (w) => { try { const b = w.getNativeWindowHandle(); return b.length >= 8 ? Number(b.readBigInt64LE(0)) : b.readInt32LE(0); } catch { return 0; } };
 
@@ -240,8 +242,11 @@ function wireIpc() {
     if (!a) return { ok: false, error: "invalid" };
     const own = [handle(bar), handle(overlay)].filter((h) => h > 0);
     // What can be pressed on the screen right now, read from Windows by name. Nothing is touched.
-    const look = async (ms) => { const r = await askCompanion({ op: "act", action: { type: "look" }, own }, ms); return r.ok ? text(r.result, 1800) : ""; };
-    if (a.type === "look") return { ok: true, result: await look(9000), settled: true };
+    // Also which window is in front and whether it is a dialog box, so a popup that appeared is named, not guessed.
+    const scan = async (ms) => { const r = await askCompanion({ op: "act", action: { type: "scan" }, own }, ms); return r.ok ? { seen: text(r.result, 1800), front: text(r.front, 160), dialog: r.dialog === true } : { seen: "", front: "", dialog: false }; };
+    if (a.type === "look") { const s = await scan(9000); if (s.front) lastFront = s.front; return { ok: true, result: s.seen, settled: true }; }
+    // The words in the window in front, read from Windows. Nothing is touched.
+    if (a.type === "read") { const r = await askCompanion({ op: "act", action: a, own }, 14000); return r.ok ? { ok: true, result: text(r.result, 3200), settled: true } : { ok: false, error: text(r.error, 300) }; }
     const esc = busy && pressesEsc(a);
     let done;
     // The bar is invisible to Sky Cloud's eyes; a click aimed behind it must reach what is behind it.
@@ -264,8 +269,13 @@ function wireIpc() {
     // Give the screen a moment to react, then read what is on it now: the next step is aimed from
     // those names and positions rather than from a guess at the picture.
     await pause(a.type === "open_url" ? 420 : 220);
-    const seen = await look(4000);
-    return seen ? { ...done, seen } : done;
+    const s = await scan(4000);
+    const opened = a.type === "open_app" || a.type === "open_url";
+    // A window nobody asked for (a prompt, a popup, an error box) is said in words, so the next step deals with it.
+    if (s.front && lastFront && s.front !== lastFront && !opened) done.result = text(`${done.result}; ${s.dialog ? "a dialog box" : "a different window"} is now in front: "${s.front}" (before: "${lastFront}")`, 900);
+    else if (s.dialog) done.result = text(`${done.result}; a dialog box is in front: "${s.front}"`, 900);
+    if (s.front) lastFront = s.front;
+    return s.seen ? { ...done, seen: s.seen } : done;
   });
   ipcMain.handle("sky:open", (e) => (fromSite(e) ? openBar() : false));
   ipcMain.on("sky:hide", (e) => { if (fromBar(e)) hideBar(); });

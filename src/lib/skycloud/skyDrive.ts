@@ -1,10 +1,12 @@
 /** Sky Cloud executor: turns an approved action into a call to the AURA app on the user's own laptop. */
 import { autoPairDesktop, desktopCall, desktopStatus, desktopToken, setDesktopToken } from "../auraDesktop";
 import { skyDesktop } from "./skyDesktop";
-import { isPointerAction, type SkyAction } from "./skyProtocol";
+import { isAimed, isPointerAction, linkKind, type SkyAction } from "./skyProtocol";
 
 /** `direct` means the desktop app carries the actions itself: no pairing, and the screen it sees is the screen it clicks. */
-export type SkyCompanion = { host: string; paused: boolean; width: number; height: number; direct?: true };
+export type SkyCompanion = { host: string; paused: boolean; width: number; height: number; direct?: true; /** The desktop app's version, when it said. */ version?: number };
+/** From this app version on, typing clicks its box first, windows can be read as text and app links open. */
+const SKY_APP_TYPES_IN_PLACE = 5;
 /** The laptop's controls dropped out mid-task; they are looked up again before the next action. */
 export class SkyLinkLost extends Error {}
 
@@ -44,7 +46,8 @@ export async function linkCompanion(): Promise<SkyCompanionLink> {
     try {
       const r = await desk.control();
       if (!r.ok) return { companion: null, problem: controlProblem(r.error) };
-      return { companion: { host: "this laptop", paused: r.paused === true, width: 0, height: 0, direct: true }, problem: "" };
+      const version = await desk.info().then((i) => i?.version, () => undefined);
+      return { companion: { host: "this laptop", paused: r.paused === true, width: 0, height: 0, direct: true, ...(typeof version === "number" ? { version } : {}) }, problem: "" };
     } catch {
       return { companion: null, problem: HELPER_DOWN };
     }
@@ -82,20 +85,29 @@ export async function runStep(a: SkyAction, c: SkyCompanion, glide?: number): Pr
   if (c.direct) {
     const act = skyDesktop()?.act;
     if (!act) throw new SkyLinkLost("The laptop's controls are not available.");
+    // An app from before typing-in-place: the box is clicked as a step of its own, and what it cannot do is said plainly.
+    const old = (c.version ?? SKY_APP_TYPES_IN_PLACE) < SKY_APP_TYPES_IN_PLACE;
+    if (old && a.action === "read") throw new Error("Reading a window's words needs the newer AURA app. Go by the newest frame and the controls list.");
+    if (old && a.action === "open_url" && linkKind(a.url) === "app") throw new Error("App links need the newer AURA app. Open the app by name with open_app instead.");
+    const aimed = isAimed(a) && !(old && a.action === "type");
+    if (old && a.action === "type" && isAimed(a)) {
+      const r = await act({ type: "click", ms: 900, nx: a.x!, ny: a.y!, ...(a.target ? { target: a.target } : {}), ...(glide ? { glide } : {}) });
+      if (!r.ok) throw new Error(String(r.error ?? "The box could not be clicked.").slice(0, 300));
+    }
     const r = await act({
-      type: a.action, ms: 900, ...(a.target && isPointerAction(a.action) ? { target: a.target } : {}),
+      type: a.action, ms: 900, ...(a.target && aimed ? { target: a.target } : {}),
       // The real pointer travels to the spot in this time, alongside Sky Cloud's own.
-      ...(glide && isPointerAction(a.action) ? { glide } : {}),
-      ...(a.x !== undefined ? { nx: a.x } : {}), ...(a.y !== undefined ? { ny: a.y } : {}),
+      ...(glide && aimed ? { glide } : {}), ...(a.clear ? { clear: true } : {}),
+      ...(a.x !== undefined && (aimed || a.action !== "type") ? { nx: a.x } : {}), ...(a.y !== undefined && (aimed || a.action !== "type") ? { ny: a.y } : {}),
       ...(a.x2 !== undefined ? { nx2: a.x2 } : {}), ...(a.y2 !== undefined ? { ny2: a.y2 } : {}),
       ...(a.text !== undefined ? { text: a.text } : {}), ...(a.keys ? { keys: a.keys } : {}),
       ...(a.amount !== undefined ? { amount: a.amount } : {}), ...(a.url ? { url: a.url } : {}), ...(a.app ? { app: a.app } : {}),
     });
-    if (r.ok) return { detail: String(r.result ?? "done").slice(0, a.action === "look" ? 1800 : 600), ...(r.at ? { at: r.at } : {}), ...(r.seen ? { seen: String(r.seen).slice(0, 1800) } : {}), ...(r.settled ? { settled: true } : {}) };
+    if (r.ok) return { detail: String(r.result ?? "done").slice(0, a.action === "read" ? 3200 : a.action === "look" ? 1800 : 900), ...(r.at ? { at: r.at } : {}), ...(r.seen ? { seen: String(r.seen).slice(0, 1800) } : {}), ...(r.settled ? { settled: true } : {}) };
     if (r.error === "helper" || r.error === "timeout") throw new SkyLinkLost("The laptop's controls stopped answering. Check the screen, then try once more.");
     throw new Error(r.error === "invalid" ? "That action was not understood." : String(r.error ?? "The step failed.").slice(0, 300));
   }
-  if (a.action === "look") return { detail: "" };
+  if (a.action === "look" || a.action === "read") return { detail: "" };
   const px = (v: number | undefined, size: number) => (v === undefined ? undefined : Math.round(v * size));
   const body = {
     type: a.action,

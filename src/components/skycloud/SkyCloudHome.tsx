@@ -118,7 +118,7 @@ export function SkyCloudHome({ signedIn }: { signedIn: boolean | null }) {
             <div className="sp-start">
               <p><b>Sky Cloud is on.</b> Press <kbd>{shortcutLabel(info.shortcut)}</kbd> in any app, or open it here.</p>
               <button type="button" className="sp-btn" onClick={() => void desk.open()}>Open Sky Cloud<ArrowUpRight className="h-4 w-4" aria-hidden="true" /></button>
-              {older && <p className="sp-soft">A newer AURA app is out: its pointer moves smoothly and its clicks land more exactly. <Link to="/download">Get it</Link>.</p>}
+              {older && <p className="sp-soft">A newer AURA app is out: it types into the right box and checks the text arrived, reads windows exactly, and deals with popups by itself. <Link to="/download">Get it</Link>.</p>}
             </div>
           ) : (
             <div className="sp-start">

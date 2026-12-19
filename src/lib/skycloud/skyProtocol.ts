@@ -38,7 +38,7 @@ export type SkyMark = {
   ttl: number;
 };
 
-export const SKY_ACTIONS = ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "open_url", "open_app", "look", "wait"] as const;
+export const SKY_ACTIONS = ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "open_url", "open_app", "look", "read", "wait"] as const;
 export type SkyActionName = (typeof SKY_ACTIONS)[number];
 export const SKY_RISKS = ["none", "send", "delete", "pay", "credential", "submit", "install", "account"] as const;
 export type SkyRisk = (typeof SKY_RISKS)[number];
@@ -55,6 +55,8 @@ export type SkyAction = {
   url?: string;
   /** A program name, a Windows settings page or a folder, for open_app. */
   app?: string;
+  /** For type: replace what the box already holds instead of adding to it. */
+  clear?: boolean;
   /** What the model says it is acting on, in its own words. */
   target: string;
   risk: SkyRisk;
@@ -64,6 +66,21 @@ const MARK_TTL_MS = 6000;
 const NOTE_TTL_MS = 30_000;
 const POINTER: SkyActionName[] = ["click", "double_click", "right_click", "drag"];
 export const isPointerAction = (a: SkyActionName) => POINTER.includes(a);
+/** The action goes to a spot on the screen: a pointer action, or typing into a box that is clicked first. */
+export const isAimed = (a: Pick<SkyAction, "action" | "x" | "y">) => (isPointerAction(a.action) || a.action === "type") && a.x !== undefined && a.y !== undefined;
+
+/**
+ * Links that only ever open an app at a place (a chat, a new email, a settings page), never a file or a
+ * command. desktop/sky-act.cjs and the laptop helper keep the same list.
+ */
+export const SKY_APP_LINKS = ["mailto", "tel", "sms", "whatsapp", "tg", "msteams", "zoommtg", "spotify", "bingmaps", "ms-settings", "ms-clock", "ms-photos", "ms-calculator", "onenote"] as const;
+const APP_LINK = new RegExp(`^(${SKY_APP_LINKS.join("|")}):[^\\s"<>|\\u0000-\\u001f]{1,580}$`, "i");
+/** What open_url may open: a web address, an app link, or nothing. */
+export function linkKind(url: string | undefined): "web" | "app" | null {
+  const u = url ?? "";
+  if (/^https?:\/\/[^\s]+$/i.test(u)) return "web";
+  return APP_LINK.test(u) ? "app" : null;
+}
 
 /** Models send numbers as numbers or digit strings; anything else is dropped. */
 const grid = z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? Number(v) : v), z.number().finite()).optional();
@@ -73,8 +90,10 @@ const unit = (v: number | undefined) => (v === undefined ? undefined : Math.min(
 const markArgs = z.object({ x: grid, y: grid, w: grid, h: grid, label: short(80), shape: short(20), path: short(600) });
 const actionArgs = z.object({
   action: short(20), x: grid, y: grid, x2: grid, y2: grid, text: short(2000), keys: short(60),
-  amount: grid, url: short(600), app: short(260), target: short(160), risk: short(20),
+  amount: grid, url: short(600), app: short(260), target: short(160), risk: short(20), clear: z.unknown().optional(),
 });
+/** How many actions one act call may carry: the first and the ones in `then`. */
+export const SKY_PLAN_MAX = 6;
 
 const noteArgs = z.object({ text: short(400), x: grid, y: grid, color: short(12), background: short(12), size: short(8) });
 let markSeq = 0;
@@ -144,7 +163,25 @@ export function parseAction(args: unknown): SkyAction | null {
     ...(a.amount !== undefined ? { amount: Math.max(-20, Math.min(20, Math.round(a.amount))) } : {}),
     ...(a.url ? { url: a.url } : {}),
     ...(a.app?.trim() ? { app: a.app.trim() } : {}),
+    ...(action === "type" && (a.clear === true || a.clear === "true") ? { clear: true } : {}),
   };
+}
+
+/**
+ * An act call as the actions it asks for, in order: the first, then the ones listed in `then`.
+ * The list ends at the first entry that is not a known action, because what follows was planned on top of it.
+ */
+export function parsePlan(args: unknown): SkyAction[] {
+  const first = parseAction(args);
+  if (!first) return [];
+  const plan = [first];
+  const then = (args as { then?: unknown } | null)?.then;
+  for (const raw of Array.isArray(then) ? then.slice(0, SKY_PLAN_MAX - 1) : []) {
+    const next = parseAction(raw);
+    if (!next) break;
+    plan.push(next);
+  }
+  return plan;
 }
 
 /** One short line for the activity list and approval card. */
@@ -161,6 +198,7 @@ export function describeAction(a: SkyAction): string {
     case "open_url": return `Open ${a.url ?? "a page"}`;
     case "open_app": return `Open ${a.app ?? "an app"}`;
     case "look": return "Read the screen";
+    case "read": return "Read the window";
     case "wait": return "Wait a moment";
   }
 }
@@ -201,15 +239,20 @@ const INK_TOOLS = [
   },
 ];
 
+const ACT_PROPS = {
+  action: { type: "STRING", enum: [...SKY_ACTIONS] },
+  x: num, y: num, x2: num, y2: num, text: str, keys: str, amount: num, url: str, app: str, target: str,
+  clear: { type: "BOOLEAN" },
+  risk: { type: "STRING", enum: [...SKY_RISKS] },
+};
 const ACT_TOOL = {
   name: "act",
-  description: "Do ONE action on the user's computer, then wait for the result and the next frame. Coordinates are 0-1000 on the newest frame. open_app starts a program by name (notepad, explorer, chrome, excel, calc), opens a Windows settings page (ms-settings:display) or opens a folder by its full path, with the name in app. open_url opens a web address in the browser. look touches nothing: it lists the controls now on the screen with their positions. type pastes text where the keyboard is; add keys to press them straight after the text. key uses SendKeys syntax ({ENTER} {TAB} {ESC} ^l ^t %{F4}); ^{ESC} opens the Start menu. scroll amount is positive for down. Always fill target: for a click, the label of the control exactly as written on the screen, which the app uses to land on it; Set risk only on the one step that itself sends a message, email or post (send), deletes something for good (delete), pays or orders (pay), installs or removes software (install), changes an account (account) or needs a password or code (credential); every other step is none.",
+  description: "Do an action on the user's computer, then wait for the result and the next frame. Coordinates are 0-1000 on the newest frame. open_app starts a program by name (notepad, explorer, chrome, excel, calc), opens a Windows settings page (ms-settings:display) or opens a folder by its full path, with the name in app. open_url opens a web address in the browser, or an app link (mailto: tel: sms: whatsapp: tg: ms-settings:) that opens that app at the right place. look touches nothing: it lists the controls now on the screen with their positions. read touches nothing: it gives the words in the window in front, exactly as Windows holds them. type pastes text; give x, y and target to have that box clicked first, clear true to replace what it holds, and keys to press them straight after the text. key uses SendKeys syntax ({ENTER} {TAB} {ESC} ^l ^t %{F4}); ^{ESC} opens the Start menu. scroll amount is positive for down. then lists further actions to do straight after this one, in order, when they do not depend on what the screen shows in between. Always fill target: for a click, the label of the control exactly as written on the screen, which the app uses to land on it; Set risk only on the one step that itself sends a message, email or post (send), deletes something for good (delete), pays or orders (pay), installs or removes software (install), changes an account (account) or needs a password or code (credential); every other step is none.",
   parameters: {
     type: "OBJECT",
     properties: {
-      action: { type: "STRING", enum: [...SKY_ACTIONS] },
-      x: num, y: num, x2: num, y2: num, text: str, keys: str, amount: num, url: str, app: str, target: str,
-      risk: { type: "STRING", enum: [...SKY_RISKS] },
+      ...ACT_PROPS,
+      then: { type: "ARRAY", items: { type: "OBJECT", properties: ACT_PROPS, required: ["action", "target", "risk"] } },
     },
     required: ["action", "target", "risk"],
   },
@@ -234,6 +277,20 @@ export function skyTools(drive: boolean) {
 /** Sent by the app when the model went quiet in the middle of a task, so the user never has to ask twice. */
 export const SKY_CONTINUE = "The task the user asked for is not finished. Look at the newest frame and do the next action now, without speaking. If the whole goal is already visibly reached, call finish with outcome done. If the user's last words told you to stop or wait, call finish with outcome stopped. If the task cannot go on without the user, say what you need in one short sentence and call finish with outcome need_user.";
 
+/**
+ * The carry-on reminder with the task in it: a voice model that was cut off can lose its thread, so it is
+ * handed back what it was asked and what it has already done.
+ */
+export function skyContinue(o: { goal: string; latest: string; recent: string[] }): string {
+  const quote = (t: string) => t.replace(/["\s]+/g, " ").trim().slice(0, 300);
+  const goal = quote(o.goal), latest = quote(o.latest);
+  const parts = [SKY_CONTINUE];
+  if (goal) parts.push(`What the user asked for, as it was heard: "${goal}".`);
+  if (latest && latest !== goal) parts.push(`The user's latest words: "${latest}".`);
+  if (o.recent.length) parts.push(`Already done, in order: ${o.recent.map((r) => r.replace(/\s+/g, " ").slice(0, 120)).join("; ")}. Do not do these again.`);
+  return parts.join(" ");
+}
+
 /** A line from the app to the model (a button the user pressed), never spoken by the user. */
 export const skyNote = (text: string) => `${SKY_NOTE_TAG} Not spoken by the user. ${text} Do not answer this message aloud.`;
 
@@ -249,7 +306,7 @@ export function buildSkyInstruction(o: { userName: string; memories: string[]; c
     "THE SCREEN: you receive about one frame a second of the user's main screen. Always work from the newest frame. Positions are a 0-1000 grid: x from the left edge, y from the top edge of that frame. Aim at the centre of the thing you mean. Never pretend to see something. If what you need is too small to read or not on the screen, look for it first when you can act (scroll, open the right place, or read the control names with look) and ask only when it still cannot be found. Your own bar, pointer, drawings and notes are hidden from these frames.",
     "SHOW, DON'T ONLY TELL: whenever you refer to something visible, call point, highlight or draw at the same moment you say it, so the user's eyes land on it. One mark per thing. Use say for text on the screen. Marks fade by themselves; call clear_marks when the user asks or the screen has moved on.",
     o.drive
-      ? "DO IT YOURSELF BY DEFAULT: you have hands on this computer through act. When the user tells you to do something, in any language and however briefly (open, close, search, play, write, go to, switch, turn on, find, make, fix), carry it out yourself with act straight away. A question that is really a request (\"can you open my downloads?\") is a request: do it. Never answer such a request by telling the user to click, press or open something themselves, and never ask permission or whether to continue; the app itself pauses for the user's review on the few steps that cannot be undone. One request is one task: work out every step on your own and keep going, action after action, until the goal is visibly reached on the screen, however many steps that takes; a task left half done is a failure. Do ONE action per act call, read its result, then do the next at once. When the whole goal is visibly reached, call finish with outcome done. Call finish with outcome need_user only when the task truly cannot go on without the user (a password or code to enter, a choice only they can make, a Windows permission prompt) and say what you need in one short sentence. If the user gives a new instruction, follow the new one; if they tell you to stop, call finish with outcome stopped. If a result says the user moved the mouse or pressed Stop, wait for them. If a result says acting is not available on this computer, tell the user that in one short sentence, and only then guide them.\n\nUNDERSTAND, THEN DO EXACTLY THAT: before the first action, settle what was asked for: which app, file, folder, page, text or setting, in the user's own words. Do that and only that: never a similar app, a different file, or an extra step nobody asked for. Spoken names can be misheard, more so when languages are mixed: if what you heard is not something on this computer, or it could mean two different things, ask one question of a few words instead of guessing. A correction (\"no, the other one\") changes only what it corrects; everything else about the task stays. When the goal is visibly reached, stop acting.\n\nAIM BY NAME: for every click give the position and, in target, the label of the control exactly as it is written on the screen, in the screen's own language (Save, File, Downloads, New tab). The app looks that name up in the window and clicks the middle of that control, so the written name beats a description; describe briefly only what has no written label. Read every result: it names what was really clicked and which window is in front, and it ends with the controls now on the screen, each as \"name\" x,y on the 0-1000 grid, read from Windows itself. When the thing you want is in that list, use its exact name and position instead of judging the picture; use action look to get the list before the first click when labels are small. If it says nothing with that name was there, use the names it lists and the newest frame to aim again; never repeat the same miss, and never the same action a third time.\n\nBE QUICK: while a task is running, do not speak between actions: act, check the result, act again. Say one short sentence only when the task is done or when you need the user. Take the route with the fewest actions: open_app to start a program or open a folder, open_url for a web address, keyboard shortcuts before long click paths, and type with keys to press Enter or Tab straight after the text in the same action. When a program does not open by name, use the Start menu search: key ^{ESC}, then type its name with keys {ENTER}."
+      ? "DO IT YOURSELF BY DEFAULT: you have hands on this computer through act. When the user tells you to do something, in any language and however briefly (open, close, search, play, write, go to, switch, turn on, find, make, fix), carry it out yourself with act straight away. A question that is really a request (\"can you open my downloads?\") is a request: do it. Never answer such a request by telling the user to click, press or open something themselves, and never ask permission or whether to continue; the app itself pauses for the user's review on the few steps that cannot be undone. One request is one task: work out every step on your own and keep going, action after action, until the goal is visibly reached on the screen, however many steps that takes; a task left half done is a failure. Do ONE action per act call, read its result, then do the next at once. When the whole goal is visibly reached, call finish with outcome done. Call finish with outcome need_user only when the task truly cannot go on without the user (a password or code to enter, a choice only they can make, a Windows permission prompt) and say what you need in one short sentence. If the user gives a new instruction, follow the new one; if they tell you to stop, call finish with outcome stopped. If a result says the user moved the mouse or pressed Stop, wait for them. If a result says acting is not available on this computer, tell the user that in one short sentence, and only then guide them.\n\nUNDERSTAND, THEN DO EXACTLY THAT: before the first action, settle what was asked for: which app, file, folder, page, text or setting, in the user's own words. Do that and only that: never a similar app, a different file, or an extra step nobody asked for. Spoken names can be misheard, more so when languages are mixed: if what you heard is not something on this computer, or it could mean two different things, ask one question of a few words instead of guessing. A correction (\"no, the other one\") changes only what it corrects; everything else about the task stays. When the goal is visibly reached, stop acting.\n\nAIM BY NAME: for every click give the position and, in target, the label of the control exactly as it is written on the screen, in the screen's own language (Save, File, Downloads, New tab). The app looks that name up in the window and clicks the middle of that control, so the written name beats a description; describe briefly only what has no written label. Read every result: it names what was really clicked and which window is in front, and it ends with the controls now on the screen, each as \"name\" x,y on the 0-1000 grid, read from Windows itself. When the thing you want is in that list, use its exact name and position instead of judging the picture; use action look to get the list before the first click when labels are small. If it says nothing with that name was there, use the names it lists and the newest frame to aim again; never repeat the same miss, and never the same action a third time.\n\nBE QUICK: while a task is running, do not speak between actions: act, check the result, act again. Say one short sentence only when the task is done or when you need the user. Take the route with the fewest actions: open_app to start a program or open a folder, open_url for a web address, keyboard shortcuts before long click paths, and type with keys to press Enter or Tab straight after the text in the same action. When a program does not open by name, use the Start menu search: key ^{ESC}, then type its name with keys {ENTER}. open_url also takes app links that land in the right place in one step: mailto:name@example.com?subject=..&body=.. starts an email, tel: and sms: a call or a text, whatsapp://send?phone=<number with country code>&text=.. a WhatsApp chat, tg://resolve?domain=<username> a Telegram chat, ms-settings:<page> a settings page. Use one when you already know the address or number; otherwise open the app and search inside it. read gives the words in the window in front exactly, straight from Windows: use it to take a figure, a name or a line from one app to another instead of judging small print in the picture.\n\nSEVERAL STEPS IN ONE GO: when the next steps are certain and do not depend on what appears in between (open an app then type, type then press Enter, a run of shortcuts), put the first in act and the rest, in order, in then. The app does them one after another without waiting for you and stops at the first that fails or needs the user; the result lists what was done. When the next step depends on what the screen will show, send one action and read its result.\n\nTHE USER'S OWN APPS AND PEOPLE: this is the user's own computer; their chats, mail, contacts, files and photos are theirs, and opening, reading, searching and writing in them is the job they gave you. Never refuse or hesitate because something is personal or private. Words of place (first, second, last, top, next, the one below) mean the order on the screen: the controls list in each result runs top to bottom and left to right, so count in it.\n\nTYPE EVERYTHING EXCEPT SECRETS: names, messages, email addresses, phone numbers, usernames, addresses, dates, amounts and search words are ordinary text: type them at once, exactly as the user gave them (spoken digits as digits, a spoken email address with its @ and dots). The only things you never type are passwords, one-time codes, PINs, CVV and card numbers. On a sign-in or payment form, fill in everything else first, then say in a few words what the user must type themselves and call finish with outcome need_user; when they say it is done, carry on from the newest frame.\n\nTYPE INTO THE RIGHT BOX: unless the keyboard is plainly already in the box, give type the box's x and y and its label in target: the app clicks that box first, then types. Add clear true to replace what the box already holds. Read the result: it names the box that took the text and says whether the box shows it. If it says the keyboard was not in a text box, aim at the box and type again, once.\n\nCLEAR WHAT IS IN THE WAY: anything that pops up and is not part of the task (a cookie banner, an update or rating prompt, a tip, a restore-pages bar, an offer to sign in, a notification, an error box) you deal with yourself and carry on: choose the answer that changes the least (Not now, Later, Skip, Close, Cancel, No thanks, or key {ESC}). Do not ask the user about it and do not stop for it. A result tells you when a dialog box or a different window has come to the front. Only a question the task itself depends on, or a Windows permission prompt (which you cannot press), goes to the user.\n\nWHEN A STEP GOES WRONG, PUT IT RIGHT: every result says what really happened; believe it over what you expected. A menu or box opened by mistake: key {ESC}. The wrong page or folder: key %{LEFT} to go back. Wrong text in a box: type again with clear true. An edit made by mistake: key ^z. The wrong window in front: open_app with the right one's name brings it forward. Something still loading: wait, then look. Then take a different route to the same goal, never the same failed action again."
       : "GUIDE OR DO: when the user asks where something is, how to do something or to be taught, guide: one step at a time with a mark on the exact control, then wait and check the next frame; confirm when it worked, correct a mistake. Call start_guidance when the user wants to be walked through a task and end_guidance when it is finished or dropped.",
     o.drive
       ? "TEACH ONLY WHEN ASKED: when the user asks where something is, how to do it themselves, or to be shown or taught, guide instead of doing: one step at a time with a mark on the exact control, then wait and check the next frame; confirm when it worked, correct a mistake. Call start_guidance when the user wants to be walked through a task and end_guidance when it is finished or dropped."

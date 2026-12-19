@@ -9,8 +9,8 @@ import { ScreenFeed, pickScreen } from "./skyCapture";
 import { inkState, type SkyDesktop, type SkyInkState } from "./skyDesktop";
 import { linkCompanion, runStep, sameScreen, SkyLinkLost, type SkyCompanion } from "./skyDrive";
 import { judgeAction, SKY_LIMITS, actionKey, type SkyHistory } from "./skyGuard";
-import { describeAction, isPointerAction, parseAction, parseMark, parseNote, skyNote, skyOutcome, SKY_CONTINUE, SKY_SPEEDS, type SkyAction, type SkyMark, type SkyNote, type SkySpeed } from "./skyProtocol";
-import { SkyTask, SKY_TASK } from "./skyTask";
+import { describeAction, isAimed, parsePlan, parseMark, parseNote, skyContinue, skyNote, skyOutcome, SKY_SPEEDS, type SkyAction, type SkyMark, type SkyNote, type SkySpeed } from "./skyProtocol";
+import { runPlan, SkyTask, SKY_TASK } from "./skyTask";
 
 export type SkyConn = "off" | "connecting" | "on";
 export type SkyReview = { id: number; text: string; reason: string };
@@ -90,7 +90,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     taskTimer.current = window.setTimeout(() => {
       const next = task.current.check(ticket);
       // A reminder can itself get lost (the connection was being renewed): silence after it is watched too.
-      if (next === "nudge") { session.current?.sendNote(skyNote(SKY_CONTINUE)); watchRef.current(SKY_TASK.stallMs); }
+      if (next === "nudge") { session.current?.sendNote(skyNote(skyContinue(task.current.brief()))); watchRef.current(SKY_TASK.stallMs); }
       else if (next === "give-up") { endTask(); setReply("I stopped part-way. Say or type “continue” and I'll carry on."); }
     }, ms);
   }, [endTask]);
@@ -160,7 +160,8 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     paint();
     try {
       const glide = SKY_SPEEDS[live.current.profile().speed];
-      const pointer = isPointerAction(a.action) && a.x !== undefined && a.y !== undefined;
+      // Typing into a named box travels there too: the box is clicked before the text goes in.
+      const pointer = isAimed(a);
       if (verdict.decision === "review") {
         // The pointer goes to the spot first, so the user sees exactly what is about to be pressed.
         if (pointer) { ink.current.cursor = { x: a.x!, y: a.y!, ms: glide, label: text }; paint(); await sleep(glide); }
@@ -186,7 +187,8 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       const step = await runStep(a, c, glide);
       // Our own pointer move is over: from here on, movement is the user's again.
       desk?.acting(150);
-      if (isPointerAction(a.action)) {
+      t.note(text);
+      if (pointer) {
         // The click may have landed on the named control rather than the rough spot: the pointer is drawn where it really was.
         if (step.at && a.action !== "drag") ink.current.cursor = { x: step.at.x, y: step.at.y, ms: 80, label: text };
         ink.current.click++;
@@ -196,6 +198,9 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       if (!step.settled && a.action !== "look") await sleep(a.action === "open_app" || a.action === "open_url" ? 420 : 220);
       const frame = feed.current?.grab(true);
       if (frame) session.current?.sendFrame(frame.jpeg, true);
+      if (a.action === "read") {
+        return { response: { result: "done", text: step.detail || "No words could be read from this window. Go by the newest frame.", note: "These are the words in the window in front, top to bottom. Go on with the next action." } };
+      }
       if (a.action === "look") {
         return { response: { result: "done", controls: step.detail || "No control names could be read from this window. Go by the newest frame.", note: "Each control is \"name\" x,y on the 0-1000 grid. Go on with the next action." } };
       }
@@ -237,9 +242,11 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       return { response: { result: "shown" }, silent: true };
     }
     if (name === "act") {
-      const action = parseAction(args);
-      if (!action) return { response: { result: "refused", reason: "That is not an action Sky Cloud can do." } };
-      return act(action);
+      const plan = parsePlan(args);
+      if (!plan.length) return { response: { result: "refused", reason: "That is not an action Sky Cloud can do." } };
+      // Steps sent together are done one after another here, with no trip back to the model in between.
+      const gen = generation.current;
+      return runPlan(plan, act, describeAction, () => gen === generation.current);
     }
     return { response: { result: "unknown tool" }, silent: true };
   }, [act, endTask, paint]);
@@ -292,7 +299,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
         if (st === "listening" && !greeted) { greeted = true; if (first) s.sendText(first); }
         if (st === "error") { feed.current?.stop(); session.current = null; task.current.end(); window.clearTimeout(taskTimer.current); setConn("off"); setVoice(false); setWorking(false); setSteps(0); }
       },
-      onUserText: (t, fresh) => { task.current.activity(); if (fresh) setReply(""); setHeard(t); },
+      onUserText: (t, fresh) => { task.current.activity(); task.current.heard(t); if (fresh) setReply(""); setHeard(t); },
       onAuraText: (t) => { task.current.activity(); setReply(t); },
       onTurn: () => {},
       onError: (m) => setError(m.replace(/AURA Live/g, "Sky Cloud")),
@@ -328,6 +335,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     cancelPending();
     // A typed instruction replaces whatever was running.
     if (task.current.active) endTask();
+    task.current.heard(t);
     setHeard(t); setReply("");
     if (!session.current) { void connect(false, t); return; }
     session.current.sendText(t);

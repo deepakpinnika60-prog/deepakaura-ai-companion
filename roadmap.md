@@ -53,3 +53,8 @@
 - [x] 1301 tests pass; helper code compiles and its Windows commands parse; Windows self test extended (control list, travelling pointer).
 - [ ] Not verified: a real voice session on a Windows laptop (no AI keys or Windows here). Read Aura-selftest.txt from the next installer build; the owner must publish and reinstall the app.
 - [x] Second redesign (owner found the first "just OK"): black-glass dock with a living orb and ring of light, new demo screen, both pages, pointer with comet tail and sparks; checked in a browser at laptop and phone sizes.
+
+## Sky Cloud (20 Dec): five upgrades in one build
+- [x] Several steps per call (`then`), typing into the right box with a check, app links, reading a window's words, popup naming, recovery rules, task memory in the carry-on reminder.
+- [ ] Waits on the owner: publish the site, then install the new Aura-Setup.exe (app version 5) once the Windows build finishes.
+- [ ] Not yet run with a real voice session on a Windows laptop; the Windows build self-test covers typing into a box, reading a window and link refusal.

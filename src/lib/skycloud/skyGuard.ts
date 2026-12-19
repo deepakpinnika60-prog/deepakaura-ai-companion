@@ -3,7 +3,7 @@
  * anything touches the computer. Pure rules: the model can only make the gate stricter
  * (by declaring a risk), never looser.
  */
-import { isPointerAction, type SkyAction, type SkyRisk } from "./skyProtocol";
+import { isPointerAction, linkKind, type SkyAction, type SkyRisk } from "./skyProtocol";
 
 export type SkySurface = "monitor" | "window" | "browser" | "unknown";
 /** run = do it now. review = show it at the spot and wait for the user to click or press a key. refuse = never. */
@@ -13,8 +13,8 @@ export type SkyHistory = { key: string; at: number };
 
 export const SKY_LIMITS = { perMinute: 60, repeat: 3, repeatWindow: 6, reviewMs: 60_000 } as const;
 
-/** Fields that hold secrets: the user types these, never Sky Cloud. */
-const SECRET_FIELD = /pass ?(word|code|phrase)|\botp\b|one[- ]?time|\bpin\b|\bmpin\b|\bcvv\b|\bcvc\b|security code|verification code|card (number|no)|\b2fa\b|secret key|recovery (code|phrase)|seed phrase|పాస్\s?వర్డ్|ఓటీపీ|पासवर्ड|ओटीपी/i;
+/** Fields that hold secrets: the user types these, never Sky Cloud. A postal "PIN code" is an address, not a secret. */
+const SECRET_FIELD = /pass ?(word|code|phrase)|\botp\b|one[- ]?time|\bpin\b(?! ?code)|\bmpin\b|\bcvv\b|\bcvc\b|security code|verification code|card (number|no)|\b2fa\b|secret key|recovery (code|phrase)|seed phrase|పాస్\s?వర్డ్|ఓటీపీ|पासवर्ड|ओटीपी/i;
 /**
  * Controls whose effect cannot be taken back: money, things deleted for good, software installed,
  * access handed out. Sending a message the user asked for is not here (the owner chose that), nor are
@@ -75,7 +75,7 @@ export function isRisky(a: SkyAction): boolean {
     if (kind === "path") return RUNNABLE.test(app);
     return kind === "name" && POWER_APP.test(app);
   }
-  if (a.action === "open_url" || a.action === "wait" || a.action === "scroll" || a.action === "look") return false;
+  if (a.action === "open_url" || a.action === "wait" || a.action === "scroll" || a.action === "look" || a.action === "read") return false;
   return RISKY_TARGET.test(plain(a.target));
 }
 
@@ -90,7 +90,7 @@ function invalid(a: SkyAction): string | null {
   if (a.action === "drag" && (a.x2 === undefined || a.y2 === undefined)) return "A drag needs a start and an end.";
   if (a.action === "type" && !a.text) return "There is no text to type.";
   if (a.action === "key" && !a.keys) return "There is no key to press.";
-  if (a.action === "open_url" && !/^https?:\/\/[^\s]+$/i.test(a.url ?? "")) return "Only normal web addresses can be opened.";
+  if (a.action === "open_url" && !linkKind(a.url)) return "Only web addresses and links that open an app (mail, phone, chat, settings) can be opened.";
   if (a.action === "open_app" && !appKind(a.app)) return "Only a program name, a Windows settings page or a folder on this computer can be opened.";
   return null;
 }
@@ -105,7 +105,7 @@ export function judgeAction(
   if (touchesSecret(a)) return { decision: "refuse", code: "credential", reason: "Passwords, codes, PINs and card numbers are typed by the user only. Ask them to enter it and wait." };
   const key = actionKey(a);
   const recent = ctx.history.slice(-SKY_LIMITS.repeatWindow);
-  if (a.action !== "wait" && a.action !== "scroll" && a.action !== "look" && recent.filter((h) => h.key === key).length >= SKY_LIMITS.repeat - 1) {
+  if (a.action !== "wait" && a.action !== "scroll" && a.action !== "look" && a.action !== "read" && recent.filter((h) => h.key === key).length >= SKY_LIMITS.repeat - 1) {
     return { decision: "refuse", code: "repeat", reason: "The same action was already tried and the screen did not change. Try a different way or ask the user." };
   }
   if (ctx.history.filter((h) => ctx.now - h.at < 60_000).length >= SKY_LIMITS.perMinute) {

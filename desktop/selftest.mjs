@@ -56,6 +56,15 @@ try {
   await step("click back into Notepad", { type: "click", nx: 0.5, ny: 0.5, glide: 90 });
   const combo = await step("type and press keys in one step", { type: "type", text: " again", keys: "^a" });
   note("each result names the window in front", /window in front: ".+"/.test(combo.result || ""), combo.result);
+  // Typing into a box given by its place: the box is clicked first, what it held is replaced, and the result says the text arrived.
+  const boxed = await step("type into a box by its place, replacing what it held", { type: "type", text: "fresh line 77", nx: 0.5, ny: 0.5, clear: true, glide: 90 });
+  note("the result says where the text went", /typed 13 chars/.test(boxed.result || ""), boxed.result);
+  const words = await step("read the window's words", { type: "read" });
+  note("the words read back hold the new text and not the replaced one", /fresh line 77/.test(words.result || "") && !/self test 1234/.test(words.result || ""), words.result);
+  const scan = await act({ type: "scan" });
+  note("the window in front is named", scan.ok && typeof scan.front === "string" && scan.front.length > 0, `${scan.front}; dialog ${scan.dialog}`);
+  const link = await act({ type: "open_url", url: "file:///c:/windows/win.ini" });
+  note("a link that is not on the list is refused", !link.ok, link.error || link.result);
   await step("scroll", { type: "scroll", amount: 2 });
   await step("open a folder by name", { type: "open_app", app: "Downloads" });
   const missing = await act({ type: "open_app", app: "no-such-app-zzzz" });
