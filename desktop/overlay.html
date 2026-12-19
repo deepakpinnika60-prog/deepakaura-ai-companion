@@ -6,31 +6,39 @@
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; user-select: none; cursor: default; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
   #cursor { position: fixed; left: 0; top: 0; opacity: 0; will-change: transform; transition: transform 420ms cubic-bezier(0.22, 0.9, 0.3, 1), opacity 180ms; pointer-events: none; }
-  #cursor svg { display: block; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 10px rgba(77, 163, 255, 0.7)); }
-  #cursor span { position: absolute; left: 22px; top: 20px; max-width: 280px; padding: 3px 9px; border-radius: 9px; background: #2f8cff; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #cursor svg { display: block; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 10px rgba(255, 138, 71, 0.75)); }
+  #cursor i { position: absolute; left: -14px; top: -15px; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 138, 71, 0.38), transparent 68%); animation: halo 1.4s ease-in-out infinite; }
+  @keyframes halo { 50% { transform: scale(1.35); opacity: 0.45; } }
+  #cursor span { position: absolute; left: 22px; top: 20px; max-width: 280px; padding: 4px 10px; border-radius: 10px; background: linear-gradient(145deg, #ff8a47, #e4622f); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
   #cursor span:empty { display: none; }
-  .ripple { position: fixed; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #4da3ff; pointer-events: none; animation: ripple 520ms ease-out forwards; }
-  @keyframes ripple { to { transform: scale(4.2); opacity: 0; } }
-  .note { position: fixed; max-width: min(420px, 60vw); padding: 10px 14px; border-radius: 14px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; color: #f4f7fb; background: rgba(18, 22, 30, 0.86); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.6); animation: rise 200ms ease-out; }
+  .ripple { position: fixed; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #ff8a47; box-shadow: 0 0 10px rgba(255, 138, 71, 0.8); pointer-events: none; animation: ripple 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
+  .ripple.late { border-color: #ffdcc2; animation-delay: 110ms; opacity: 0; }
+  @keyframes ripple { from { opacity: 1; } to { transform: scale(4.4); opacity: 0; } }
+  /* A soft orange edge round the whole screen while Sky Cloud is the one working. */
+  #glow { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 420ms ease; box-shadow: inset 0 0 0 2px rgba(255, 138, 71, 0.6), inset 0 0 70px 0 rgba(255, 138, 71, 0.26); }
+  #glow.on { opacity: 1; animation: glow 2.6s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: inset 0 0 0 2px rgba(255, 138, 71, 0.9), inset 0 0 110px 0 rgba(255, 138, 71, 0.36); } }
+  .note { position: fixed; max-width: min(420px, 60vw); padding: 10px 14px; border-radius: 14px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; color: #fbf6f1; background: rgba(24, 19, 16, 0.9); border: 1px solid rgba(255, 138, 71, 0.35); box-shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.6); animation: rise 200ms ease-out; }
   .note[data-size="large"] { font-size: 24px; font-weight: 600; max-width: min(640px, 75vw); }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
-  #review { position: fixed; display: none; width: 300px; padding: 12px 14px; border-radius: 14px; color: #f4f7fb; background: rgba(18, 22, 30, 0.94); border: 1px solid #ffb24d; box-shadow: 0 18px 50px -14px rgba(0, 0, 0, 0.7); }
+  #review { position: fixed; display: none; width: 300px; padding: 12px 14px; border-radius: 14px; color: #fbf6f1; background: rgba(24, 19, 16, 0.95); border: 1px solid #ffd166; box-shadow: 0 18px 50px -14px rgba(0, 0, 0, 0.7); animation: rise 220ms ease-out; }
   #review b { display: block; font-size: 13px; }
   #review p { margin: 4px 0 10px; font-size: 12px; line-height: 1.4; color: #b7c0cd; }
   #review div { display: flex; gap: 8px; }
   #review button { flex: 1; height: 30px; border: 0; border-radius: 8px; font: 600 12px inherit; cursor: pointer; }
-  #ok { background: #ffb24d; color: #1b1203; }
+  #ok { background: #ffd166; color: #1b1203; }
   #no { background: rgba(255, 255, 255, 0.12); color: #f4f7fb; }
-  #ring { position: fixed; display: none; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 2.5px solid #ffb24d; box-shadow: 0 0 16px #ffb24d; pointer-events: none; animation: pulse 1.2s ease-in-out infinite; }
+  #ring { position: fixed; display: none; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 2.5px solid #ffd166; box-shadow: 0 0 16px #ffd166; pointer-events: none; animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { transform: scale(1.18); opacity: 0.6; } }
   #x { position: fixed; display: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: #11151c; color: #fff; font: 600 13px/22px inherit; text-align: center; cursor: pointer; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.5); }
-  @media (prefers-reduced-motion: reduce) { #cursor { transition: opacity 180ms; } .ripple, #ring, .note { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #cursor { transition: opacity 180ms; } .ripple, #ring, .note, #cursor i, #glow.on, #review { animation: none; } }
 </style>
+<div id="glow"></div>
 <canvas id="c"></canvas>
 <div id="notes"></div>
 <div id="ring"></div>
 <div id="review"><b>A review is pending</b><p id="what"></p><div><button id="ok">Continue</button><button id="no">Cancel</button></div></div>
-<div id="cursor"><svg width="26" height="30" viewBox="0 0 26 30"><path d="M3 2 L3 24 L9.2 18.6 L13.4 28 L17.4 26.2 L13.3 17 L22 17 Z" fill="#2f8cff" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="doing"></span></div>
+<div id="cursor"><i></i><svg width="26" height="30" viewBox="0 0 26 30"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa565"/><stop offset="1" stop-color="#e4622f"/></linearGradient></defs><path d="M3 2 L3 24 L9.2 18.6 L13.4 28 L17.4 26.2 L13.3 17 L22 17 Z" fill="url(#g)" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="doing"></span></div>
 <button id="x" aria-label="Remove">×</button>
 <script>
 // Sky Cloud's see-through layer over the real screen: ink (points, boxes, strokes), notes, Sky Cloud's own
@@ -38,10 +46,10 @@
 const bridge = window.skyOverlay || null;
 const $ = (id) => document.getElementById(id);
 const c = $("c"), ctx = c.getContext("2d"), cursorEl = $("cursor"), notesEl = $("notes"), reviewEl = $("review"), ringEl = $("ring"), xEl = $("x");
-const TONE = { guide: "#4da3ff", act: "#ffb24d" };
+const TONE = { guide: "#ff8a47", act: "#ffd166" };
 const PALETTE = { white: "#ffffff", black: "#0b0d12", red: "#ff5a52", orange: "#ff9f43", yellow: "#ffd84d", green: "#3ddc84", blue: "#4da3ff", purple: "#b18cff" };
 const TEXT_ON = { white: "#0b0d12", yellow: "#0b0d12", green: "#06200f", orange: "#201003" };
-let marks = [], notes = [], review = null, clicks = -1, cursorAt = null, hoverId = "", solid = false, idle = true;
+let marks = [], notes = [], review = null, clicks = -1, cursorAt = null, hoverId = "", solid = false, idle = true, glowing = false;
 
 function setInk(s) {
   const now = performance.now();
@@ -60,10 +68,14 @@ function setInk(s) {
     cursorAt = { x, y };
   } else { cursorEl.style.opacity = "0"; cursorAt = null; }
   if (clicks >= 0 && s.click > clicks && cursorAt) {
-    const r = document.createElement("div"); r.className = "ripple"; r.style.left = cursorAt.x + "px"; r.style.top = cursorAt.y + "px";
-    document.body.appendChild(r); setTimeout(() => r.remove(), 600);
+    for (const cls of ["ripple", "ripple late"]) {
+      const r = document.createElement("div"); r.className = cls; r.style.left = cursorAt.x + "px"; r.style.top = cursorAt.y + "px";
+      document.body.appendChild(r); setTimeout(() => r.remove(), 760);
+    }
   }
   clicks = s.click || 0;
+  glowing = s.glow === true;
+  $("glow").classList.toggle("on", glowing);
   review = s.review || null;
   if (review) {
     const has = typeof review.x === "number" && typeof review.y === "number";
@@ -184,11 +196,11 @@ function frame(now) {
       const w = Math.min(320, ctx.measureText(m.label).width + 18);
       let lx = x + 18, ly = y - 40; if (lx + w > W) lx = x - w - 18; if (ly < 4) ly = y + 18;
       ctx.beginPath(); ctx.roundRect(Math.max(2, lx), ly, w, 26, 7); ctx.fill();
-      ctx.fillStyle = "#06131c"; ctx.textBaseline = "middle"; ctx.fillText(m.label, Math.max(2, lx) + 9, ly + 13.5, w - 18);
+      ctx.fillStyle = "#1d0d03"; ctx.textBaseline = "middle"; ctx.fillText(m.label, Math.max(2, lx) + 9, ly + 13.5, w - 18);
     }
     ctx.restore();
   }
-  const empty = !marks.length && !notes.length && !review && !cursorAt;
+  const empty = !marks.length && !notes.length && !review && !cursorAt && !glowing;
   if (empty && !idle) { idle = true; xEl.style.display = "none"; if (solid) { solid = false; bridge?.hit(false); } bridge?.idle(); }
   requestAnimationFrame(frame);
 }

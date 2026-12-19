@@ -3,7 +3,7 @@ import { buildSkyInstruction, buildSkySetup, describeAction, parseAction, parseM
 import { appKind, judgeAction, looksLikeCard, type SkyHistory, actionKey } from "./skyGuard";
 import { inkState, shortcutLabel } from "./skyDesktop";
 import { createRequire } from "node:module";
-import { companionProblem, controlProblem, linkCompanion, runAction, sameScreen, SkyLinkLost, SKY_OUTDATED } from "./skyDrive";
+import { companionProblem, controlProblem, linkCompanion, runAction, runStep, sameScreen, SkyLinkLost, SKY_OUTDATED } from "./skyDrive";
 import { parseLiveConfig } from "../auraLiveConfig";
 
 const ctx = (over: Partial<Parameters<typeof judgeAction>[1]> = {}) => ({ canAct: true, surface: "monitor" as const, companion: true, history: [] as SkyHistory[], now: 1_000_000, ...over });
@@ -57,6 +57,11 @@ describe("Sky Cloud tool contract", () => {
     expect(acting).toMatch(/keep going, action after action, until the goal is visibly reached/);
     expect(acting).toContain("TEACH ONLY WHEN ASKED");
     expect(acting.indexOf("DO IT YOURSELF BY DEFAULT")).toBeLessThan(acting.indexOf("TEACH ONLY WHEN ASKED"));
+    // Doing exactly what was asked, landing on the named control and not talking between steps are rules, not hopes.
+    expect(acting).toMatch(/UNDERSTAND, THEN DO EXACTLY THAT[^]*never a similar app, a different file, or an extra step/);
+    expect(acting).toMatch(/ask one question of a few words instead of guessing/);
+    expect(acting).toMatch(/AIM BY NAME[^]*exactly as it is written on the screen/);
+    expect(acting).toMatch(/BE QUICK[^]*do not speak between actions/);
     const guided = buildSkyInstruction({ userName: "", memories: [], customInstructions: "", drive: false });
     expect(guided).not.toContain("DO IT YOURSELF BY DEFAULT");
     expect(guided).toContain("GUIDE OR DO");
@@ -88,6 +93,9 @@ describe("Sky Cloud safety gate", () => {
     expect(judgeAction({ action: "type", text: "4111 1111 1111 1111", target: "box", risk: "none" }, ctx()).code).toBe("credential");
     expect(judgeAction({ action: "type", text: "482913", target: "OTP", risk: "none" }, ctx()).code).toBe("credential");
     expect(judgeAction({ action: "type", text: "abc", target: "పాస్‌వర్డ్", risk: "none" }, ctx()).code).toBe("credential");
+    // Keys pressed straight after typed text are judged like any key press.
+    expect(judgeAction({ action: "type", text: "notepad", keys: "{ENTER}", target: "Search", risk: "none" }, ctx()).decision).toBe("run");
+    expect(judgeAction({ action: "type", text: "bye", keys: "%{F4}", target: "Notes", risk: "none" }, ctx()).decision).toBe("review");
     expect(judgeAction(click("field", { risk: "credential" }), ctx()).code).toBe("credential");
     expect(looksLikeCard("4111111111111111")).toBe(true);
     expect(looksLikeCard("4111111111111112")).toBe(false);
@@ -162,7 +170,7 @@ describe("Sky Cloud on the screen", () => {
     const mark = { id: "m1", kind: "point" as const, x: 0.2, y: 0.3, tone: "guide" as const, born: 1000, ttl: 6000 };
     const old = { ...mark, id: "m0", born: 0, ttl: 500 };
     const note = { id: "n1", text: "hi", color: "default" as const, background: "default" as const, size: "normal" as const, born: 2000, ttl: 30_000 };
-    const state = inkState([old, mark], [note], 3000, { cursor: null, click: 2, review: null });
+    const state = inkState([old, mark], [note], 3000, { cursor: null, click: 2, review: null, glow: false });
     expect(state.marks).toEqual([{ id: "m1", kind: "point", x: 0.2, y: 0.3, tone: "guide", ttl: 4000 }]);
     expect(state.notes[0]).toMatchObject({ id: "n1", ttl: 29_000 });
     expect(state.click).toBe(2);
@@ -237,7 +245,13 @@ describe("Sky Cloud acting through the desktop app itself", () => {
     const sent = stubApp({ ok: true });
     expect(await runAction({ action: "click", x: 0.25, y: 0.5, target: "OK", risk: "none" }, direct)).toBe("clicked");
     await runAction({ action: "open_app", app: "notepad", target: "Notepad", risk: "none" }, direct);
-    expect(sent).toEqual([{ type: "click", ms: 900, nx: 0.25, ny: 0.5 }, { type: "open_app", ms: 900, app: "notepad" }]);
+    expect(sent).toEqual([{ type: "click", ms: 900, target: "OK", nx: 0.25, ny: 0.5 }, { type: "open_app", ms: 900, app: "notepad" }]);
+  });
+  it("passes on where a click really landed and sends keys along with typed text", async () => {
+    const sent = stubApp({ ok: true }, () => ({ ok: true, result: 'clicked "Save" (button), found by its name', at: { x: 0.4, y: 0.6 } }));
+    expect(await runStep({ action: "click", x: 0.25, y: 0.5, target: "Save", risk: "none" }, direct)).toEqual({ detail: 'clicked "Save" (button), found by its name', at: { x: 0.4, y: 0.6 } });
+    await runStep({ action: "type", text: "notepad", keys: "{ENTER}", target: "Search", risk: "none" }, direct);
+    expect(sent[1]).toEqual({ type: "type", ms: 900, text: "notepad", keys: "{ENTER}" });
   });
   it("reports a failed step in the laptop's own words and re-links after a dropped helper", async () => {
     stubApp({ ok: true }, () => ({ ok: false, error: "No app called zzz was found on this computer." }));
@@ -256,6 +270,9 @@ describe("what the desktop app lets the bar ask of the laptop", () => {
   it("rebuilds every action from scratch and drops anything it does not know", () => {
     expect(cleanAction({ type: "click", nx: 0.5, ny: 0.5, own: [1], extra: "x", text: "ignored" })).toEqual({ type: "click", nx: 0.5, ny: 0.5 });
     expect(cleanAction({ type: "type", text: "hello" })).toEqual({ type: "type", text: "hello" });
+    expect(cleanAction({ type: "type", text: "notepad", keys: "{ENTER}", target: "x" })).toEqual({ type: "type", text: "notepad", keys: "{ENTER}" });
+    expect(cleanAction({ type: "click", nx: 0.5, ny: 0.5, target: " Save\n" })).toEqual({ type: "click", nx: 0.5, ny: 0.5, target: "Save" });
+    expect(cleanAction({ type: "key", keys: "^a", target: "x" })).toEqual({ type: "key", keys: "^a" });
     expect(cleanAction({ type: "scroll", amount: 99 })).toEqual({ type: "scroll", amount: 20 });
     expect(cleanAction({ type: "wait" })).toEqual({ type: "wait", ms: 900 });
     for (const bad of [null, "click", { type: "shell" }, { type: "click" }, { type: "click", nx: 2, ny: 0.5 }, { type: "drag", nx: 0.1, ny: 0.1 }, { type: "type", text: "" }, { type: "key" }]) expect(cleanAction(bad)).toBeNull();
@@ -270,6 +287,7 @@ describe("what the desktop app lets the bar ask of the laptop", () => {
     expect(pressesEsc({ type: "key", keys: "{ESC}" })).toBe(true);
     expect(pressesEsc({ type: "key", keys: "{ENTER}" })).toBe(false);
     expect(pressesEsc({ type: "type", text: "{ESC}" })).toBe(false);
+    expect(pressesEsc({ type: "type", text: "x", keys: "{ESC}" })).toBe(true);
     const screen = { x: 0, y: 0, width: 1920, height: 1080 }, bar = { x: 650, y: 10, width: 620, height: 64 };
     expect(hits({ type: "click", nx: 0.5, ny: 0.03 }, bar, screen)).toBe(true);
     expect(hits({ type: "click", nx: 0.5, ny: 0.5 }, bar, screen)).toBe(false);

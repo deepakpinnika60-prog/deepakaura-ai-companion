@@ -62,6 +62,8 @@ export function touchesSecret(a: SkyAction): boolean {
 export function isRisky(a: SkyAction): boolean {
   if (a.risk !== "none") return true;
   if (a.action === "key") return RISKY_KEYS.test(a.keys ?? "");
+  // Keys pressed straight after typed text are judged like any other key press.
+  if (a.action === "type" && a.keys && RISKY_KEYS.test(a.keys)) return true;
   if (a.action === "open_app") {
     const app = (a.app ?? "").trim(), kind = appKind(app);
     if (kind === "path") return RUNNABLE.test(app);

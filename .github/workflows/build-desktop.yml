@@ -23,12 +23,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
-      - name: Copy companion and icon
+      # The app's icon (icon.png, icon.ico) is kept in desktop/ as drawn for app icons; it is not copied from the site.
+      - name: Copy companion
         shell: bash
-        run: |
-          cp ../public/companion/aura-companion.mjs .
-          cp ../public/aura-icon.png icon.png
-          test -f icon.ico || echo "icon.ico missing"
+        run: cp ../public/companion/aura-companion.mjs .
       - run: npm install --no-audit --no-fund
       # Really clicks, opens Notepad and types on the build machine. Its report is published next to the
       # installer; a failure here does not hold the installer back.

@@ -28,6 +28,8 @@ const SHELL = process.env.AURA_COMPANION_SHELL || "powershell.exe";
 const canShell = isWin || !!process.env.AURA_COMPANION_SHELL;
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 // Loaded once per PowerShell. Written for the C# 5 compiler that ships with Windows.
+// W is the mouse, keyboard and windows. U reads the names and places of controls from Windows itself,
+// so a click lands on the thing that was named; when U cannot load, clicks go to the given spot.
 const WIN32 = isWin ? `Add-Type -AssemblyName System.Windows.Forms,System.Drawing;
 if(-not ('W' -as [type])){Add-Type @'
 using System;using System.Text;using System.Threading;using System.Collections.Generic;using System.Runtime.InteropServices;
@@ -44,6 +46,7 @@ public class W{
 [DllImport("user32.dll")]public static extern bool IsWindowVisible(IntPtr h);
 [DllImport("user32.dll")]public static extern bool IsIconic(IntPtr h);
 [DllImport("user32.dll")]public static extern int GetWindowTextLength(IntPtr h);
+[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern int GetWindowText(IntPtr h,StringBuilder s,int n);
 [DllImport("user32.dll")]public static extern int GetWindowLong(IntPtr h,int i);
 [DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern int GetClassName(IntPtr h,StringBuilder s,int n);
 [DllImport("user32.dll")]public static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);
@@ -53,6 +56,9 @@ public class W{
 public delegate bool EnumProc(IntPtr h,IntPtr l);
 [DllImport("user32.dll")]public static extern bool EnumWindows(EnumProc f,IntPtr l);
 // Positions arrive as 0-1 of the main screen.
+// The title of the window in front, so every result says where the action landed.
+public static string Title(){StringBuilder s=new StringBuilder(160);GetWindowText(GetForegroundWindow(),s,160);return s.ToString().Replace((char)9,' ');}
+public static string[] At(double nx,double ny){return new string[]{((int)(nx*GetSystemMetrics(0))).ToString(),((int)(ny*GetSystemMetrics(1))).ToString(),"point","",""};}
 public static void Go(double nx,double ny){SetCursorPos((int)(nx*GetSystemMetrics(0)),(int)(ny*GetSystemMetrics(1)));}
 public static void Press(int down,int up,int n){for(int i=0;i<n;i++){mouse_event(down,0,0,0,UIntPtr.Zero);Thread.Sleep(30);mouse_event(up,0,0,0,UIntPtr.Zero);Thread.Sleep(70);}}
 public static void Hold(int f){mouse_event(f,0,0,0,UIntPtr.Zero);}
@@ -91,7 +97,112 @@ if(before==null)before=new long[0];
 for(int i=0;i<tries;i++){Thread.Sleep(150);foreach(long h in Wins()){if(Array.IndexOf(before,h)<0){Focus(new IntPtr(h));return true;}}}
 return false;}
 }
-'@};[W]::SetProcessDPIAware()|Out-Null;` : "";
+'@};[W]::SetProcessDPIAware()|Out-Null;
+if(-not $global:skyU){$global:skyU='off';try{Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase -ErrorAction Stop;try{Add-Type -AssemblyName System.Xaml -ErrorAction Stop}catch{};$ra=@([AppDomain]::CurrentDomain.GetAssemblies()|Where-Object{$_.GetName().Name -in 'UIAutomationClient','UIAutomationTypes','WindowsBase','System.Xaml'}|ForEach-Object{$_.Location});Add-Type -ReferencedAssemblies $ra -ErrorAction Stop -TypeDefinition @'
+using System;using System.Text;using System.Threading;using System.Collections.Generic;using System.Runtime.InteropServices;using System.Windows.Automation;
+public class U{
+[StructLayout(LayoutKind.Sequential)]public struct PT{public int x;public int y;}
+[DllImport("user32.dll")]static extern IntPtr WindowFromPoint(PT p);
+[DllImport("user32.dll")]static extern IntPtr GetAncestor(IntPtr h,uint f);
+[DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")]static extern int GetSystemMetrics(int i);
+// Lower case letters and digits, single spaces: how names are compared.
+public static string Norm(string s){
+if(s==null)return "";
+StringBuilder b=new StringBuilder();bool gap=false;
+foreach(char ch in s.ToLowerInvariant()){if(char.IsLetterOrDigit(ch)){if(gap&&b.Length>0)b.Append(' ');gap=false;b.Append(ch);}else gap=true;}
+return b.ToString();}
+// 3: the same name. 2: the wanted words are part of the name. 1: the name is part of a longer description. 0: unrelated.
+public static int Score(string name,string want){
+if(name.Length==0||want.Length==0)return 0;
+if(name==want)return 3;
+if((" "+name+" ").IndexOf(" "+want+" ")>=0)return 2;
+if(name.Length>=3&&(" "+want+" ").IndexOf(" "+name+" ")>=0)return 1;
+return 0;}
+static bool Hot(ControlType t){return t==ControlType.Button||t==ControlType.MenuItem||t==ControlType.TabItem||t==ControlType.ListItem||t==ControlType.Hyperlink||t==ControlType.CheckBox||t==ControlType.RadioButton||t==ControlType.ComboBox||t==ControlType.TreeItem||t==ControlType.SplitButton||t==ControlType.Edit||t==ControlType.DataItem;}
+static bool Shell(ControlType t){return t==ControlType.Window||t==ControlType.Pane||t==ControlType.TitleBar||t==ControlType.Document;}
+static string Label(string name,ControlType t){
+if(name==null)name="";
+name=name.Replace((char)9,' ').Replace((char)10,' ').Replace((char)13,' ');
+if(name.Length>60)name=name.Substring(0,60);
+string k=t==null?"":t.ProgrammaticName;int i=k.LastIndexOf('.');if(i>=0)k=k.Substring(i+1);
+string q=((char)34).ToString();
+return q+name+q+" ("+k.ToLowerInvariant()+")";}
+static string[] Out(double x,double y,string how,string label,string more){return new string[]{((int)x).ToString(),((int)y).ToString(),how,label,more};}
+// The middle of a control, or the spot Windows says is safe to click on it.
+static string[] Middle(AutomationElement e,System.Windows.Rect r,string how,string label){
+double cx=r.X+r.Width/2,cy=r.Y+r.Height/2;
+try{System.Windows.Point p;if(e.TryGetClickablePoint(out p)&&p.X>=r.X&&p.X<=r.X+r.Width&&p.Y>=r.Y&&p.Y<=r.Y+r.Height){cx=p.X;cy=p.Y;}}catch(Exception){}
+return Out(cx,cy,how,label,"");}
+// Every control on show in one window, read in one go. A window that takes too long is skipped.
+static void All(IntPtr h,List<AutomationElement> into,int ms){
+List<AutomationElement> got=new List<AutomationElement>();
+Thread t=new Thread(delegate(){
+try{
+AutomationElement root=AutomationElement.FromHandle(h);
+CacheRequest cr=new CacheRequest();
+cr.Add(AutomationElement.NameProperty);cr.Add(AutomationElement.ControlTypeProperty);cr.Add(AutomationElement.BoundingRectangleProperty);cr.Add(AutomationElement.IsEnabledProperty);
+using(cr.Activate()){
+AutomationElementCollection c=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsOffscreenProperty,false));
+lock(got){foreach(AutomationElement e in c)got.Add(e);}
+}
+}catch(Exception){}
+});
+t.IsBackground=true;t.Start();
+if(t.Join(ms)){lock(got){into.AddRange(got);}}
+}
+// Where to really click. The model gives a rough spot and the name of the thing; Windows knows where
+// each named control is. Returns x, y in screen pixels, how it was aimed, what is there, and nearby names.
+public static string[] Aim(double nx,double ny,string want,long[] own){
+int sw=GetSystemMetrics(0),sh=GetSystemMetrics(1);int x=(int)(nx*sw),y=(int)(ny*sh);
+string under="";
+try{
+string w=Norm(want);
+PT p;p.x=x;p.y=y;
+IntPtr top=GetAncestor(WindowFromPoint(p),2);
+if(top==IntPtr.Zero||(own!=null&&Array.IndexOf(own,top.ToInt64())>=0))return Out(x,y,"point","","");
+AutomationElement e=null;
+try{e=AutomationElement.FromPoint(new System.Windows.Point(x,y));}catch(Exception){}
+for(int up=0;up<3&&e!=null;up++){
+string name=e.Current.Name;ControlType t=e.Current.ControlType;System.Windows.Rect r=e.Current.BoundingRectangle;
+bool small=!r.IsEmpty&&r.Width<=640&&r.Height<=220;
+if(up==0)under=Label(name,t);
+bool match=w.Length==0?up==0:Score(Norm(name),w)>0&&(up==0||small);
+if(match){if(small&&Hot(t))return Middle(e,r,"on",Label(name,t));return Out(x,y,"on",Label(name,t),"");}
+if(w.Length==0)break;
+try{e=TreeWalker.ControlViewWalker.GetParent(e);}catch(Exception){e=null;}
+}
+if(w.Length==0)return Out(x,y,"point",under,"");
+List<AutomationElement> all=new List<AutomationElement>();
+All(top,all,650);
+IntPtr fg=GetForegroundWindow();
+if(fg!=IntPtr.Zero&&fg!=top&&(own==null||Array.IndexOf(own,fg.ToInt64())<0))All(fg,all,400);
+AutomationElement best=null;System.Windows.Rect bestRect=new System.Windows.Rect();double bestRank=-1;string bestLabel="";
+List<KeyValuePair<double,string>> near=new List<KeyValuePair<double,string>>();
+foreach(AutomationElement c in all){
+string name;ControlType t;System.Windows.Rect r;
+try{if(!c.Cached.IsEnabled)continue;name=c.Cached.Name;t=c.Cached.ControlType;r=c.Cached.BoundingRectangle;}catch(Exception){continue;}
+if(name==null||name.Length==0||r.IsEmpty||r.Width<2||r.Height<2)continue;
+if(Shell(t)||(r.Width>sw*0.6&&r.Height>sh*0.5))continue;
+double cx=r.X+r.Width/2,cy=r.Y+r.Height/2;
+if(cx<0||cy<0||cx>=sw||cy>=sh)continue;
+double d=Math.Sqrt((cx-x)*(cx-x)+(cy-y)*(cy-y));
+int s=Score(Norm(name),w);
+if(s==0){if(Hot(t)&&name.Length<=40)near.Add(new KeyValuePair<double,string>(d,name));continue;}
+// A loose description only counts close to where the model pointed.
+if(s==1&&d>sw*0.09)continue;
+double rank=s*100000+(Hot(t)?50000:0)-d;
+if(rank>bestRank){bestRank=rank;best=c;bestRect=r;bestLabel=Label(name,t);}
+}
+if(best!=null)return Middle(best,bestRect,"found",bestLabel);
+near.Sort(delegate(KeyValuePair<double,string> a,KeyValuePair<double,string> b){return a.Key.CompareTo(b.Key);});
+StringBuilder names=new StringBuilder();int n=0;
+foreach(KeyValuePair<double,string> k in near){if(n++>=10)break;if(names.Length>0)names.Append(", ");names.Append(k.Value.Replace((char)9,' ').Replace((char)10,' ').Replace((char)13,' '));}
+return Out(x,y,"miss",under,names.ToString());
+}catch(Exception){}
+return Out(x,y,"point",under,"");}
+}
+'@;$global:skyU='ok'}catch{$global:skyU='off: '+$_.Exception.Message}};` : "";
 
 // One PowerShell stays open and runs every action: starting a new one each time costs about a second.
 // It reads one base64 line per command and answers with one line: 1 or 0, then the base64 output.
@@ -173,6 +284,19 @@ function inside(p) {
 const FOLDERS = { desktop: "Desktop", documents: "MyDocuments", "my documents": "MyDocuments", pictures: "MyPictures", photos: "MyPictures", music: "MyMusic", videos: "MyVideos", home: "UserProfile", "user folder": "UserProfile" };
 const EXPLORER = /^(file ?explorer|windows explorer|explorer|files|my files|this pc|my computer)$/i;
 
+/** What a click really landed on, in words for the model, plus the spot (0-1 of the screen) for Sky Cloud's own pointer. */
+function aimed(verb, want, out) {
+  const [x, y, how = "point", label = "", more = "", title = "", sw, sh] = String(out).split("\t");
+  const named = label && !label.startsWith('""');
+  const text = how === "found" ? `${verb} ${label}, found by its name`
+    : how === "on" ? (named ? `${verb} ${label}` : verb)
+    : how === "miss" ? `${verb} at the spot given, but nothing called "${want}" is there${named ? `; the pointer was on ${label}` : ""}.${more ? ` Controls nearby: ${more}.` : ""} Check the screen: if this was the wrong place, aim again using one of these names`
+    : named ? `${verb} ${label}` : verb;
+  const nx = Number(x) / Number(sw), ny = Number(y) / Number(sh);
+  const result = (title ? `${text}; window in front: "${title.slice(0, 120)}"` : text).slice(0, 600);
+  return nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1 ? { result, at: { nx, ny } } : { result };
+}
+
 async function act(a) {
   if (cfg.paused) throw new Error("Companion is paused");
   const X = Math.round((a.x ?? 0) * scale), Y = Math.round((a.y ?? 0) * scale);
@@ -180,15 +304,26 @@ async function act(a) {
   const frac = (v) => (typeof v === "number" && v >= 0 && v <= 1 ? v : null);
   const at = (nx, ny, x, y) => frac(nx) !== null && frac(ny) !== null ? `[W]::Go(${frac(nx)},${frac(ny)})` : `[void][W]::SetCursorPos(${x},${y})`;
   const here = at(a.nx, a.ny, X, Y);
-  const mouse = (down, up, n = 1) => ps(`${here};Start-Sleep -m 60;[W]::Press(${down},${up},${n})`);
   // Sky Cloud's own windows, so typing goes to the user's app and never into the bar.
   const own = `[long[]]@(${(Array.isArray(a.own) ? a.own : []).map(Number).filter(Number.isSafeInteger).slice(0, 4).join(",")})`;
+  const front = (text, title) => (title ? `${text}; window in front: "${String(title).slice(0, 120)}"` : text);
+  const mouse = async (down, up, n, verb) => {
+    if (frac(a.nx) === null || frac(a.ny) === null) { await ps(`${here};Start-Sleep -m 60;[W]::Press(${down},${up},${n})`); return verb; }
+    const want = String(a.target ?? "").slice(0, 160);
+    const out = await ps(`$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};[void][W]::SetCursorPos([int]$t[0],[int]$t[1]);Start-Sleep -m 45;[W]::Press(${down},${up},${n});(@($t)+[W]::Title()+[W]::GetSystemMetrics(0)+[W]::GetSystemMetrics(1)) -join [char]9`);
+    return aimed(verb, want, out);
+  };
   switch (a.type) {
-    case "click": await mouse(2, 4); return "clicked";
-    case "double_click": await mouse(2, 4, 2); return "double-clicked";
-    case "right_click": await mouse(8, 16); return "right-clicked";
-    case "type": await ps(`[W]::Away(${own});Set-Clipboard -Value ${q(a.text)};Start-Sleep -m 80;[System.Windows.Forms.SendKeys]::SendWait('^v');Start-Sleep -m 80`); return `typed ${String(a.text).length} chars`;
-    case "key": await ps(`[W]::Away(${own});[System.Windows.Forms.SendKeys]::SendWait(${q(a.keys)});Start-Sleep -m 60`); return `pressed ${a.keys}`;
+    case "click": return mouse(2, 4, 1, "clicked");
+    case "double_click": return mouse(2, 4, 2, "double-clicked");
+    case "right_click": return mouse(8, 16, 1, "right-clicked");
+    case "type": {
+      // Text goes in as one paste; keys given with it (Enter, Tab) are pressed straight after, in the same step.
+      const then = a.keys ? `Start-Sleep -m 120;[System.Windows.Forms.SendKeys]::SendWait(${q(a.keys)});Start-Sleep -m 60;` : "";
+      const title = await ps(`[W]::Away(${own});Set-Clipboard -Value ${q(a.text)};Start-Sleep -m 60;[System.Windows.Forms.SendKeys]::SendWait('^v');Start-Sleep -m 70;${then}[W]::Title()`);
+      return front(`typed ${String(a.text).length} chars${a.keys ? `, then pressed ${a.keys}` : ""}`, title);
+    }
+    case "key": return front(`pressed ${a.keys}`, await ps(`[W]::Away(${own});[System.Windows.Forms.SendKeys]::SendWait(${q(a.keys)});Start-Sleep -m 60;[W]::Title()`));
     case "move": await ps(here); return "moved";
     case "drag": {
       const X2 = Math.round((a.x2 ?? 0) * scale), Y2 = Math.round((a.y2 ?? 0) * scale);
@@ -213,8 +348,8 @@ async function act(a) {
         : FOLDERS[name] ? `Start-Process explorer.exe ('"'+[Environment]::GetFolderPath(${q(FOLDERS[name])})+'"')`
         : EXPLORER.test(name) ? "Start-Process explorer.exe"
         : `$n=${q(app)};try{Start-Process -FilePath $n}catch{$e=[System.Management.Automation.WildcardPattern]::Escape($n);$all=Get-StartApps;$m=$all|Where-Object{$_.Name -eq $n}|Select-Object -First 1;if(-not $m){$m=$all|Where-Object{$_.Name -like ($e+'*')}|Sort-Object {$_.Name.Length}|Select-Object -First 1};if(-not $m){$m=$all|Where-Object{$_.Name -like ('*'+$e+'*')}|Sort-Object {$_.Name.Length}|Select-Object -First 1};if($m){Start-Process ('shell:AppsFolder\\'+$m.AppID)}else{throw ('No app called '+$n+' was found on this computer.')}}`;
-      const shown = await ps(`$b=[W]::Wins();${start};if([W]::Fresh($b,16)){'window'}else{'none'}`);
-      return shown === "window" ? `opened ${app}; its window is in front` : `started ${app}; no new window appeared yet, check the screen`;
+      const [shown, title = ""] = (await ps(`$b=[W]::Wins();${start};$f=[W]::Fresh($b,16);$(if($f){'window'}else{'none'})+[char]9+[W]::Title()`)).split("\t");
+      return shown === "window" ? `opened ${app}; its window is in front: "${title.slice(0, 120)}"` : `started ${app}; no new window appeared yet, check the screen`;
     }
     case "list_files": { const d = inside(a.path); const items = await fs.readdir(d, { withFileTypes: true }); return items.slice(0, 300).map((i) => (i.isDirectory() ? "[dir] " : "") + i.name).join("\n"); }
     case "make_folder": await fs.mkdir(inside(a.path), { recursive: true }); return `created ${a.path}`;
@@ -258,7 +393,7 @@ http.createServer(async (req, res) => {
     if (req.url === "/permissions") { if (Array.isArray(body.allowedFolders)) cfg.allowedFolders = body.allowedFolders.map(String); if (typeof body.paused === "boolean") cfg.paused = body.paused; save(); log(`Permissions updated: ${cfg.allowedFolders.join("; ")} paused=${cfg.paused}`); return send(200, { ok: true }); }
     if (req.url === "/unpair") { cfg.token = ""; cfg.pairCode = String(crypto.randomInt(100000, 999999)); save(); log("Unpaired"); return send(200, { ok: true }); }
     if (req.url === "/log") return send(200, { log: existsSync(LOG) ? readFileSync(LOG, "utf8").split("\n").slice(-200).join("\n") : "" });
-    if (req.url === "/action") { const r = await act({ ...body, own: [] }); log(`${body.type} ${JSON.stringify({ ...body, text: body.text ? `[${String(body.text).length} chars]` : undefined })} → ok`); return send(200, { ok: true, result: r }); }
+    if (req.url === "/action") { const done = await act({ ...body, own: [] }); const r = typeof done === "string" ? done : done.result; log(`${body.type} ${JSON.stringify({ ...body, text: body.text ? `[${String(body.text).length} chars]` : undefined })} → ok`); return send(200, { ok: true, result: r }); }
     send(404, { error: "not found" });
   } catch (e) { log(`ERROR ${e.message}`); send(500, { error: e.message }); }
 }).on("error", (e) => {
@@ -279,14 +414,17 @@ if (process.send) {
     try {
       if (m.op === "status") {
         // Also warms PowerShell up, so the first real action is not the slow one.
-        const shell = await ps("'ready'", 40000).then(() => "", (e) => e.message || "PowerShell did not start");
-        return reply({ ok: true, platform: process.platform, paused: cfg.paused, shell });
+        // `names` says whether clicks can be aimed by a control's name on this laptop.
+        let names = "";
+        const shell = await ps("[string]$global:skyU", 40000).then((v) => { names = v; return ""; }, (e) => e.message || "PowerShell did not start");
+        return reply({ ok: true, platform: process.platform, paused: cfg.paused, shell, names });
       }
       if (m.op === "act") {
         const a = m.action && typeof m.action === "object" ? m.action : {};
-        const result = await act({ ...a, own: m.own });
-        log(`sky ${a.type} ${JSON.stringify({ ...a, text: a.text ? `[${String(a.text).length} chars]` : undefined })} → ok`);
-        return reply({ ok: true, result });
+        const done = await act({ ...a, own: m.own });
+        const result = typeof done === "string" ? done : done.result;
+        log(`sky ${a.type} ${JSON.stringify({ ...a, text: a.text ? `[${String(a.text).length} chars]` : undefined })} → ${String(result).slice(0, 160)}`);
+        return reply({ ok: true, result, ...(typeof done === "object" && done.at ? { at: done.at } : {}) });
       }
       reply({ ok: false, error: "Unknown request" });
     } catch (e) {

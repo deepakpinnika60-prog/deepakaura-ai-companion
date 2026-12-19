@@ -19,6 +19,7 @@ try {
   const t = Date.now();
   const status = await ask({ op: "status" });
   note("helper answers and PowerShell starts", status.ok && !status.shell, `${status.shell || status.error || "ready"}; ${Date.now() - t} ms`);
+  note("clicks can be aimed by a control's name", status.names === "ok", status.names);
 
   await step("move the pointer", { type: "click", nx: 0.5, ny: 0.5 });
   const pos = ps("Add-Type -AssemblyName System.Windows.Forms;$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds;$p=[System.Windows.Forms.Cursor]::Position;\"$($p.X),$($p.Y),$($b.Width),$($b.Height)\"").split(",").map(Number);
@@ -39,6 +40,12 @@ try {
   const copied = ps("Get-Clipboard -Raw");
   note("the typed text is in Notepad", copied.trim() === text, copied);
 
+  // The spot given is the middle of the screen, nowhere near the menu: the name is what must find it.
+  const menu = await step("click the File menu by its name", { type: "click", nx: 0.5, ny: 0.5, target: "File" });
+  note("the click landed on File", menu.ok && /"File/i.test(menu.result || "") && !!menu.at, `${menu.result}; at ${JSON.stringify(menu.at)}`);
+  await step("close the menu", { type: "key", keys: "{ESC}" });
+  const combo = await step("type and press keys in one step", { type: "type", text: " again", keys: "^a" });
+  note("each result names the window in front", /window in front: ".+"/.test(combo.result || ""), combo.result);
   await step("scroll", { type: "scroll", amount: 2 });
   await step("open a folder by name", { type: "open_app", app: "Downloads" });
   const missing = await act({ type: "open_app", app: "no-such-app-zzzz" });

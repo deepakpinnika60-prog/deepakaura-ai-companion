@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AuraLiveSession, type LiveState, type LiveToolResult } from "../auraLive";
 import { ScreenFeed, pickScreen } from "./skyCapture";
 import { inkState, type SkyDesktop, type SkyInkState } from "./skyDesktop";
-import { linkCompanion, runAction, sameScreen, SkyLinkLost, type SkyCompanion } from "./skyDrive";
+import { linkCompanion, runStep, sameScreen, SkyLinkLost, type SkyCompanion } from "./skyDrive";
 import { judgeAction, SKY_LIMITS, actionKey, type SkyHistory } from "./skyGuard";
 import { describeAction, isPointerAction, parseAction, parseMark, parseNote, skyNote, SKY_SPEEDS, type SkyAction, type SkyMark, type SkyNote, type SkySpeed } from "./skyProtocol";
 
@@ -18,7 +18,7 @@ export type SkyProfile = { userName: string; customInstructions?: string; speed:
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const MAX_MARKS = 12, MAX_NOTES = 3;
 /** How long the user's mouse must rest before Sky Cloud takes the pointer back. */
-const USER_REST_MS = 700;
+const USER_REST_MS = 500;
 
 export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) {
   const [conn, setConn] = useState<SkyConn>("off");
@@ -39,7 +39,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
   const linking = useRef<Promise<string> | null>(null);
   const marks = useRef<SkyMark[]>([]);
   const notes = useRef<SkyNote[]>([]);
-  const ink = useRef<Pick<SkyInkState, "cursor" | "click" | "review">>({ cursor: null, click: 0, review: null });
+  const ink = useRef<Pick<SkyInkState, "cursor" | "click" | "review" | "glow">>({ cursor: null, click: 0, review: null, glow: false });
   const history = useRef<SkyHistory[]>([]);
   const resolver = useRef<((ok: boolean) => void) | null>(null);
   const generation = useRef(0);
@@ -62,7 +62,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
 
   const settle = useCallback(() => {
     window.clearTimeout(idleTimer.current);
-    idleTimer.current = window.setTimeout(() => { setWorking(false); setDoing(""); ink.current.cursor = null; paint(); }, 2500);
+    idleTimer.current = window.setTimeout(() => { setWorking(false); setDoing(""); ink.current.cursor = null; ink.current.glow = false; paint(); }, 3500);
   }, [paint]);
 
   const askReview = useCallback((text: string, reason: string, at: { x?: number; y?: number }) => new Promise<boolean>((resolve) => {
@@ -118,6 +118,8 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     window.clearTimeout(idleTimer.current);
     setWorking(true);
     setDoing(text);
+    ink.current.glow = true;
+    paint();
     const cancelled = (): LiveToolResult => { settle(); return { response: { result: "cancelled", reason: "The user stopped this. Wait for what they want next." } }; };
     const glide = SKY_SPEEDS[live.current.profile().speed];
     if (isPointerAction(a.action) && a.x !== undefined && a.y !== undefined) {
@@ -144,11 +146,17 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     try {
       // The laptop can take a moment to start moving; none of that movement is the user's.
       desk?.acting(5000);
-      const detail = await runAction(a, c);
+      const { detail, at } = await runStep(a, c);
       // Our own pointer move is over: from here on, movement is the user's again.
       desk?.acting(150);
-      if (isPointerAction(a.action)) { ink.current.click++; paint(); }
-      await sleep(Math.max(250, glide));
+      if (isPointerAction(a.action)) {
+        // The click may have landed on the named control rather than the rough spot: the pointer is drawn where it really was.
+        if (at && a.action !== "drag") ink.current.cursor = { x: at.x, y: at.y, ms: 90, label: text };
+        ink.current.click++;
+        paint();
+      }
+      // Long enough for the app to react, short enough not to be felt; opening something takes a little longer to draw.
+      await sleep(a.action === "open_app" || a.action === "open_url" ? 420 : 220);
       const frame = feed.current?.grab(true);
       if (frame) session.current?.sendFrame(frame.jpeg, true);
       settle();
@@ -196,7 +204,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     session.current = null;
     feed.current?.stop();
     marks.current = []; notes.current = [];
-    ink.current = { cursor: null, click: ink.current.click, review: null };
+    ink.current = { cursor: null, click: ink.current.click, review: null, glow: false };
     paint();
     setConn("off"); setVoice(false); setWorking(false); setDoing(""); setHeld(false); setReview(null); setReply(""); setHeard("");
   }, [cancelPending, paint]);
@@ -274,7 +282,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     window.clearTimeout(idleTimer.current);
     session.current?.interrupt();
     session.current?.sendNote(skyNote("The user pressed Stop. Stop the current task now and wait for a new instruction."));
-    ink.current.cursor = null; ink.current.review = null;
+    ink.current.cursor = null; ink.current.review = null; ink.current.glow = false;
     paint();
     setWorking(false); setDoing(""); setHeld(false);
   }, [cancelPending, paint]);

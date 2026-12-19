@@ -108,13 +108,14 @@ function cleanInk(s) {
     cursor: o.cursor && typeof o.cursor === "object" ? { x: num(o.cursor.x), y: num(o.cursor.y), ms: Math.min(2000, Math.max(0, Number(o.cursor.ms) || 0)), label: text(o.cursor.label, 80) } : null,
     click: Math.max(0, Math.floor(Number(o.click) || 0)),
     review: o.review && typeof o.review === "object" ? { id: Number(o.review.id) || 0, text: text(o.review.text, 160), ...at(o.review) } : null,
+    glow: o.glow === true,
   };
 }
 
 function showInk(raw) {
   try {
     const state = cleanInk(raw);
-    const empty = !state.marks.length && !state.notes.length && !state.cursor && !state.review;
+    const empty = !state.marks.length && !state.notes.length && !state.cursor && !state.review && !state.glow;
     if (empty && !alive(overlay)) return;
     const layer = ensureOverlay();
     const push = () => { if (alive(layer)) layer.webContents.send("ink", state); };
@@ -245,7 +246,10 @@ function wireIpc() {
     if (through) bar.setIgnoreMouseEvents(true);
     try {
       const r = await askCompanion({ op: "act", action: a, own: [handle(bar), handle(overlay)].filter((h) => h > 0) }, 30000);
-      return r.ok ? { ok: true, result: text(r.result, 300) } : { ok: false, error: text(r.error, 300) };
+      if (!r.ok) return { ok: false, error: text(r.error, 300) };
+      // Where the click really landed, so Sky Cloud's own pointer is drawn there.
+      const at = r.at && typeof r.at.nx === "number" && typeof r.at.ny === "number" ? { at: { x: num(r.at.nx), y: num(r.at.ny) } } : {};
+      return { ok: true, result: text(r.result, 600), ...at };
     } finally {
       quietUntil = Date.now() + 250;
       if (through && alive(bar)) bar.setIgnoreMouseEvents(false);

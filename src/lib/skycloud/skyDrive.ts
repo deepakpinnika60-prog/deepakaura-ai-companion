@@ -1,7 +1,7 @@
 /** Sky Cloud executor: turns an approved action into a call to the AURA app on the user's own laptop. */
 import { autoPairDesktop, desktopCall, desktopStatus, desktopToken, setDesktopToken } from "../auraDesktop";
 import { skyDesktop } from "./skyDesktop";
-import type { SkyAction } from "./skyProtocol";
+import { isPointerAction, type SkyAction } from "./skyProtocol";
 
 /** `direct` means the desktop app carries the actions itself: no pairing, and the screen it sees is the screen it clicks. */
 export type SkyCompanion = { host: string; paused: boolean; width: number; height: number; direct?: true };
@@ -74,18 +74,21 @@ export function sameScreen(frameW: number, frameH: number, c: { width: number; h
   return Math.abs(frameW / frameH - c.width / c.height) / (c.width / c.height) < 0.03;
 }
 
-export async function runAction(a: SkyAction, c: SkyCompanion): Promise<string> {
+export type SkyStep = { detail: string; at?: { x: number; y: number } };
+
+/** Does one action and says what happened; for a click, also where it really landed. */
+export async function runStep(a: SkyAction, c: SkyCompanion): Promise<SkyStep> {
   if (c.direct) {
     const act = skyDesktop()?.act;
     if (!act) throw new SkyLinkLost("The laptop's controls are not available.");
     const r = await act({
-      type: a.action, ms: 900,
+      type: a.action, ms: 900, ...(a.target && isPointerAction(a.action) ? { target: a.target } : {}),
       ...(a.x !== undefined ? { nx: a.x } : {}), ...(a.y !== undefined ? { ny: a.y } : {}),
       ...(a.x2 !== undefined ? { nx2: a.x2 } : {}), ...(a.y2 !== undefined ? { ny2: a.y2 } : {}),
       ...(a.text !== undefined ? { text: a.text } : {}), ...(a.keys ? { keys: a.keys } : {}),
       ...(a.amount !== undefined ? { amount: a.amount } : {}), ...(a.url ? { url: a.url } : {}), ...(a.app ? { app: a.app } : {}),
     });
-    if (r.ok) return String(r.result ?? "done").slice(0, 300);
+    if (r.ok) return { detail: String(r.result ?? "done").slice(0, 600), ...(r.at ? { at: r.at } : {}) };
     if (r.error === "helper" || r.error === "timeout") throw new SkyLinkLost("The laptop's controls stopped answering. Check the screen, then try once more.");
     throw new Error(r.error === "invalid" ? "That action was not understood." : String(r.error ?? "The step failed.").slice(0, 300));
   }
@@ -95,8 +98,10 @@ export async function runAction(a: SkyAction, c: SkyCompanion): Promise<string> 
     // nx/ny (0-1) for current app versions, x/y in the companion's screenshot pixels for older ones.
     nx: a.x, ny: a.y, nx2: a.x2, ny2: a.y2,
     x: px(a.x, c.width), y: px(a.y, c.height), x2: px(a.x2, c.width), y2: px(a.y2, c.height),
-    text: a.text, keys: a.keys, amount: a.amount, url: a.url, app: a.app, ms: 900,
+    text: a.text, keys: a.keys, amount: a.amount, url: a.url, app: a.app, target: a.target, ms: 900,
   };
   const { result } = await desktopCall<{ result: string }>("/action", body);
-  return String(result).slice(0, 300);
+  return { detail: String(result).slice(0, 600) };
 }
+
+export const runAction = async (a: SkyAction, c: SkyCompanion): Promise<string> => (await runStep(a, c)).detail;

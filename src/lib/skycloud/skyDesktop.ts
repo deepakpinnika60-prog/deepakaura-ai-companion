@@ -13,8 +13,8 @@ export type SkyDesktopInfo = { version: number; platform: string; consent: boole
 /** The app version from which Sky Cloud clicks and types through the app itself. */
 export const SKY_APP_VERSION = 3;
 /** One action for the laptop: positions are 0-1 of the main screen. */
-export type SkyDeskAction = { type: string; nx?: number; ny?: number; nx2?: number; ny2?: number; text?: string; keys?: string; amount?: number; url?: string; app?: string; ms?: number };
-export type SkyDeskReply = { ok: boolean; result?: string; error?: string; paused?: boolean };
+export type SkyDeskAction = { type: string; target?: string; nx?: number; ny?: number; nx2?: number; ny2?: number; text?: string; keys?: string; amount?: number; url?: string; app?: string; ms?: number };
+export type SkyDeskReply = { ok: boolean; result?: string; error?: string; paused?: boolean; /** Where a click really landed, 0-1 of the main screen. */ at?: { x: number; y: number } };
 export type SkyDesktopEvent =
   | { type: "shown" | "hidden" | "escape" | "user-input" }
   | { type: "removed"; id: string }
@@ -28,6 +28,8 @@ export type SkyInkState = {
   /** Bumped once per click so the layer shows a ripple. */
   click: number;
   review: { id: number; text: string; x?: number; y?: number } | null;
+  /** A task is running: the edge of the screen glows so it is plain who is in control. */
+  glow: boolean;
 };
 
 export type SkyDesktop = {
@@ -60,7 +62,7 @@ export function skyDesktop(): SkyDesktop | null {
 /** "Control+Space" → "Ctrl + Space" for people. */
 export const shortcutLabel = (s: string) => s.split("+").map((k) => (k === "Control" ? "Ctrl" : k)).join(" + ");
 
-export function inkState(marks: SkyMark[], notes: SkyNote[], now: number, rest: Pick<SkyInkState, "cursor" | "click" | "review">): SkyInkState {
+export function inkState(marks: SkyMark[], notes: SkyNote[], now: number, rest: Pick<SkyInkState, "cursor" | "click" | "review" | "glow">): SkyInkState {
   const left = (born: number, ttl: number) => Math.max(0, ttl - (now - born));
   return {
     marks: marks.filter((m) => left(m.born, m.ttl) > 0).map((m) => ({

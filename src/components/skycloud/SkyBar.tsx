@@ -1,4 +1,7 @@
-/** The Sky Cloud bar: one glass pill that floats at the top of the screen. Pure view; the session lives in the hook. */
+/**
+ * The Sky Cloud bar: one glass pill that floats at the top of the screen. Pure view; the session lives in the hook.
+ * What it is doing is shown twice over: the mark on the left moves differently in every state, and the badge names it.
+ */
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { AudioLines, Mic, Square, X } from "lucide-react";
 
@@ -46,15 +49,15 @@ export function SkyBar({ view, typing, onTyping, onSend, onVoice, onStop, onMini
   return (
     <div className="sky-barwrap">
       <div className="sky-bar" data-state={view.state} data-typing={typing} style={preview ? undefined : drag}>
-        <span className="sky-orb" data-state={view.state} aria-hidden="true" />
+        <span className="sky-glyph" data-state={view.state} aria-hidden="true"><i /><i /><i /><i /><i /></span>
         {typing ? (
           <form className="sky-field" onSubmit={submit} style={still}>
             <input ref={input} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Control computer" aria-label="Tell Sky Cloud what to do" autoComplete="off" spellCheck={false} maxLength={1000} readOnly={preview} />
-            <span className="sky-status" role="status">{view.status}</span>
+            <span className="sky-chip" data-state={view.state} role="status"><span key={view.status} className="sky-status">{view.status}</span></span>
           </form>
         ) : (
-          <button type="button" className="sky-compact" onClick={() => onTyping(true)} style={still} aria-label={`${view.status}. Open the text field`}>
-            <span className="sky-status" role="status">{view.status}</span>
+          <button type="button" className="sky-compact" data-state={view.state} onClick={() => onTyping(true)} style={still} aria-label={`${view.status}. Open the text field`}>
+            <span key={view.status} className="sky-status" role="status">{view.status}</span>
           </button>
         )}
         {view.working && (

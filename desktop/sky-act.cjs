@@ -13,7 +13,9 @@ function cleanAction(raw) {
   for (const k of ["nx", "ny", "nx2", "ny2"]) { const v = frac(o[k]); if (v !== undefined) a[k] = v; }
   if (POINTER.includes(a.type) && (a.nx === undefined || a.ny === undefined)) return null;
   if (a.type === "drag" && (a.nx2 === undefined || a.ny2 === undefined)) return null;
-  if (a.type === "type") { a.text = str(o.text, 2000); if (!a.text) return null; }
+  // The name of the thing being clicked: the helper uses it to land on that control exactly.
+  if (POINTER.includes(a.type)) { const target = str(o.target, 160).replace(/[\u0000-\u001f]/g, " ").trim(); if (target) a.target = target; }
+  if (a.type === "type") { a.text = str(o.text, 2000); if (!a.text) return null; const keys = str(o.keys, 60); if (keys) a.keys = keys; }
   if (a.type === "key") { a.keys = str(o.keys, 60); if (!a.keys) return null; }
   if (a.type === "scroll") a.amount = whole(o.amount, -20, 20, 3);
   if (a.type === "wait") a.ms = whole(o.ms, 0, 5000, 900);
@@ -28,7 +30,7 @@ function cleanAction(raw) {
 }
 
 /** Sky Cloud is pressing Esc itself: that key must reach the app, not stop the task. */
-const pressesEsc = (a) => a.type === "key" && /\{ESC(APE)?\}/i.test(a.keys || "");
+const pressesEsc = (a) => (a.type === "key" || a.type === "type") && /\{ESC(APE)?\}/i.test(a.keys || "");
 
 /** True when a pointer action lands on the given window (the bar hides what is behind it from Sky Cloud's eyes, not from its hand). */
 function hits(a, rect, screen) {
