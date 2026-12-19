@@ -44,6 +44,16 @@ try {
   const menu = await step("click the File menu by its name", { type: "click", nx: 0.5, ny: 0.5, target: "File" });
   note("the click landed on File", menu.ok && /"File/i.test(menu.result || "") && !!menu.at, `${menu.result}; at ${JSON.stringify(menu.at)}`);
   await step("close the menu", { type: "key", keys: "{ESC}" });
+  // What the next step is aimed from: the controls Windows says are on the screen, by name and position.
+  const seen = await step("read the controls on the screen", { type: "look" });
+  note("the list names Notepad's menus with positions", seen.ok && /"File" \d+,\d+/.test(seen.result || ""), seen.result);
+  // A click that travels: the pointer must arrive, and take roughly the time asked for.
+  const t3 = Date.now();
+  const far = await act({ type: "click", nx: 0.9, ny: 0.9, glide: 300 });
+  const took = Date.now() - t3;
+  const end = ps("Add-Type -AssemblyName System.Windows.Forms;$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds;$p=[System.Windows.Forms.Cursor]::Position;\"$($p.X),$($p.Y),$($b.Width),$($b.Height)\"").split(",").map(Number);
+  note("the pointer travels to a click and arrives", far.ok && Math.abs(end[0] - end[2] * 0.9) < 8 && Math.abs(end[1] - end[3] * 0.9) < 8 && took >= 250 && took < 2500, `${end.join(",")}; ${took} ms`);
+  await step("click back into Notepad", { type: "click", nx: 0.5, ny: 0.5, glide: 90 });
   const combo = await step("type and press keys in one step", { type: "type", text: " again", keys: "^a" });
   note("each result names the window in front", /window in front: ".+"/.test(combo.result || ""), combo.result);
   await step("scroll", { type: "scroll", amount: 2 });

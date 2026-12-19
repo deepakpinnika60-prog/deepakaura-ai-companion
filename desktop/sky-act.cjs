@@ -1,6 +1,6 @@
 // What the Sky Cloud bar may ask this laptop to do. Whatever the page sends is rebuilt from scratch:
 // a known kind of action, positions as 0-1 of the main screen, short text, a normal web address.
-const TYPES = ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "open_url", "open_app", "wait"];
+const TYPES = ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "open_url", "open_app", "look", "wait"];
 const POINTER = ["click", "double_click", "right_click", "drag"];
 const frac = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1 ? v : undefined);
 const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -15,6 +15,8 @@ function cleanAction(raw) {
   if (a.type === "drag" && (a.nx2 === undefined || a.ny2 === undefined)) return null;
   // The name of the thing being clicked: the helper uses it to land on that control exactly.
   if (POINTER.includes(a.type)) { const target = str(o.target, 160).replace(/[\u0000-\u001f]/g, " ").trim(); if (target) a.target = target; }
+  // How long the real pointer takes to travel there, in milliseconds.
+  if (POINTER.includes(a.type) && typeof o.glide === "number") { const glide = whole(o.glide, 0, 800, 0); if (glide > 0) a.glide = glide; }
   if (a.type === "type") { a.text = str(o.text, 2000); if (!a.text) return null; const keys = str(o.keys, 60); if (keys) a.keys = keys; }
   if (a.type === "key") { a.keys = str(o.keys, 60); if (!a.keys) return null; }
   if (a.type === "scroll") a.amount = whole(o.amount, -20, 20, 3);

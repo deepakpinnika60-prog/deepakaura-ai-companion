@@ -44,3 +44,11 @@
 - [ ] Not verified: a real voice session with the real model (no AI keys in this workspace) — pointing accuracy and Telugu behaviour unknown.
 - [ ] Not verified: Windows itself — the installer build (GitHub Actions on push), real clicks through the helper, the bar and layer being hidden from the capture, see-through windows.
 - [ ] Not built: acting on Mac/Linux, a pointer that leaves the user's own pointer parked, model speed choice, usage notices, memory reset, pausing when the user types in another app.
+
+## Sky Cloud (19 Dec)
+- [x] Finish whole tasks without being asked twice (task runner).
+- [x] Ask for approval only before pay, permanent delete, install, account changes; sending needs no approval (owner's choice).
+- [x] Smooth real pointer; clicks aimed from the names of on-screen controls.
+- [x] Completely new look for the dock, on-screen pointer layer, Sky Cloud page and download page (checked in a browser at desktop and phone sizes).
+- [x] 1301 tests pass; helper code compiles and its Windows commands parse; Windows self test extended (control list, travelling pointer).
+- [ ] Not verified: a real voice session on a Windows laptop (no AI keys or Windows here). Read Aura-selftest.txt from the next installer build; the owner must publish and reinstall the app.

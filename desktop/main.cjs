@@ -35,7 +35,7 @@ const fromSite = (e) => { try { return new URL(e.senderFrame.url).origin === ORI
 const fromBar = (e) => alive(bar) && e.sender === bar.webContents && fromSite(e);
 const fromOverlay = (e) => alive(overlay) && e.sender === overlay.webContents;
 const tellBar = (event) => { if (alive(bar)) bar.webContents.send("sky:event", event); };
-const info = () => ({ version: 3, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
+const info = () => ({ version: 4, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
 
 // The helper that moves the mouse and types. The app owns it and talks to it directly, so there is
 // no pairing to lose; if it ever stops, it is started again.
@@ -238,23 +238,34 @@ function wireIpc() {
     if (!CAN_ACT) return { ok: false, error: "windows" };
     const a = cleanAction(raw);
     if (!a) return { ok: false, error: "invalid" };
+    const own = [handle(bar), handle(overlay)].filter((h) => h > 0);
+    // What can be pressed on the screen right now, read from Windows by name. Nothing is touched.
+    const look = async (ms) => { const r = await askCompanion({ op: "act", action: { type: "look" }, own }, ms); return r.ok ? text(r.result, 1800) : ""; };
+    if (a.type === "look") return { ok: true, result: await look(9000), settled: true };
     const esc = busy && pressesEsc(a);
+    let done;
     // The bar is invisible to Sky Cloud's eyes; a click aimed behind it must reach what is behind it.
     const through = alive(bar) && bar.isVisible() && hits(a, bar.getBounds(), screen.getPrimaryDisplay().bounds);
     quietUntil = Date.now() + 8000;
     if (esc) escOff();
     if (through) bar.setIgnoreMouseEvents(true);
     try {
-      const r = await askCompanion({ op: "act", action: a, own: [handle(bar), handle(overlay)].filter((h) => h > 0) }, 30000);
+      const r = await askCompanion({ op: "act", action: a, own }, 30000);
       if (!r.ok) return { ok: false, error: text(r.error, 300) };
       // Where the click really landed, so Sky Cloud's own pointer is drawn there.
       const at = r.at && typeof r.at.nx === "number" && typeof r.at.ny === "number" ? { at: { x: num(r.at.nx), y: num(r.at.ny) } } : {};
-      return { ok: true, result: text(r.result, 600), ...at };
+      done = { ok: true, result: text(r.result, 600), ...at, settled: true };
     } finally {
       quietUntil = Date.now() + 250;
       if (through && alive(bar)) bar.setIgnoreMouseEvents(false);
       if (esc && busy) escOn();
     }
+    if (a.type === "wait") return done;
+    // Give the screen a moment to react, then read what is on it now: the next step is aimed from
+    // those names and positions rather than from a guess at the picture.
+    await pause(a.type === "open_url" ? 420 : 220);
+    const seen = await look(4000);
+    return seen ? { ...done, seen } : done;
   });
   ipcMain.handle("sky:open", (e) => (fromSite(e) ? openBar() : false));
   ipcMain.on("sky:hide", (e) => { if (fromBar(e)) hideBar(); });

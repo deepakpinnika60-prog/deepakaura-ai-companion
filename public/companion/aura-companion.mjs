@@ -34,6 +34,8 @@ const WIN32 = isWin ? `Add-Type -AssemblyName System.Windows.Forms,System.Drawin
 if(-not ('W' -as [type])){Add-Type @'
 using System;using System.Text;using System.Threading;using System.Collections.Generic;using System.Runtime.InteropServices;
 public class W{
+[StructLayout(LayoutKind.Sequential)]public struct P{public int x;public int y;}
+[DllImport("user32.dll")]public static extern bool GetCursorPos(out P p);
 [DllImport("user32.dll")]public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")]public static extern bool SetCursorPos(int x,int y);
 [DllImport("user32.dll")]public static extern void mouse_event(int f,int x,int y,int d,UIntPtr e);
@@ -60,6 +62,16 @@ public delegate bool EnumProc(IntPtr h,IntPtr l);
 public static string Title(){StringBuilder s=new StringBuilder(160);GetWindowText(GetForegroundWindow(),s,160);return s.ToString().Replace((char)9,' ');}
 public static string[] At(double nx,double ny){return new string[]{((int)(nx*GetSystemMetrics(0))).ToString(),((int)(ny*GetSystemMetrics(1))).ToString(),"point","",""};}
 public static void Go(double nx,double ny){SetCursorPos((int)(nx*GetSystemMetrics(0)),(int)(ny*GetSystemMetrics(1)));}
+// The real pointer travels to the spot instead of jumping: quick at first, gentle at the end, so the eye can follow it.
+// Timed by the clock, so it takes the time asked for on any machine.
+public static void Glide(int x,int y,int ms){
+P p;if(ms<=0||!GetCursorPos(out p)){SetCursorPos(x,y);return;}
+double dx=x-p.x,dy=y-p.y;
+if(Math.Sqrt(dx*dx+dy*dy)<3){SetCursorPos(x,y);return;}
+System.Diagnostics.Stopwatch w=System.Diagnostics.Stopwatch.StartNew();
+while(w.ElapsedMilliseconds<ms){double t=(double)w.ElapsedMilliseconds/ms;double e=1-Math.Pow(1-t,3);SetCursorPos((int)(p.x+dx*e),(int)(p.y+dy*e));Thread.Sleep(6);}
+SetCursorPos(x,y);}
+public static void GlideTo(double nx,double ny,int ms){Glide((int)(nx*GetSystemMetrics(0)),(int)(ny*GetSystemMetrics(1)),ms);}
 public static void Press(int down,int up,int n){for(int i=0;i<n;i++){mouse_event(down,0,0,0,UIntPtr.Zero);Thread.Sleep(30);mouse_event(up,0,0,0,UIntPtr.Zero);Thread.Sleep(70);}}
 public static void Hold(int f){mouse_event(f,0,0,0,UIntPtr.Zero);}
 public static void Wheel(int notches){mouse_event(0x0800,0,0,-120*notches,UIntPtr.Zero);}
@@ -84,6 +96,13 @@ if(on)AttachThreadInput(me,fg,false);
 if(GetForegroundWindow()==h)return true;
 keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(h);keybd_event(0x12,0,2,UIntPtr.Zero);Thread.Sleep(40);
 return GetForegroundWindow()==h;}
+// The window the user is working in: the one in front, or the next one down when Sky Cloud's own bar is in front.
+public static long Front(long[] own){
+if(own==null)own=new long[0];
+long f=GetForegroundWindow().ToInt64();
+if(f!=0&&Array.IndexOf(own,f)<0)return f;
+foreach(long h in Wins()){if(Array.IndexOf(own,h)<0)return h;}
+return 0;}
 // Keys must never land in Sky Cloud's own bar: the keyboard goes back to the window the user was in.
 public static void Away(long[] own){
 if(own==null)own=new long[0];
@@ -151,6 +170,37 @@ lock(got){foreach(AutomationElement e in c)got.Add(e);}
 t.IsBackground=true;t.Start();
 if(t.Join(ms)){lock(got){into.AddRange(got);}}
 }
+// What can be pressed in a window right now: each control's name and its middle on a 0-1000 grid of the
+// screen, top to bottom, left to right. The model reads this instead of guessing positions from a picture.
+public static string Look(long h,int max){
+try{
+if(h==0)return "";
+int sw=GetSystemMetrics(0),sh=GetSystemMetrics(1);
+List<AutomationElement> all=new List<AutomationElement>();
+All(new IntPtr(h),all,450);
+List<KeyValuePair<long,string>> rows=new List<KeyValuePair<long,string>>();
+Dictionary<string,bool> seen=new Dictionary<string,bool>();
+string q=((char)34).ToString();
+foreach(AutomationElement c in all){
+string name;ControlType t;System.Windows.Rect r;
+try{if(!c.Cached.IsEnabled)continue;name=c.Cached.Name;t=c.Cached.ControlType;r=c.Cached.BoundingRectangle;}catch(Exception){continue;}
+if(name==null||!Hot(t)||r.IsEmpty||r.Width<4||r.Height<4)continue;
+name=name.Replace((char)9,' ').Replace((char)10,' ').Replace((char)13,' ').Replace((char)34,(char)39).Trim();
+if(name.Length==0)continue;
+if(name.Length>40)name=name.Substring(0,40);
+double cx=r.X+r.Width/2,cy=r.Y+r.Height/2;
+if(cx<0||cy<0||cx>=sw||cy>=sh)continue;
+int gx=(int)(cx*1000/sw),gy=(int)(cy*1000/sh);
+string key=Norm(name)+"/"+(gx/20)+"/"+(gy/20);
+if(seen.ContainsKey(key))continue;
+seen[key]=true;
+rows.Add(new KeyValuePair<long,string>((long)(gy/12)*10000+gx,q+name+q+" "+gx+","+gy));
+}
+rows.Sort(delegate(KeyValuePair<long,string> a,KeyValuePair<long,string> b){return a.Key.CompareTo(b.Key);});
+StringBuilder o=new StringBuilder();int n=0;
+foreach(KeyValuePair<long,string> k in rows){if(n++>=max||o.Length>1500)break;if(o.Length>0)o.Append("; ");o.Append(k.Value);}
+return o.ToString();
+}catch(Exception){return "";}}
 // Where to really click. The model gives a rough spot and the name of the thing; Windows knows where
 // each named control is. Returns x, y in screen pixels, how it was aimed, what is there, and nearby names.
 public static string[] Aim(double nx,double ny,string want,long[] own){
@@ -307,10 +357,12 @@ async function act(a) {
   // Sky Cloud's own windows, so typing goes to the user's app and never into the bar.
   const own = `[long[]]@(${(Array.isArray(a.own) ? a.own : []).map(Number).filter(Number.isSafeInteger).slice(0, 4).join(",")})`;
   const front = (text, title) => (title ? `${text}; window in front: "${String(title).slice(0, 120)}"` : text);
+  // How long the real pointer takes to travel to the spot (0 jumps there).
+  const glide = Math.max(0, Math.min(800, Math.round(Number(a.glide) || 0)));
   const mouse = async (down, up, n, verb) => {
     if (frac(a.nx) === null || frac(a.ny) === null) { await ps(`${here};Start-Sleep -m 60;[W]::Press(${down},${up},${n})`); return verb; }
     const want = String(a.target ?? "").slice(0, 160);
-    const out = await ps(`$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};[void][W]::SetCursorPos([int]$t[0],[int]$t[1]);Start-Sleep -m 45;[W]::Press(${down},${up},${n});(@($t)+[W]::Title()+[W]::GetSystemMetrics(0)+[W]::GetSystemMetrics(1)) -join [char]9`);
+    const out = await ps(`$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};[W]::Glide([int]$t[0],[int]$t[1],${glide});Start-Sleep -m 35;[W]::Press(${down},${up},${n});(@($t)+[W]::Title()+[W]::GetSystemMetrics(0)+[W]::GetSystemMetrics(1)) -join [char]9`);
     return aimed(verb, want, out);
   };
   switch (a.type) {
@@ -327,7 +379,10 @@ async function act(a) {
     case "move": await ps(here); return "moved";
     case "drag": {
       const X2 = Math.round((a.x2 ?? 0) * scale), Y2 = Math.round((a.y2 ?? 0) * scale);
-      await ps(`${here};Start-Sleep -m 80;[W]::Hold(2);Start-Sleep -m 140;${at(a.nx2, a.ny2, X2, Y2)};Start-Sleep -m 180;[W]::Hold(4)`);
+      // Dragging is a held press that travels: both ends are reached by moving, never by jumping.
+      const to = frac(a.nx2) !== null && frac(a.ny2) !== null ? `[W]::GlideTo(${frac(a.nx2)},${frac(a.ny2)},${Math.max(glide, 220)})` : at(a.nx2, a.ny2, X2, Y2);
+      const from = frac(a.nx) !== null && frac(a.ny) !== null ? `[W]::GlideTo(${frac(a.nx)},${frac(a.ny)},${glide})` : here;
+      await ps(`${from};Start-Sleep -m 80;[W]::Hold(2);Start-Sleep -m 140;${to};Start-Sleep -m 180;[W]::Hold(4)`);
       return "dragged";
     }
     case "scroll": {
@@ -356,6 +411,8 @@ async function act(a) {
     case "move_file": case "rename_file": { const to = inside(a.to); await fs.mkdir(path.dirname(to), { recursive: true }); await fs.rename(inside(a.path), to); return `moved → ${to}`; }
     case "read_text": return (await fs.readFile(inside(a.path), "utf8")).slice(0, 20000);
     case "write_text": await fs.writeFile(inside(a.path), String(a.text ?? "")); return `wrote ${a.path}`;
+    // The controls on the screen right now, by name and position. Nothing is touched.
+    case "look": return ps(`$h=[W]::Front(${own});if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,48)}else{''}`, 8000);
     case "wait": await new Promise((r) => setTimeout(r, Math.min(5000, a.ms ?? 1000))); return "waited";
     default: throw new Error("Unknown action " + a.type);
   }
@@ -423,7 +480,7 @@ if (process.send) {
         const a = m.action && typeof m.action === "object" ? m.action : {};
         const done = await act({ ...a, own: m.own });
         const result = typeof done === "string" ? done : done.result;
-        log(`sky ${a.type} ${JSON.stringify({ ...a, text: a.text ? `[${String(a.text).length} chars]` : undefined })} → ${String(result).slice(0, 160)}`);
+        if (a.type !== "look") log(`sky ${a.type} ${JSON.stringify({ ...a, text: a.text ? `[${String(a.text).length} chars]` : undefined })} → ${String(result).slice(0, 160)}`);
         return reply({ ok: true, result, ...(typeof done === "object" && done.at ? { at: done.at } : {}) });
       }
       reply({ ok: false, error: "Unknown request" });

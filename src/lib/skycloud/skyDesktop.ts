@@ -12,9 +12,11 @@ export const SKY_DEFAULT_SHORTCUT = "Control+Space";
 export type SkyDesktopInfo = { version: number; platform: string; consent: boolean; shortcut: string; shortcutOk: boolean; canAct: boolean };
 /** The app version from which Sky Cloud clicks and types through the app itself. */
 export const SKY_APP_VERSION = 3;
+/** The newest app: its pointer glides, and it reads the names of the controls on the screen after every step. */
+export const SKY_APP_LATEST = 4;
 /** One action for the laptop: positions are 0-1 of the main screen. */
-export type SkyDeskAction = { type: string; target?: string; nx?: number; ny?: number; nx2?: number; ny2?: number; text?: string; keys?: string; amount?: number; url?: string; app?: string; ms?: number };
-export type SkyDeskReply = { ok: boolean; result?: string; error?: string; paused?: boolean; /** Where a click really landed, 0-1 of the main screen. */ at?: { x: number; y: number } };
+export type SkyDeskAction = { type: string; target?: string; nx?: number; ny?: number; nx2?: number; ny2?: number; text?: string; keys?: string; amount?: number; url?: string; app?: string; ms?: number; glide?: number };
+export type SkyDeskReply = { ok: boolean; result?: string; error?: string; paused?: boolean; /** Where a click really landed, 0-1 of the main screen. */ at?: { x: number; y: number }; /** The controls on the screen after the step. */ seen?: string; /** The app already waited for the screen to react. */ settled?: boolean };
 export type SkyDesktopEvent =
   | { type: "shown" | "hidden" | "escape" | "user-input" }
   | { type: "removed"; id: string }

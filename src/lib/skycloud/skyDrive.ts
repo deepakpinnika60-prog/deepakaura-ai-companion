@@ -74,24 +74,28 @@ export function sameScreen(frameW: number, frameH: number, c: { width: number; h
   return Math.abs(frameW / frameH - c.width / c.height) / (c.width / c.height) < 0.03;
 }
 
-export type SkyStep = { detail: string; at?: { x: number; y: number } };
+/** `seen` is the list of controls on the screen after the step; `settled` means the app already waited for the screen to react. */
+export type SkyStep = { detail: string; at?: { x: number; y: number }; seen?: string; settled?: boolean };
 
 /** Does one action and says what happened; for a click, also where it really landed. */
-export async function runStep(a: SkyAction, c: SkyCompanion): Promise<SkyStep> {
+export async function runStep(a: SkyAction, c: SkyCompanion, glide?: number): Promise<SkyStep> {
   if (c.direct) {
     const act = skyDesktop()?.act;
     if (!act) throw new SkyLinkLost("The laptop's controls are not available.");
     const r = await act({
       type: a.action, ms: 900, ...(a.target && isPointerAction(a.action) ? { target: a.target } : {}),
+      // The real pointer travels to the spot in this time, alongside Sky Cloud's own.
+      ...(glide && isPointerAction(a.action) ? { glide } : {}),
       ...(a.x !== undefined ? { nx: a.x } : {}), ...(a.y !== undefined ? { ny: a.y } : {}),
       ...(a.x2 !== undefined ? { nx2: a.x2 } : {}), ...(a.y2 !== undefined ? { ny2: a.y2 } : {}),
       ...(a.text !== undefined ? { text: a.text } : {}), ...(a.keys ? { keys: a.keys } : {}),
       ...(a.amount !== undefined ? { amount: a.amount } : {}), ...(a.url ? { url: a.url } : {}), ...(a.app ? { app: a.app } : {}),
     });
-    if (r.ok) return { detail: String(r.result ?? "done").slice(0, 600), ...(r.at ? { at: r.at } : {}) };
+    if (r.ok) return { detail: String(r.result ?? "done").slice(0, a.action === "look" ? 1800 : 600), ...(r.at ? { at: r.at } : {}), ...(r.seen ? { seen: String(r.seen).slice(0, 1800) } : {}), ...(r.settled ? { settled: true } : {}) };
     if (r.error === "helper" || r.error === "timeout") throw new SkyLinkLost("The laptop's controls stopped answering. Check the screen, then try once more.");
     throw new Error(r.error === "invalid" ? "That action was not understood." : String(r.error ?? "The step failed.").slice(0, 300));
   }
+  if (a.action === "look") return { detail: "" };
   const px = (v: number | undefined, size: number) => (v === undefined ? undefined : Math.round(v * size));
   const body = {
     type: a.action,

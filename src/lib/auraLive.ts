@@ -44,6 +44,8 @@ export type LiveCallbacks = {
   onTool?: (name: string, args: Record<string, unknown>) => Promise<LiveToolResult> | LiveToolResult;
   /** The user talked over AURA: anything still queued for this turn should stop. */
   onInterrupted?: () => void;
+  /** The model finished its turn and is waiting again. */
+  onTurnEnd?: () => void;
   /** Facts about the session the server granted (for example whether it may drive). */
   onSession?: (info: { drive: boolean }) => void;
 };
@@ -405,6 +407,7 @@ export class AuraLiveSession {
       this.guidance.complete();
       this.turns.complete();
       if (!this.sources.size) this.set("listening");
+      this.cb.onTurnEnd?.();
     }
   }
 

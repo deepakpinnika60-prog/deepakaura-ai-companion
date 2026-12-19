@@ -3,7 +3,7 @@
  * anything touches the computer. Pure rules: the model can only make the gate stricter
  * (by declaring a risk), never looser.
  */
-import { isPointerAction, type SkyAction } from "./skyProtocol";
+import { isPointerAction, type SkyAction, type SkyRisk } from "./skyProtocol";
 
 export type SkySurface = "monitor" | "window" | "browser" | "unknown";
 /** run = do it now. review = show it at the spot and wait for the user to click or press a key. refuse = never. */
@@ -11,14 +11,20 @@ export type SkyDecision = "run" | "review" | "refuse";
 export type SkyVerdict = { decision: SkyDecision; code: string; reason: string };
 export type SkyHistory = { key: string; at: number };
 
-export const SKY_LIMITS = { perMinute: 30, repeat: 3, repeatWindow: 6, reviewMs: 60_000 } as const;
+export const SKY_LIMITS = { perMinute: 40, repeat: 3, repeatWindow: 6, reviewMs: 60_000 } as const;
 
 /** Fields that hold secrets: the user types these, never Sky Cloud. */
 const SECRET_FIELD = /pass ?(word|code|phrase)|\botp\b|one[- ]?time|\bpin\b|\bmpin\b|\bcvv\b|\bcvc\b|security code|verification code|card (number|no)|\b2fa\b|secret key|recovery (code|phrase)|seed phrase|పాస్\s?వర్డ్|ఓటీపీ|पासवर्ड|ओटीपी/i;
-/** Controls whose effect is hard to take back. */
-const RISKY_TARGET = /\b(pay|buy|purchase|place (the |my )?order|order now|check ?out|send|submit|post|publish|delete|remove|erase|format|reset|uninstall|install|transfer|withdraw|donate|subscribe|unsubscribe|book now|confirm|sign (in|up|out)|log ?(in|out)|allow|grant|accept|authori[sz]e|empty (trash|recycle bin))\b|పంపు|చెల్లించ|తొలగించ|भेज|भुगतान|हटा/i;
-/** Key presses that close, delete or run things. */
-const RISKY_KEYS = /%\{F4\}|\{DEL(ETE)?\}|\+\{DEL|\^\+?\{?[wq]\}?$|\^\{?[wq]\}?|#r|\{LWIN\}/i;
+/**
+ * Controls whose effect cannot be taken back: money, things deleted for good, software installed,
+ * access handed out. Sending a message the user asked for is not here (the owner chose that), nor are
+ * ordinary buttons (Sign in, Confirm, Accept, Close): stopping for those made every small task wait on the user.
+ */
+const RISKY_TARGET = /\b(pay(ment)?|buy|purchase|place (the |my )?order|order now|check ?out|delete|erase|format|factory reset|uninstall|install|transfer|withdraw|donate|subscribe|book now|grant|authori[sz]e|empty (the )?(trash|recycle bin))\b|చెల్లించ|తొలగించ|भुगतान|हटा/i;
+/** Key presses that delete for good or open the Run box. Closing a window or a tab is an ordinary step. */
+const RISKY_KEYS = /\+\{DEL(ETE)?\}|#r|\{LWIN\}/i;
+/** What the model may flag for review. A plain form or search it calls "submit" is an ordinary step. */
+const REVIEW_RISKS: SkyRisk[] = ["delete", "pay", "install", "account"];
 
 /** Programs that run commands or change the system: opening one waits for the user's review. */
 const POWER_APP = /^(cmd|command|powershell|pwsh|wt|windowsterminal|terminal|regedit|reg|mshta|wscript|cscript|msiexec|rundll32|regsvr32|sc|schtasks|taskkill|diskpart|format|shutdown|bcdedit|net|netsh|gpedit|mmc|control)(\.exe|\.msc|\.cpl)?$/i;
@@ -60,7 +66,7 @@ export function touchesSecret(a: SkyAction): boolean {
 }
 
 export function isRisky(a: SkyAction): boolean {
-  if (a.risk !== "none") return true;
+  if (REVIEW_RISKS.includes(a.risk)) return true;
   if (a.action === "key") return RISKY_KEYS.test(a.keys ?? "");
   // Keys pressed straight after typed text are judged like any other key press.
   if (a.action === "type" && a.keys && RISKY_KEYS.test(a.keys)) return true;
@@ -69,7 +75,7 @@ export function isRisky(a: SkyAction): boolean {
     if (kind === "path") return RUNNABLE.test(app);
     return kind === "name" && POWER_APP.test(app);
   }
-  if (a.action === "open_url" || a.action === "wait" || a.action === "scroll") return false;
+  if (a.action === "open_url" || a.action === "wait" || a.action === "scroll" || a.action === "look") return false;
   return RISKY_TARGET.test(plain(a.target));
 }
 
@@ -99,7 +105,7 @@ export function judgeAction(
   if (touchesSecret(a)) return { decision: "refuse", code: "credential", reason: "Passwords, codes, PINs and card numbers are typed by the user only. Ask them to enter it and wait." };
   const key = actionKey(a);
   const recent = ctx.history.slice(-SKY_LIMITS.repeatWindow);
-  if (a.action !== "wait" && a.action !== "scroll" && recent.filter((h) => h.key === key).length >= SKY_LIMITS.repeat - 1) {
+  if (a.action !== "wait" && a.action !== "scroll" && a.action !== "look" && recent.filter((h) => h.key === key).length >= SKY_LIMITS.repeat - 1) {
     return { decision: "refuse", code: "repeat", reason: "The same action was already tried and the screen did not change. Try a different way or ask the user." };
   }
   if (ctx.history.filter((h) => ctx.now - h.at < 60_000).length >= SKY_LIMITS.perMinute) {

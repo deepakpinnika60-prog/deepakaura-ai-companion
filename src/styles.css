@@ -727,271 +727,295 @@ a[href*="lovable.app/?utm"] {
 /* Chat HTML preview card: same copper outline as code boxes. */
 .aura-code-card, .aura-code-card * { border-color: oklch(0.36 0.04 50 / 0.55) !important; }
 
-/* ───────── Sky Cloud (scoped: never leaks into other AURA screens) ───────── */
-.sky-workspace {
-  /* AURA's orange, not the blue of the product Sky Cloud is modelled on. */
-  --sky: #ff8a47;
-  --sky-deep: #e4622f;
-  --sky-hot: #ffdcc2;
-  --sky-ink: #1d0d03;
-  --sky-warm: #ffd166;
-  --sky-stop: #ff5a52;
-  --sky-glass: rgba(24, 19, 16, 0.92);
-  --sky-line: rgba(255, 255, 255, 0.13);
-  --sky-text: #fbf6f1;
-  --sky-dim: #b8ada4;
+/* ───────── Sky Cloud and the download page (scoped: never leaks into other AURA screens) ───────── */
+.sky-workspace, .aura-download {
+  /* AURA's orange on warm black, the same in light and dark themes: these float over other apps and stand apart from the chat. */
+  --e-bg: #0b0806; --e-panel: #15100c; --e-line: rgba(255, 232, 214, 0.11); --e-text: #fff4ea; --e-dim: #b5a497;
+  --e-o: #ff7a2f; --e-hot: #ffb87f; --e-deep: #d9480f; --e-amber: #ffc24b; --e-red: #ff5a4f; --e-ink: #1c0b02;
+  --e-display: "Exo 2", "Inter", ui-sans-serif, system-ui, sans-serif;
 }
-.sky-workspace.sky-home { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: 0 20px 72px; color: var(--foreground); background: radial-gradient(80% 46% at 50% -8%, color-mix(in oklch, var(--sky) 20%, transparent), transparent 72%), var(--background); }
 .sky-workspace.sky-barwin { padding: 8px 10px; background: transparent; }
-.sky-workspace.sky-plain { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; color: var(--foreground); background: var(--background); }
+.sky-workspace.sky-plain { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; color: var(--e-text); background: var(--e-bg); }
 
-/* The bar: fixed dark glass, because it floats over other apps, not over AURA's theme. */
-@property --sky-turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-.sky-workspace .sky-barwrap { display: flex; flex-direction: column; gap: 8px; color: var(--sky-text); font-family: Inter, system-ui, sans-serif; animation: sky-drop 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.15) both; }
-.sky-workspace .sky-bar { position: relative; isolation: isolate; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 8px 0 15px; border-radius: 999px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 62%), var(--sky-glass); border: 1px solid var(--sky-line); box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.1); backdrop-filter: blur(18px); user-select: none; transition: border-color 0.3s, box-shadow 0.3s; }
-/* A line of light that runs round the edge while Sky Cloud is thinking or working. */
-.sky-workspace .sky-bar::before { content: ""; position: absolute; inset: -1px; z-index: -1; padding: 1.5px; border-radius: inherit; pointer-events: none; background: conic-gradient(from var(--sky-turn), transparent 0 52%, var(--sky-deep) 68%, var(--sky) 80%, var(--sky-hot) 88%, var(--sky) 94%, transparent 100%); mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0); mask-clip: content-box, border-box; mask-composite: exclude; opacity: 0; transition: opacity 0.35s; animation: sky-turn 2.6s linear infinite; animation-play-state: paused; }
-.sky-workspace .sky-bar:is([data-state="connecting"], [data-state="thinking"], [data-state="working"])::before { opacity: 1; animation-play-state: running; }
-.sky-workspace .sky-bar[data-state="working"]::before { animation-duration: 1.5s; }
-.sky-workspace .sky-bar[data-state="working"] { border-color: color-mix(in srgb, var(--sky) 30%, var(--sky-line)); box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.75), 0 0 9px -2px color-mix(in srgb, var(--sky) 80%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
-.sky-workspace .sky-bar:is([data-state="hearing"], [data-state="speaking"]) { border-color: color-mix(in srgb, var(--sky) 55%, var(--sky-line)); box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.75), 0 0 9px -3px var(--sky), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
-.sky-workspace .sky-bar[data-typing="false"] { align-self: center; padding-right: 8px; }
-.sky-workspace .sky-bar[data-state="review"] { border-color: var(--sky-warm); }
-.sky-workspace .sky-bar[data-state="error"] { border-color: color-mix(in srgb, var(--sky-stop) 60%, transparent); }
+/* The dock */
+.sky-workspace .sk-wrap { display: flex; flex-direction: column; gap: 8px; color: var(--e-text); font-family: Inter, system-ui, sans-serif; animation: sk-in 0.5s cubic-bezier(0.2, 0.9, 0.2, 1.1) both; }
+.sky-workspace .sk-dock { position: relative; display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 9px; overflow: hidden; border-radius: 20px; background: radial-gradient(130px 90px at 27px 50%, rgba(255, 122, 47, 0.24), transparent 70%), linear-gradient(180deg, #211812, #110c09); border: 1px solid var(--e-line); box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08); user-select: none; transition: border-color 0.3s, box-shadow 0.3s; }
+.sky-workspace .sk-dock[data-typing="false"] { align-self: center; min-width: 250px; max-width: 100%; }
+.sky-workspace .sk-dock:is([data-state="working"], [data-state="hearing"], [data-state="speaking"]) { border-color: rgba(255, 122, 47, 0.45); box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.85), 0 0 12px -3px rgba(255, 122, 47, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.sky-workspace .sk-dock[data-state="review"] { border-color: rgba(255, 194, 75, 0.6); }
+.sky-workspace .sk-dock[data-state="error"] { border-color: rgba(255, 90, 79, 0.6); }
+/* A line of light that runs along the bottom while Sky Cloud is busy. */
+.sky-workspace .sk-run { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; opacity: 0; background: linear-gradient(90deg, transparent, var(--e-o), #fff1e0, var(--e-o), transparent) 0 0 / 40% 100% no-repeat; transition: opacity 0.3s; }
+.sky-workspace .sk-dock:is([data-state="working"], [data-state="thinking"], [data-state="connecting"]) .sk-run { opacity: 1; animation: sk-sweep 1.3s linear infinite; }
 
-/* The status mark: five bars that become dots, a wave, a pause sign. One shape, a different motion for each state. */
-.sky-workspace .sky-glyph { --c: var(--sky); display: inline-flex; align-items: center; justify-content: center; gap: 2.5px; width: 26px; height: 20px; flex-shrink: 0; }
-.sky-workspace .sky-glyph i { width: 3px; height: 18px; border-radius: 2px; background: linear-gradient(180deg, var(--sky-hot), var(--c)); transform: scaleY(0.18); transition: transform 0.25s, opacity 0.25s, background 0.25s; }
-.sky-workspace .sky-glyph i:nth-child(1) { --d: 0s; --a: 0.5; }
-.sky-workspace .sky-glyph i:nth-child(2) { --d: -0.42s; --a: 0.85; }
-.sky-workspace .sky-glyph i:nth-child(3) { --d: -0.18s; --a: 1; }
-.sky-workspace .sky-glyph i:nth-child(4) { --d: -0.6s; --a: 0.75; }
-.sky-workspace .sky-glyph i:nth-child(5) { --d: -0.3s; --a: 0.45; }
-.sky-workspace .sky-glyph[data-state="idle"] i { opacity: 0.55; }
-.sky-workspace .sky-glyph[data-state="connecting"] i { animation: sky-blink 1s ease-in-out infinite; animation-delay: var(--d); }
-.sky-workspace .sky-glyph[data-state="listening"] i { animation: sky-wave 1.5s ease-in-out infinite; animation-delay: var(--d); --lo: 0.2; --hi: calc(0.2 + 0.32 * var(--a)); }
-.sky-workspace .sky-glyph:is([data-state="hearing"], [data-state="speaking"]) i { animation: sky-wave 0.62s ease-in-out infinite; animation-delay: var(--d); --lo: 0.24; --hi: var(--a); }
-.sky-workspace .sky-glyph[data-state="speaking"] { --c: var(--sky-hot); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--sky) 80%, transparent)); }
-.sky-workspace .sky-glyph[data-state="thinking"] i { animation: sky-hop 1s ease-in-out infinite; animation-delay: calc(var(--d) * 0.6); }
-.sky-workspace .sky-glyph[data-state="working"] { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--sky) 85%, transparent)); }
-.sky-workspace .sky-glyph[data-state="working"] i { animation: sky-wave 0.9s linear infinite; --lo: 0.22; --hi: 0.95; }
-.sky-workspace .sky-glyph[data-state="working"] i:nth-child(1) { animation-delay: 0s; }
-.sky-workspace .sky-glyph[data-state="working"] i:nth-child(2) { animation-delay: -0.72s; }
-.sky-workspace .sky-glyph[data-state="working"] i:nth-child(3) { animation-delay: -0.54s; }
-.sky-workspace .sky-glyph[data-state="working"] i:nth-child(4) { animation-delay: -0.36s; }
-.sky-workspace .sky-glyph[data-state="working"] i:nth-child(5) { animation-delay: -0.18s; }
-.sky-workspace .sky-glyph[data-state="held"] { --c: var(--sky-dim); }
-.sky-workspace .sky-glyph[data-state="held"] i { transform: scaleY(0.7); background: var(--sky-dim); }
-.sky-workspace .sky-glyph[data-state="held"] i:nth-child(odd) { opacity: 0; }
-.sky-workspace .sky-glyph[data-state="review"] { --c: var(--sky-warm); }
-.sky-workspace .sky-glyph[data-state="review"] i { background: var(--sky-warm); animation: sky-wave 1.3s ease-in-out infinite; --lo: 0.3; --hi: 0.6; }
-.sky-workspace .sky-glyph[data-state="error"] i { background: var(--sky-stop); }
-@keyframes sky-drop { from { opacity: 0; transform: translateY(-10px) scale(0.96); } }
-@keyframes sky-turn { to { --sky-turn: 360deg; } }
-@keyframes sky-blink { 50% { opacity: 0.25; } }
-@keyframes sky-wave { 0%, 100% { transform: scaleY(var(--lo)); } 50% { transform: scaleY(var(--hi)); } }
-@keyframes sky-hop { 0%, 60%, 100% { transform: translateY(0) scaleY(0.18); opacity: 0.6; } 30% { transform: translateY(-4px) scaleY(0.18); opacity: 1; } }
-@keyframes sky-swap { from { opacity: 0; transform: translateY(5px); filter: blur(3px); } }
-@keyframes sky-shimmer { to { background-position: -200% 0; } }
-@keyframes sky-pop { from { opacity: 0; transform: scale(0.8); } }
-@keyframes sky-rise { from { opacity: 0; transform: translateY(-6px); } }
-@keyframes sky-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sky) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
-/* The mark next to the Sky Cloud name on its page. */
-.sky-workspace .sky-orb { width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; background: radial-gradient(circle at 32% 28%, var(--sky-hot), var(--sky) 45%, var(--sky-deep) 100%); box-shadow: 0 0 12px color-mix(in srgb, var(--sky) 70%, transparent); }
+/* The core: one small sun that moves differently in every state. */
+.sky-workspace .sk-core { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; }
+.sky-workspace .sk-core > i { position: absolute; border-radius: 50%; }
+.sky-workspace .sk-core-sun { inset: 7px; background: radial-gradient(circle at 34% 30%, #fff1e0, var(--e-hot) 28%, var(--e-o) 60%, var(--e-deep)); box-shadow: 0 0 14px rgba(255, 122, 47, 0.7); animation: sk-breathe 3.2s ease-in-out infinite; transition: inset 0.3s, background 0.3s, box-shadow 0.3s, filter 0.3s; }
+.sky-workspace .sk-core-halo { inset: 7px; border: 1.5px solid var(--e-o); opacity: 0; }
+.sky-workspace .sk-core-ring { inset: 1px; opacity: 0; background: conic-gradient(transparent 0 50%, var(--e-o) 82%, #fff1e0); mask-image: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); transition: opacity 0.25s; }
+.sky-workspace .sk-core b { position: relative; font: 800 11px/1 var(--e-display); color: var(--e-ink); }
+.sky-workspace .sk-core-icon { position: relative; width: 12px; height: 12px; color: var(--e-ink); }
+.sky-workspace .sk-core[data-state="idle"] .sk-core-sun { filter: saturate(0.75) brightness(0.85); box-shadow: 0 0 8px rgba(255, 122, 47, 0.4); }
+.sky-workspace .sk-core:is([data-state="connecting"], [data-state="thinking"], [data-state="working"]) .sk-core-ring { opacity: 1; animation: sk-spin 1.1s linear infinite; }
+.sky-workspace .sk-core[data-state="working"] .sk-core-ring { animation-duration: 0.75s; }
+.sky-workspace .sk-core[data-state="working"] .sk-core-sun { inset: 5px; animation: none; }
+.sky-workspace .sk-core[data-state="listening"] .sk-core-halo { animation: sk-ripple 2.2s ease-out infinite; }
+.sky-workspace .sk-core[data-state="hearing"] .sk-core-halo { animation: sk-ripple 0.9s ease-out infinite; }
+.sky-workspace .sk-core[data-state="hearing"] .sk-core-sun { animation: sk-beat 0.45s ease-in-out infinite; }
+.sky-workspace .sk-core[data-state="speaking"] .sk-core-sun { animation: sk-beat 0.62s ease-in-out infinite; box-shadow: 0 0 20px rgba(255, 184, 127, 0.9); }
+.sky-workspace .sk-core[data-state="held"] .sk-core-sun { inset: 5px; animation: none; background: #8a7667; box-shadow: none; }
+.sky-workspace .sk-core[data-state="review"] .sk-core-sun { inset: 5px; background: radial-gradient(circle at 34% 30%, #fff6dd, var(--e-amber) 55%, #d08a12); box-shadow: 0 0 14px rgba(255, 194, 75, 0.7); }
+.sky-workspace .sk-core[data-state="error"] .sk-core-sun { inset: 5px; animation: none; background: radial-gradient(circle at 34% 30%, #ffd9d5, var(--e-red) 60%, #b3261c); box-shadow: 0 0 12px rgba(255, 90, 79, 0.6); }
 
-.sky-workspace .sky-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; flex: 1; min-width: 0; }
-.sky-workspace .sky-field input { min-width: 0; height: 32px; background: transparent; border: 0; outline: none; font-size: 14px; color: var(--sky-text); caret-color: var(--sky); }
-.sky-workspace .sky-field input::placeholder { color: var(--sky-dim); }
-/* The status badge: what Sky Cloud is doing right now, in a few words. */
-.sky-workspace .sky-chip { display: inline-flex; align-items: center; max-width: 230px; height: 26px; padding: 0 11px; overflow: hidden; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: 0.01em; color: var(--sky-hot); background: color-mix(in srgb, var(--sky) 15%, transparent); border: 1px solid color-mix(in srgb, var(--sky) 32%, transparent); transition: background 0.25s, border-color 0.25s, color 0.25s; }
-.sky-workspace .sky-chip[data-state="idle"] { display: none; }
-.sky-workspace .sky-chip[data-state="listening"] { color: var(--sky-dim); background: rgba(255, 255, 255, 0.06); border-color: transparent; }
-.sky-workspace .sky-chip[data-state="held"] { color: var(--sky-dim); background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.12); }
-.sky-workspace .sky-chip[data-state="review"] { color: var(--sky-warm); background: color-mix(in srgb, var(--sky-warm) 14%, transparent); border-color: color-mix(in srgb, var(--sky-warm) 40%, transparent); }
-.sky-workspace .sky-chip[data-state="error"] { color: #ffb4af; background: color-mix(in srgb, var(--sky-stop) 16%, transparent); border-color: color-mix(in srgb, var(--sky-stop) 40%, transparent); }
-.sky-workspace .sky-status { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: sky-swap 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
-/* While it thinks or works, light sweeps across the words. */
-.sky-workspace :is(.sky-chip, .sky-compact):is([data-state="thinking"], [data-state="working"], [data-state="connecting"]) .sky-status { color: transparent; background: linear-gradient(100deg, var(--sky-hot) 35%, #fff 50%, var(--sky-hot) 65%) 0 0 / 200% 100%; background-clip: text; animation: sky-swap 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) both, sky-shimmer 1.7s linear infinite; }
-.sky-workspace .sky-compact { display: flex; align-items: center; height: 32px; min-width: 0; max-width: 340px; padding: 0 6px 0 2px; border-radius: 8px; font-size: 13.5px; font-weight: 500; color: var(--sky-text); }
-.sky-workspace .sky-round, .sky-workspace .sky-x { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 50%; color: var(--sky-text); transition: background 0.15s, opacity 0.15s, transform 0.15s; }
-.sky-workspace .sky-round { width: 34px; height: 34px; background: rgba(255, 255, 255, 0.1); }
-.sky-workspace .sky-round:hover { background: rgba(255, 255, 255, 0.18); }
-.sky-workspace .sky-round:active { transform: scale(0.92); }
-.sky-workspace .sky-round[data-on="true"] { color: var(--sky-ink); background: linear-gradient(145deg, var(--sky-hot), var(--sky) 55%, var(--sky-deep)); animation: sky-ring 1.8s ease-out infinite; }
-.sky-workspace .sky-x { width: 26px; height: 26px; opacity: 0; color: var(--sky-dim); }
-.sky-workspace .sky-bar:hover .sky-x, .sky-workspace .sky-x:focus-visible { opacity: 1; }
-.sky-workspace .sky-x:hover { background: rgba(255, 255, 255, 0.14); color: var(--sky-text); }
-.sky-workspace .sky-stop { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; flex-shrink: 0; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: #fff; background: var(--sky-stop); animation: sky-pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
-.sky-workspace .sky-stop:hover { background: color-mix(in srgb, var(--sky-stop) 85%, white); }
-.sky-workspace .sky-bar button:focus-visible, .sky-workspace .sky-panel button:focus-visible, .sky-workspace.sky-home :is(a, button, select, textarea, .sky-tour):focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
-.sky-workspace .sky-panel { padding: 10px 14px; border-radius: 16px; font-size: 13.5px; line-height: 1.5; color: var(--sky-text); background: var(--sky-glass); border: 1px solid var(--sky-line); box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.75); max-height: 180px; overflow-y: auto; overflow-wrap: anywhere; animation: sky-rise 0.24s ease-out both; }
-.sky-workspace .sky-panel p { margin: 0; }
-.sky-workspace .sky-alert { border-color: color-mix(in srgb, var(--sky-stop) 60%, transparent); }
-.sky-workspace .sky-review { border-color: var(--sky-warm); }
-.sky-workspace .sky-review .sky-row { margin-top: 10px; }
-.sky-workspace .sky-review .sky-go { background: var(--sky-warm); color: #1b1203; }
-.sky-workspace .sky-dim { font-size: 12px; line-height: 1.5; color: var(--sky-dim); }
-.sky-workspace.sky-home .sky-dim { color: var(--muted-foreground); }
-.sky-workspace .sky-row { display: flex; align-items: center; gap: 8px; }
-.sky-workspace .sky-go, .sky-workspace .sky-quiet { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; transition: background 0.15s, transform 0.15s; }
-.sky-workspace .sky-go { background: linear-gradient(145deg, var(--sky), var(--sky-deep)); color: #fff; }
-.sky-workspace .sky-go:hover { background: linear-gradient(145deg, color-mix(in srgb, var(--sky) 85%, white), var(--sky)); }
-.sky-workspace .sky-go:active, .sky-workspace .sky-quiet:active { transform: scale(0.97); }
-.sky-workspace .sky-quiet { font-weight: 500; color: inherit; border: 1px solid color-mix(in srgb, currentColor 24%, transparent); }
-.sky-workspace .sky-quiet:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
-.sky-workspace .sky-quiet:disabled { opacity: 0.4; }
+.sky-workspace .sk-body { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: 38px; }
+.sky-workspace .sk-body input { flex: 1; min-width: 0; height: 36px; background: transparent; border: 0; outline: none; font-size: 14.5px; color: var(--e-text); caret-color: var(--e-o); }
+.sky-workspace .sk-body input::placeholder { color: var(--e-dim); }
+.sky-workspace .sk-send { display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 9px; color: var(--e-ink); background: linear-gradient(145deg, var(--e-hot), var(--e-o)); animation: sk-pop 0.2s both; }
+.sky-workspace .sk-tag { display: inline-flex; align-items: center; max-width: 240px; height: 26px; padding: 0 10px; overflow: hidden; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--e-hot); background: rgba(255, 122, 47, 0.14); }
+.sky-workspace .sk-tag[data-state="held"] { color: var(--e-dim); background: rgba(255, 255, 255, 0.07); }
+.sky-workspace .sk-tag[data-state="review"] { color: var(--e-amber); background: rgba(255, 194, 75, 0.13); }
+.sky-workspace .sk-tag[data-state="error"] { color: #ffb4af; background: rgba(255, 90, 79, 0.15); }
+.sky-workspace .sk-tag > span, .sky-workspace .sk-now { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: sk-swap 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.sky-workspace .sk-line { padding: 0 8px 0 2px; border-radius: 10px; text-align: left; font-size: 14px; font-weight: 600; color: var(--e-text); }
+/* Words that show work in progress carry a moving shine. */
+.sky-workspace :is(.sk-tag, .sk-line):is([data-state="thinking"], [data-state="working"], [data-state="connecting"]) :is(span, .sk-now) { color: transparent; background: linear-gradient(100deg, var(--e-hot) 35%, #fff 50%, var(--e-hot) 65%) 0 0 / 200% 100%; background-clip: text; animation: sk-swap 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) both, sk-shine 1.6s linear infinite; }
+.sky-workspace .sk-stop { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; flex-shrink: 0; border-radius: 10px; font-size: 12.5px; font-weight: 700; color: #fff; background: var(--e-red); animation: sk-pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+.sky-workspace .sk-stop:hover { background: #ff7268; }
+.sky-workspace .sk-mic { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: 12px; color: var(--e-text); background: rgba(255, 255, 255, 0.08); transition: background 0.15s, transform 0.15s; }
+.sky-workspace .sk-mic:hover { background: rgba(255, 255, 255, 0.16); }
+.sky-workspace .sk-mic:active { transform: scale(0.92); }
+.sky-workspace .sk-mic[data-on="true"] { color: var(--e-ink); background: linear-gradient(145deg, var(--e-hot), var(--e-o) 55%, var(--e-deep)); }
+.sky-workspace .sk-close { display: grid; place-items: center; width: 26px; height: 26px; flex-shrink: 0; border-radius: 8px; color: var(--e-dim); opacity: 0.45; transition: opacity 0.15s, background 0.15s; }
+.sky-workspace .sk-dock:hover .sk-close, .sky-workspace .sk-close:focus-visible { opacity: 1; }
+.sky-workspace .sk-close:hover { background: rgba(255, 255, 255, 0.12); color: var(--e-text); }
+.sky-workspace :is(.sk-dock, .sk-sheet) button:focus-visible, .sky-workspace.sk-page :is(a, button, select, textarea):focus-visible, .sky-workspace .sk-stage button:focus-visible { outline: 2px solid var(--e-o); outline-offset: 2px; }
+
+/* What hangs under the dock: a reply, a problem, or a step waiting for the user's OK. */
+.sky-workspace .sk-sheet { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; max-height: 190px; padding: 11px 14px; overflow-y: auto; overflow-wrap: anywhere; border-radius: 16px; font-size: 13.5px; line-height: 1.5; color: var(--e-text); background: linear-gradient(180deg, #1e1611, #120d0a); border: 1px solid var(--e-line); animation: sk-drop 0.26s ease-out both; }
+.sky-workspace .sk-sheet > svg { margin-top: 3px; }
+.sky-workspace .sk-said { grid-template-columns: minmax(0, 1fr); border-left: 3px solid var(--e-o); }
+.sky-workspace .sk-ask { border-color: rgba(255, 194, 75, 0.5); }
+.sky-workspace .sk-ask > svg { color: var(--e-amber); }
+.sky-workspace .sk-bad { border-color: rgba(255, 90, 79, 0.45); }
+.sky-workspace .sk-bad > svg { color: var(--e-red); }
+.sky-workspace .sk-soft { font-size: 12.5px; line-height: 1.5; color: var(--e-dim); }
+.sky-workspace .sk-soft a { color: var(--e-hot); text-decoration: underline; }
+.sky-workspace .sk-pair { display: flex; gap: 8px; margin-top: 10px; }
+.sky-workspace .sk-yes, .sky-workspace .sk-no { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 10px; font-size: 12.5px; font-weight: 600; }
+.sky-workspace .sk-yes { color: #1b1203; background: var(--e-amber); }
+.sky-workspace .sk-no { color: var(--e-text); background: rgba(255, 255, 255, 0.1); }
+.sky-workspace :is(.sk-yes, .sk-no) kbd { padding: 1px 5px; border: 0; border-radius: 5px; font: 600 10px ui-monospace, monospace; color: inherit; background: rgba(0, 0, 0, 0.18); }
+
+@keyframes sk-in { from { opacity: 0; transform: translateY(-12px) scale(0.95); } }
+@keyframes sk-drop { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes sk-pop { from { opacity: 0; transform: scale(0.8); } }
+@keyframes sk-swap { from { opacity: 0; transform: translateY(5px); filter: blur(3px); } }
+@keyframes sk-shine { to { background-position: -200% 0; } }
+@keyframes sk-sweep { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+@keyframes sk-spin { to { transform: rotate(360deg); } }
+@keyframes sk-breathe { 50% { transform: scale(0.88); } }
+@keyframes sk-beat { 50% { transform: scale(1.22); } }
+@keyframes sk-ripple { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.75); } }
+@keyframes sk-caret { 50% { opacity: 0; } }
+@keyframes sk-tap { from { opacity: 1; transform: scale(0.4); } to { opacity: 0; transform: scale(2.6); } }
 
 /* The Sky Cloud page */
-.sky-workspace .sky-top { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 760px; height: 60px; }
-.sky-workspace .sky-back { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; color: var(--muted-foreground); }
-.sky-workspace .sky-back:hover { background: color-mix(in oklch, var(--foreground) 9%, transparent); color: var(--foreground); }
-.sky-workspace .sky-mark { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
-.sky-workspace .sky-by { margin-left: auto; font-size: 12px; color: var(--muted-foreground); }
-.sky-workspace .sky-hero { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 760px; padding-top: 36px; text-align: center; }
-.sky-workspace .sky-hero h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: clamp(36px, 7vw, 64px); line-height: 1.04; letter-spacing: -0.01em; text-wrap: balance; }
-.sky-workspace .sky-sub { margin-top: 16px; max-width: 56ch; font-size: 15.5px; line-height: 1.6; color: var(--muted-foreground); }
-.sky-workspace .sky-card { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; width: 100%; max-width: 560px; min-height: 96px; margin-top: 28px; padding: 18px 20px; border-radius: 18px; text-align: left; font-size: 14px; line-height: 1.55; border: 1px solid var(--border); background: color-mix(in oklch, var(--card) 80%, transparent); }
-.sky-workspace kbd { padding: 2px 7px; border-radius: 6px; font: 600 12px ui-monospace, monospace; border: 1px solid var(--border); background: color-mix(in oklch, var(--foreground) 7%, transparent); }
-.sky-workspace .sky-perms { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--muted-foreground); }
-.sky-workspace .sky-perms li, .sky-workspace .sky-facts li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
-.sky-workspace .sky-perms svg, .sky-workspace .sky-facts svg { margin-top: 3px; color: var(--sky); }
-.sky-workspace .sky-perms b, .sky-workspace .sky-facts b { font-weight: 600; color: var(--foreground); }
-.sky-workspace .sky-tour, .sky-workspace .sky-facts, .sky-workspace .sky-settings { width: 100%; max-width: 760px; margin-top: 48px; }
-.sky-workspace .sky-tour { border-radius: 18px; }
-.sky-workspace .sky-tour > .sky-dim { margin-top: 10px; text-align: center; }
-.sky-workspace .sky-screen { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 16px; border: 1px solid var(--border); background: linear-gradient(155deg, #2a1c14, #15110f 55%, #1d130d); }
-.sky-workspace .sky-screen-app { position: absolute; left: 22%; right: 12%; top: 34%; bottom: 14%; display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); }
-.sky-workspace .sky-screen-app i { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); }
-.sky-workspace .sky-screen-app i:nth-child(2) { width: 70%; }
-.sky-workspace .sky-screen-app i:nth-child(3) { width: 45%; }
-.sky-workspace .sky-screen-switch { position: absolute; right: 18px; bottom: 16px; width: 38px; height: 20px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); }
-.sky-workspace .sky-screen[data-step="2"] .sky-screen-switch { background: var(--sky); }
-.sky-workspace .sky-screen-profile { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
-.sky-workspace .sky-screen-avatar { width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, #b18cff, #ffb24d); }
-.sky-workspace .sky-screen-launch { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; color: #e8eef7; }
-.sky-workspace .sky-screen[data-step="0"] .sky-screen-launch { color: var(--sky-ink); background: var(--sky); box-shadow: 0 0 0 5px color-mix(in srgb, var(--sky) 30%, transparent); }
-.sky-workspace .sky-screen-bar { position: absolute; left: 50%; top: 12px; width: min(460px, calc(100% - 24px)); transform: translateX(-50%); }
-.sky-workspace .sky-screen-ring { position: absolute; right: calc(12% + 18px + 19px - 17px); bottom: calc(14% + 16px + 10px - 17px); width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid var(--sky); box-shadow: 0 0 14px var(--sky); animation: sky-pulse 1.4s ease-out infinite; }
-.sky-workspace .sky-screen-pointer { position: absolute; right: calc(12% + 14px); bottom: calc(14% + 2px); width: 22px; height: 22px; color: var(--sky); filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5)); }
-.sky-workspace .sky-tour-foot { display: grid; gap: 12px; margin-top: 14px; font-size: 14px; line-height: 1.5; }
-@media (min-width: 640px) { .sky-workspace .sky-tour-foot { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } }
-.sky-workspace .sky-tour-foot b { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; font-size: 12px; color: var(--sky-ink); background: var(--sky); }
-.sky-workspace .sky-facts h2, .sky-workspace .sky-settings h2 { margin-bottom: 14px; font-size: 18px; font-weight: 600; }
-.sky-workspace .sky-facts ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.55; color: var(--muted-foreground); }
-@media (min-width: 640px) { .sky-workspace .sky-facts ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; } }
-.sky-workspace .sky-setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; font-size: 14px; border-top: 1px solid var(--border); }
-.sky-workspace .sky-setting select { height: 36px; padding: 0 10px; border-radius: 10px; font-size: 13px; color: var(--foreground); background: var(--card); border: 1px solid var(--border); }
-.sky-workspace .sky-edit { display: grid; gap: 10px; justify-items: end; padding-bottom: 14px; }
-.sky-workspace .sky-edit textarea { width: 100%; padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.5; color: var(--foreground); background: var(--card); border: 1px solid var(--border); resize: vertical; }
-.sky-workspace .sky-seg { display: inline-flex; padding: 3px; border-radius: 999px; border: 1px solid var(--border); }
-.sky-workspace .sky-seg button { height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; color: var(--muted-foreground); }
-.sky-workspace .sky-seg button[aria-checked="true"] { font-weight: 600; color: var(--sky-ink); background: var(--sky); }
-@media (max-width: 640px) { .sky-workspace .sky-screen { aspect-ratio: 4 / 3; } }
-@media (max-width: 480px) { .sky-workspace .sky-setting { grid-template-columns: minmax(0, 1fr); } .sky-workspace .sky-chip { max-width: 120px; } }
-@media (prefers-reduced-motion: reduce) { .sky-workspace :is(.sky-barwrap, .sky-glyph i, .sky-status, .sky-round, .sky-stop, .sky-panel, .sky-screen-ring), .sky-workspace .sky-bar::before, .sky-workspace :is(.sky-chip, .sky-compact):is([data-state="thinking"], [data-state="working"], [data-state="connecting"]) .sky-status { animation: none; } }
+.sky-workspace.sk-page { position: relative; min-height: 100dvh; padding: 0 20px 56px; overflow-x: clip; color: var(--e-text); background: var(--e-bg); font-family: Inter, system-ui, sans-serif; }
+.sky-workspace .sk-sky { position: absolute; inset: 0 0 auto; height: 640px; pointer-events: none; background: radial-gradient(60% 70% at 80% 0%, rgba(255, 122, 47, 0.3), transparent 70%), radial-gradient(40% 50% at 6% 8%, rgba(217, 72, 15, 0.22), transparent 70%); }
+.sky-workspace .sk-nav { position: relative; display: flex; align-items: center; gap: 12px; max-width: 1160px; height: 64px; margin: 0 auto; }
+.sky-workspace .sk-nav-back { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; color: var(--e-dim); border: 1px solid var(--e-line); transition: color 0.15s, background 0.15s; }
+.sky-workspace .sk-nav-back:hover { color: var(--e-text); background: rgba(255, 255, 255, 0.07); }
+.sky-workspace .sk-word { display: inline-flex; align-items: center; gap: 10px; font: 700 17px var(--e-display); letter-spacing: 0.02em; }
+.sky-workspace .sk-word i { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff1e0, var(--e-hot) 28%, var(--e-o) 60%, var(--e-deep)); box-shadow: 0 0 12px rgba(255, 122, 47, 0.7); animation: sk-breathe 3.2s ease-in-out infinite; }
+.sky-workspace .sk-nav-by { margin-left: auto; font-size: 12.5px; color: var(--e-dim); }
+.sky-workspace .sk-hero { position: relative; display: grid; gap: 44px; align-items: center; max-width: 1160px; margin: 0 auto; padding-top: 32px; }
+@media (min-width: 980px) { .sky-workspace .sk-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 56px; padding-top: 56px; } }
+.sky-workspace .sk-hero-copy > * { animation: dx-up 0.7s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+.sky-workspace .sk-hero-copy > :nth-child(2) { animation-delay: 0.07s; }
+.sky-workspace .sk-hero-copy > :nth-child(3) { animation-delay: 0.14s; }
+.sky-workspace .sk-hero-copy > :nth-child(4) { animation-delay: 0.21s; }
+.sky-workspace .sk-kicker { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--e-hot); background: rgba(255, 122, 47, 0.12); border: 1px solid rgba(255, 122, 47, 0.26); }
+.sky-workspace .sk-hero h1 { margin-top: 20px; font: 800 clamp(40px, 6.4vw, 76px) / 0.98 var(--e-display); letter-spacing: -0.03em; text-wrap: balance; }
+.sky-workspace .sk-hero h1 span, .aura-download h1 span { color: transparent; background: linear-gradient(100deg, #fff1e0, var(--e-hot) 30%, var(--e-o) 65%, var(--e-deep)); background-clip: text; }
+.sky-workspace .sk-lede { margin-top: 16px; max-width: 54ch; font-size: 16px; line-height: 1.65; color: var(--e-dim); }
+.sky-workspace .sk-start { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-height: 96px; margin-top: 28px; padding: 20px; border-radius: 18px; font-size: 14.5px; line-height: 1.6; color: var(--e-dim); background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02)); border: 1px solid var(--e-line); }
+.sky-workspace.sk-page b { font-weight: 600; color: var(--e-text); }
+.sky-workspace.sk-page kbd { padding: 2px 7px; border-radius: 6px; font: 600 12px ui-monospace, monospace; color: var(--e-text); background: rgba(255, 255, 255, 0.1); border: 1px solid var(--e-line); }
+.sky-workspace .sk-grants { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.sky-workspace .sk-grants li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
+.sky-workspace .sk-grants svg { margin-top: 3px; color: var(--e-o); }
+.sky-workspace .sk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 18px; border-radius: 12px; font-size: 14px; font-weight: 700; color: var(--e-ink); background: linear-gradient(180deg, #ffc79b, var(--e-o) 60%, #f0601c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 12px 26px -12px rgba(255, 122, 47, 0.8); transition: transform 0.15s, filter 0.15s; }
+.sky-workspace .sk-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.sky-workspace .sk-btn:active { transform: scale(0.97); }
+.sky-workspace .sk-btn-line { justify-self: start; height: 36px; font-weight: 600; color: var(--e-text); background: transparent; border: 1px solid var(--e-line); box-shadow: none; }
+.sky-workspace .sk-btn-line:hover { background: rgba(255, 255, 255, 0.07); filter: none; }
+.sky-workspace .sk-sect { position: relative; max-width: 1160px; margin: 88px auto 0; }
+.sky-workspace .sk-sect h2 { font: 800 clamp(26px, 3.6vw, 40px) / 1.05 var(--e-display); letter-spacing: -0.02em; }
+.sky-workspace .sk-sect > .sk-lede { margin-top: 10px; }
+.sky-workspace .sk-asks { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 0; padding: 0; list-style: none; }
+.sky-workspace .sk-asks li { padding: 10px 14px; border-radius: 12px; font-size: 14px; background: var(--e-panel); border: 1px solid var(--e-line); }
+.sky-workspace .sk-asks li:nth-child(3n + 1) { color: var(--e-hot); border-color: rgba(255, 122, 47, 0.35); }
+.sky-workspace .sk-tiles { display: grid; gap: 14px; margin-top: 24px; }
+@media (min-width: 640px) { .sky-workspace .sk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .sky-workspace .sk-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.sky-workspace .sk-tiles article { padding: 20px; border-radius: 18px; background: var(--e-panel); border: 1px solid var(--e-line); transition: transform 0.25s, border-color 0.25s; }
+.sky-workspace .sk-tiles article:hover { transform: translateY(-3px); border-color: rgba(255, 122, 47, 0.45); }
+.sky-workspace .sk-tiles svg { color: var(--e-o); }
+.sky-workspace .sk-tiles h3 { margin-top: 14px; font: 700 16.5px var(--e-display); }
+.sky-workspace .sk-tiles p { margin-top: 6px; font-size: 14px; line-height: 1.55; color: var(--e-dim); }
+.sky-workspace .sk-firsts { display: grid; gap: 12px; margin-top: 14px; padding: 18px 20px; border-radius: 18px; font-size: 14px; color: var(--e-dim); background: rgba(255, 194, 75, 0.05); border: 1px dashed rgba(255, 194, 75, 0.4); }
+.sky-workspace .sk-firsts ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sky-workspace .sk-firsts li { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--e-amber); background: rgba(255, 194, 75, 0.1); }
+.sky-workspace .sk-prefs { display: grid; gap: 14px; margin-top: 22px; }
+@media (min-width: 760px) { .sky-workspace .sk-prefs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sky-workspace .sk-pref { display: grid; gap: 12px; align-content: start; padding: 18px; border-radius: 16px; background: var(--e-panel); border: 1px solid var(--e-line); }
+.sky-workspace .sk-pref-wide { grid-column: 1 / -1; }
+.sky-workspace .sk-pref :is(label, div) > b { display: block; font-size: 14.5px; }
+.sky-workspace .sk-pref :is(label, div) > span { font-size: 13px; line-height: 1.5; color: var(--e-dim); }
+.sky-workspace .sk-pref :is(select, textarea) { width: 100%; padding: 10px 12px; border-radius: 10px; font-size: 14px; color: var(--e-text); background: #0f0b08; border: 1px solid var(--e-line); }
+.sky-workspace .sk-warn { font-size: 12.5px; color: var(--e-amber); }
+.sky-workspace .sk-seg, .aura-download .dx-os { display: inline-grid; grid-auto-flow: column; justify-self: start; gap: 4px; padding: 4px; border-radius: 12px; background: #0f0b08; border: 1px solid var(--e-line); }
+.sky-workspace .sk-seg button, .aura-download .dx-os button { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--e-dim); transition: color 0.15s, background 0.15s; }
+.sky-workspace .sk-seg button[aria-checked="true"], .aura-download .dx-os button[aria-checked="true"] { color: var(--e-ink); background: linear-gradient(145deg, var(--e-hot), var(--e-o)); }
+.sky-workspace .sk-foot { max-width: 1160px; margin: 72px auto 0; padding-top: 20px; font-size: 12.5px; color: var(--e-dim); border-top: 1px solid var(--e-line); }
 
-/* ───────── Download page (scoped to .aura-download) ───────── */
-.aura-download { position: relative; min-height: 100dvh; overflow-x: clip; color: var(--foreground); background: var(--background); }
-.aura-download .dl-backdrop { position: absolute; inset: 0 0 auto 0; height: 900px; overflow: hidden; pointer-events: none; mask-image: linear-gradient(#000 55%, transparent); }
-.aura-download .dl-backdrop span { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.5; animation: dl-drift 16s ease-in-out infinite alternate; }
-.aura-download .dl-backdrop span:nth-child(1) { left: -8%; top: -14%; width: 46vw; height: 46vw; max-width: 620px; max-height: 620px; background: color-mix(in oklch, var(--primary) 55%, transparent); }
-.aura-download .dl-backdrop span:nth-child(2) { right: -10%; top: 4%; width: 40vw; height: 40vw; max-width: 540px; max-height: 540px; background: color-mix(in oklch, var(--primary) 30%, #ffd166 22%); opacity: 0.28; animation-delay: -6s; animation-duration: 21s; }
-.aura-download .dl-backdrop span:nth-child(3) { left: 34%; top: 38%; width: 30vw; height: 30vw; max-width: 420px; max-height: 420px; background: color-mix(in oklch, var(--primary) 40%, transparent); opacity: 0.22; animation-delay: -11s; }
-@keyframes dl-drift { to { transform: translate(6%, 9%) scale(1.14); } }
-@keyframes dl-rise { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } }
-@keyframes dl-sheen { 0%, 55% { transform: translateX(-130%) skewX(-18deg); } 100% { transform: translateX(330%) skewX(-18deg); } }
-@keyframes dl-float { 50% { transform: translateY(-8px); } }
-@keyframes dl-point { 0%, 8% { transform: translate(0, 0); } 38%, 62% { transform: translate(var(--dx), var(--dy)); } 46% { transform: translate(var(--dx), var(--dy)) scale(0.86); } 92%, 100% { transform: translate(0, 0); } }
-@keyframes dl-ripple { 0%, 44% { opacity: 0; transform: scale(0.4); } 47% { opacity: 1; } 62%, 100% { opacity: 0; transform: scale(3.4); } }
-@keyframes dl-hit { 0%, 44% { background: color-mix(in oklch, var(--foreground) 12%, transparent); box-shadow: none; } 48%, 78% { background: var(--primary); box-shadow: 0 0 22px color-mix(in oklch, var(--primary) 70%, transparent); } 92%, 100% { background: color-mix(in oklch, var(--foreground) 12%, transparent); box-shadow: none; } }
-@keyframes dl-open { 0%, 50% { opacity: 0; transform: scale(0.9) translateY(10px); } 60%, 86% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: scale(0.96); } }
-@keyframes dl-edge { 50% { box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--primary) 85%, transparent), inset 0 0 70px color-mix(in oklch, var(--primary) 30%, transparent), 0 40px 90px -40px color-mix(in oklch, var(--primary) 70%, transparent); } }
+/* The demo: a small desktop where the dock does one task */
+.sky-workspace .sk-stage { min-width: 0; }
+.sky-workspace .sk-desk { position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 20px; background: radial-gradient(70% 60% at 70% 112%, rgba(255, 122, 47, 0.38), transparent 70%), linear-gradient(160deg, #261912, #0d0907); border: 1px solid var(--e-line); box-shadow: 0 40px 80px -44px rgba(255, 122, 47, 0.45), 0 24px 50px -30px #000; }
+.sky-workspace .sk-desk-dock { position: absolute; left: 50%; top: 4%; z-index: 3; width: min(90%, 500px); transform: translateX(-50%); }
+.sky-workspace .sk-desk-said { position: absolute; left: 50%; top: calc(4% + 64px); z-index: 3; max-width: 84%; padding: 6px 12px; overflow: hidden; border-radius: 10px; font-size: 13px; font-style: italic; text-overflow: ellipsis; white-space: nowrap; color: var(--e-hot); background: rgba(0, 0, 0, 0.5); transform: translateX(-50%); }
+.sky-workspace .sk-win { position: absolute; left: 20%; right: 9%; top: 29%; bottom: 19%; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; color: #2a1d14; background: #fbf7f2; box-shadow: 0 20px 40px -20px #000; opacity: 0; transform: translateY(14px) scale(0.96); transition: opacity 0.4s, transform 0.5s cubic-bezier(0.2, 0.9, 0.2, 1.1); }
+.sky-workspace .sk-win[data-open="true"] { opacity: 1; transform: none; }
+.sky-workspace .sk-win header { display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; flex-shrink: 0; font-size: 10.5px; color: #6b5a4d; background: #ece4da; }
+.sky-workspace .sk-win header i { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: #d3c5b6; }
+.sky-workspace .sk-win header span { margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sky-workspace .sk-win nav { display: flex; gap: 4px; padding: 4px 8px; flex-shrink: 0; font-size: 10.5px; border-bottom: 1px solid #e6dccf; }
+.sky-workspace .sk-win nav span { padding: 2px 7px; border-radius: 5px; transition: background 0.2s, color 0.2s; }
+.sky-workspace .sk-win nav span[data-hit="true"] { color: #fff; background: var(--e-o); }
+.sky-workspace .sk-win pre { flex: 1; min-height: 0; margin: 0; padding: 10px 12px; overflow: hidden; font: 12px/1.6 ui-monospace, monospace; white-space: pre-wrap; }
+.sky-workspace .sk-win pre b { display: inline-block; width: 1.5px; height: 13px; margin-left: 1px; vertical-align: -2px; background: #2a1d14; animation: sk-caret 1s steps(1) infinite; }
+.sky-workspace .sk-tray { position: absolute; left: 5%; bottom: 5%; display: flex; gap: 8px; padding: 6px; border-radius: 14px; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--e-line); }
+.sky-workspace .sk-tray span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--e-text); background: rgba(255, 255, 255, 0.1); transition: background 0.2s, color 0.2s; }
+.sky-workspace .sk-tray span[data-hit="true"] { color: var(--e-ink); background: var(--e-o); }
+.sky-workspace .sk-tray svg { width: 15px; height: 15px; }
+.sky-workspace .sk-ptr { position: absolute; z-index: 4; width: 22px; height: 22px; color: var(--e-o); filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55)); transition: left 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.sky-workspace .sk-ptr svg { width: 22px; height: 22px; stroke: #fff; stroke-width: 1.6; }
+.sky-workspace .sk-ptr i { position: absolute; left: -6px; top: -6px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--e-o); animation: sk-tap 0.7s 0.65s ease-out both; }
+.sky-workspace .sk-desk-glow { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 2px rgba(255, 122, 47, 0.75), inset 0 0 50px rgba(255, 122, 47, 0.25); transition: opacity 0.4s; }
+.sky-workspace .sk-desk-glow[data-on="true"] { opacity: 1; }
+/* A phone screen is narrow: the little desktop grows taller so the dock and the window both fit. */
+@media (max-width: 620px) { .sky-workspace .sk-desk { aspect-ratio: 1 / 1; } .sky-workspace .sk-win { left: 8%; right: 6%; top: 34%; bottom: 22%; } .sky-workspace .sk-desk-dock { width: 94%; } }
+.sky-workspace .sk-stage-foot { display: grid; gap: 12px; margin-top: 14px; }
+@media (min-width: 620px) { .sky-workspace .sk-stage-foot { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } }
+.sky-workspace .sk-stage-foot p { font-size: 14px; line-height: 1.5; color: var(--e-dim); }
+.sky-workspace .sk-stage-foot p b { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 9px; border-radius: 7px; font-size: 12px; font-weight: 700; color: var(--e-ink); background: var(--e-o); }
+.sky-workspace .sk-dots { display: flex; align-items: center; gap: 7px; }
+.sky-workspace .sk-dots button:not(.sk-play) { position: relative; width: 8px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.22); transition: width 0.25s, background 0.25s; }
+.sky-workspace .sk-dots button:not(.sk-play)::after { content: ""; position: absolute; inset: -9px -3px; }
+.sky-workspace .sk-dots button[aria-current="step"] { width: 22px; background: var(--e-o); }
+.sky-workspace .sk-play { display: inline-flex; align-items: center; gap: 6px; height: 30px; margin-left: 8px; padding: 0 10px; border-radius: 9px; font-size: 12px; font-weight: 600; color: var(--e-text); border: 1px solid var(--e-line); }
+.sky-workspace .sk-play:hover { background: rgba(255, 255, 255, 0.07); }
 
-.aura-download .dl-header { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1120px; margin: 0 auto; padding: 20px 24px; }
-.aura-download .dl-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: 0.04em; }
-.aura-download .dl-brand img { border-radius: 8px; }
-.aura-download .dl-header nav { display: flex; gap: 20px; font-size: 14px; color: var(--muted-foreground); }
-.aura-download .dl-header nav a { transition: color 0.15s; }
-.aura-download .dl-header nav a:hover { color: var(--foreground); }
-
-.aura-download .dl-hero { position: relative; z-index: 1; display: grid; gap: 48px; align-items: center; max-width: 1120px; margin: 0 auto; padding: 48px 24px 72px; }
-@media (min-width: 960px) { .aura-download .dl-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); padding-top: 72px; } }
-.aura-download .dl-copy > * { animation: dl-rise 0.7s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
-.aura-download .dl-copy > :nth-child(2) { animation-delay: 0.08s; }
-.aura-download .dl-copy > :nth-child(3) { animation-delay: 0.16s; }
-.aura-download .dl-copy > :nth-child(4) { animation-delay: 0.24s; }
-.aura-download .dl-copy > :nth-child(5) { animation-delay: 0.32s; }
-.aura-download .dl-eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 500; color: var(--foreground); background: color-mix(in oklch, var(--primary) 14%, transparent); border: 1px solid color-mix(in oklch, var(--primary) 32%, transparent); }
-.aura-download .dl-eyebrow span { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 10px var(--primary); }
-.aura-download h1 { margin-top: 22px; font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: clamp(44px, 7.4vw, 84px); line-height: 1; letter-spacing: -0.015em; text-wrap: balance; }
-.aura-download h1 em { font-style: italic; color: var(--primary); }
-.aura-download .dl-sub { margin-top: 22px; max-width: 46ch; font-size: 17px; line-height: 1.6; color: var(--muted-foreground); }
-.aura-download .dl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 32px; }
-.aura-download .dl-cta { position: relative; display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 28px; overflow: hidden; border-radius: 999px; font-size: 16px; font-weight: 600; color: var(--primary-foreground); background: var(--primary); box-shadow: 0 14px 34px -12px color-mix(in oklch, var(--primary) 85%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28); transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.3, 1.4), box-shadow 0.2s; }
-.aura-download .dl-cta::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 34%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.38), transparent); animation: dl-sheen 3.6s ease-in-out infinite; }
-.aura-download .dl-cta:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 20px 44px -12px color-mix(in oklch, var(--primary) 95%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
-.aura-download .dl-cta:active { transform: scale(0.98); }
-.aura-download .dl-more { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted-foreground); transition: color 0.15s; }
-.aura-download .dl-more:hover { color: var(--foreground); }
-.aura-download .dl-note { margin-top: 16px; font-size: 13px; color: var(--muted-foreground); }
-.aura-download :is(a, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 8px; }
-
-/* The drawing of a desktop with Sky Cloud at work on it. */
-.aura-download .dl-stage { animation: dl-rise 0.9s 0.2s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
-.aura-download .dl-screen { position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 22px; background: linear-gradient(155deg, #2a1c14, #15110f 55%, #1d130d); border: 1px solid color-mix(in oklch, var(--primary) 30%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--primary) 45%, transparent), inset 0 0 46px color-mix(in oklch, var(--primary) 18%, transparent), 0 40px 90px -40px color-mix(in oklch, var(--primary) 55%, transparent); animation: dl-edge 3s ease-in-out infinite, dl-float 7s ease-in-out infinite; }
-.aura-download .dl-bar { position: absolute; left: 50%; top: 5%; width: max-content; max-width: 92%; padding: 0; transform: translateX(-50%); transform-origin: top center; }
-@media (max-width: 520px) { .aura-download .dl-bar { transform: translateX(-50%) scale(0.82); } }
-.aura-download .dl-window { position: absolute; left: 16%; right: 16%; top: 30%; bottom: 24%; display: flex; flex-direction: column; gap: 10px; padding: 7% 6%; border-radius: 12px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.12); animation: dl-open 8s ease-in-out infinite; }
-.aura-download .dl-window i { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.16); }
-.aura-download .dl-window i:nth-child(2) { width: 78%; }
-.aura-download .dl-window i:nth-child(3) { width: 56%; }
-.aura-download .dl-window i:nth-child(4) { width: 34%; }
-.aura-download .dl-tiles { position: absolute; left: 50%; bottom: 5%; display: flex; gap: 9px; padding: 8px 12px; transform: translateX(-50%); border-radius: 14px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1); }
-.aura-download .dl-tiles b { width: 24px; height: 24px; border-radius: 7px; background: rgba(255, 255, 255, 0.14); }
-.aura-download .dl-tiles .dl-hit { animation: dl-hit 8s ease-in-out infinite; }
-.aura-download .dl-pointer { --dx: -9cqw; --dy: 39cqw; position: absolute; left: 60%; top: 22%; width: 22px; height: 22px; color: #ff8a47; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 8px rgba(255, 138, 71, 0.8)); animation: dl-point 8s cubic-bezier(0.5, 0, 0.2, 1) infinite; }
-.aura-download .dl-screen { container-type: inline-size; }
-.aura-download .dl-ripple { position: absolute; left: calc(60% - 9cqw - 5px); top: calc(22% + 39cqw - 5px); width: 16px; height: 16px; border-radius: 50%; border: 2px solid #ff8a47; opacity: 0; animation: dl-ripple 8s ease-out infinite; }
-
-.aura-download .dl-section { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 40px 24px; }
-.aura-download .dl-section h2 { margin-bottom: 24px; font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: clamp(28px, 4vw, 40px); line-height: 1.1; }
-.aura-download .dl-card { position: relative; padding: 22px; border-radius: 20px; background: color-mix(in oklch, var(--card) 86%, transparent); border: 1px solid var(--border); transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1), border-color 0.25s, box-shadow 0.25s; }
-.aura-download .dl-card:hover { transform: translateY(-4px); border-color: color-mix(in oklch, var(--primary) 50%, var(--border)); box-shadow: 0 22px 44px -28px color-mix(in oklch, var(--primary) 80%, transparent); }
-.aura-download .dl-card h3 { font-size: 17px; font-weight: 600; }
-.aura-download .dl-card p { margin-top: 6px; font-size: 14px; line-height: 1.55; color: var(--muted-foreground); }
-.aura-download .dl-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-@media (min-width: 760px) { .aura-download .dl-steps, .aura-download .dl-grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.aura-download .dl-num { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-bottom: 14px; border-radius: 50%; font-size: 14px; font-weight: 700; color: var(--primary-foreground); background: var(--primary); box-shadow: 0 0 0 5px color-mix(in oklch, var(--primary) 18%, transparent); }
-.aura-download .dl-help { margin-top: 16px; border-radius: 16px; border: 1px solid var(--border); background: color-mix(in oklch, var(--card) 60%, transparent); }
-.aura-download .dl-help summary { padding: 14px 18px; font-size: 14.5px; font-weight: 500; cursor: pointer; }
-.aura-download .dl-help > div { display: grid; gap: 10px; padding: 0 18px 18px; font-size: 14px; line-height: 1.6; color: var(--muted-foreground); }
-.aura-download .dl-help ul { display: grid; gap: 8px; margin: 0; padding-left: 18px; list-style: disc; }
-.aura-download .dl-help b { font-weight: 600; color: var(--foreground); }
-.aura-download .dl-help a { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--primary); }
-.aura-download .dl-grid3, .aura-download .dl-grid4 { display: grid; gap: 16px; }
-@media (min-width: 560px) { .aura-download .dl-grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 960px) { .aura-download .dl-grid4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.aura-download .dl-platform { display: flex; flex-direction: column; align-items: flex-start; }
-.aura-download .dl-platform[data-current="true"] { border-color: color-mix(in oklch, var(--primary) 70%, transparent); background: linear-gradient(180deg, color-mix(in oklch, var(--primary) 12%, transparent), transparent 70%), color-mix(in oklch, var(--card) 86%, transparent); }
-.aura-download .dl-platform svg:first-child { margin-bottom: 14px; color: var(--primary); }
-.aura-download .dl-platform h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.aura-download .dl-platform h3 span { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--primary); background: color-mix(in oklch, var(--primary) 16%, transparent); }
-.aura-download .dl-card .dl-skyline { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px; align-items: start; margin-top: 10px; font-size: 13px; }
-.aura-download .dl-skyline svg { margin-top: 3px; color: var(--primary); }
-.aura-download .dl-file { display: inline-flex; align-items: center; gap: 8px; height: 40px; margin-top: 18px; padding: 0 18px; border-radius: 999px; font-size: 14px; font-weight: 500; border: 1px solid var(--border); transition: background 0.15s, border-color 0.15s, color 0.15s; }
-.aura-download .dl-file:hover { color: var(--primary-foreground); background: var(--primary); border-color: var(--primary); }
-.aura-download .dl-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-bottom: 14px; border-radius: 12px; color: var(--primary); background: color-mix(in oklch, var(--primary) 14%, transparent); transition: transform 0.25s, background 0.25s, color 0.25s; }
-.aura-download .dl-feature:hover .dl-icon { transform: scale(1.08) rotate(-4deg); color: var(--primary-foreground); background: var(--primary); }
-.aura-download .dl-last { display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 72px; padding-bottom: 72px; text-align: center; }
-.aura-download .dl-last > svg { color: var(--primary); }
-.aura-download .dl-last h2 { margin: 0; }
-.aura-download .dl-footer { padding: 32px 24px 44px; text-align: center; font-size: 12.5px; color: var(--muted-foreground); }
-/* Cards come up as they scroll into view, where the browser can do that. */
+/* ───────── Download page ───────── */
+.aura-download { position: relative; min-height: 100dvh; overflow-x: clip; color: var(--e-text); background: var(--e-bg); font-family: Inter, system-ui, sans-serif; }
+.aura-download .dx-dawn { position: absolute; inset: 0 0 auto; height: 1000px; overflow: hidden; pointer-events: none; }
+.aura-download .dx-dawn i:first-child { position: absolute; left: 50%; top: 430px; width: min(1100px, 150vw); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 50% 30%, rgba(255, 184, 127, 0.5), rgba(255, 122, 47, 0.32) 30%, rgba(217, 72, 15, 0.12) 55%, transparent 70%); filter: blur(30px); transform: translateX(-50%); animation: dx-sun 9s ease-in-out infinite alternate; }
+.aura-download .dx-dawn i:last-child { position: absolute; inset: 0; background-image: linear-gradient(rgba(255, 232, 214, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 232, 214, 0.05) 1px, transparent 1px); background-size: 56px 56px; mask-image: radial-gradient(70% 60% at 50% 30%, #000, transparent); }
+.aura-download .dx-nav { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1180px; margin: 0 auto; padding: 18px 24px; }
+.aura-download .dx-logo { display: inline-flex; align-items: center; gap: 10px; font: 800 17px var(--e-display); letter-spacing: 0.08em; }
+.aura-download .dx-logo img { border-radius: 9px; }
+.aura-download .dx-nav nav { display: flex; align-items: center; gap: 22px; font-size: 14px; color: var(--e-dim); }
+.aura-download .dx-nav nav a { transition: color 0.15s; }
+.aura-download .dx-nav nav a:hover { color: var(--e-text); }
+.aura-download .dx-nav-get { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 10px; font-weight: 600; color: var(--e-text); background: rgba(255, 122, 47, 0.12); border: 1px solid rgba(255, 122, 47, 0.5); }
+@media (max-width: 560px) { .aura-download .dx-nav nav a:not(.dx-nav-get) { display: none; } }
+.aura-download .dx-hero { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; max-width: 1180px; margin: 0 auto; padding: 44px 24px 0; text-align: center; }
+.aura-download .dx-hero > :not(.dx-show) { animation: dx-up 0.7s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+.aura-download .dx-hero > :nth-child(2) { animation-delay: 0.07s; }
+.aura-download .dx-hero > :nth-child(3) { animation-delay: 0.14s; }
+.aura-download .dx-hero > :nth-child(4) { animation-delay: 0.21s; }
+.aura-download .dx-show { animation: dx-up 0.9s 0.3s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+.aura-download .dx-chip { display: inline-flex; align-items: center; gap: 9px; padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--e-hot); background: rgba(255, 122, 47, 0.1); border: 1px solid rgba(255, 122, 47, 0.28); }
+.aura-download .dx-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--e-o); box-shadow: 0 0 8px var(--e-o); animation: sk-breathe 1.8s ease-in-out infinite; }
+.aura-download h1 { margin-top: 24px; font: 800 clamp(46px, 9vw, 112px) / 0.92 var(--e-display); letter-spacing: -0.04em; }
+.aura-download .dx-lede { max-width: 56ch; margin-top: 22px; font-size: clamp(16px, 1.6vw, 19px); line-height: 1.6; color: var(--e-dim); }
+.aura-download .dx-get { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 32px; }
+.aura-download .dx-os { justify-self: auto; }
+.aura-download .dx-cta { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 58px; padding: 0 30px; overflow: hidden; border-radius: 16px; font-size: 17px; font-weight: 700; color: var(--e-ink); background: linear-gradient(180deg, #ffc79b, var(--e-o) 55%, #f0601c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 18px 40px -14px rgba(255, 122, 47, 0.8); transition: transform 0.18s, box-shadow 0.18s; }
+.aura-download .dx-cta::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.5) 50%, transparent 65%); transform: translateX(-120%); animation: dx-sheen 4s 1.2s ease-in-out infinite; }
+.aura-download .dx-cta:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 24px 46px -14px rgba(255, 122, 47, 0.95); }
+.aura-download .dx-cta:active { transform: scale(0.98); }
+.aura-download .dx-fine { font-size: 13px; color: var(--e-dim); }
+.aura-download .dx-show { width: 100%; max-width: 920px; margin-top: 52px; text-align: left; }
+.aura-download :is(a, button, summary):focus-visible { outline: 2px solid var(--e-o); outline-offset: 3px; border-radius: 8px; }
+.aura-download .dx-band { max-width: 1000px; margin: 72px auto 0; padding: 0 24px; }
+.aura-download .dx-says { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.aura-download .dx-says li { padding: 10px 16px; border-radius: 999px; font-size: 14.5px; color: var(--e-dim); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--e-line); }
+.aura-download .dx-says li:nth-child(3n + 2) { color: var(--e-hot); border-color: rgba(255, 122, 47, 0.35); background: rgba(255, 122, 47, 0.08); }
+.aura-download .dx-sect { position: relative; max-width: 1180px; margin: 110px auto 0; padding: 0 24px; }
+.aura-download .dx-over { font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--e-o); }
+.aura-download :is(.dx-sect, .dx-end) h2 { margin-top: 12px; font: 800 clamp(30px, 4.6vw, 56px) / 1 var(--e-display); letter-spacing: -0.03em; text-wrap: balance; }
+.aura-download .dx-bento { display: grid; gap: 14px; margin-top: 36px; }
+@media (min-width: 720px) { .aura-download .dx-bento { grid-template-columns: repeat(4, minmax(0, 1fr)); } .aura-download .dx-bento article[data-wide="true"] { grid-column: span 2; } }
+.aura-download .dx-bento article { padding: 24px; border-radius: 22px; background: linear-gradient(180deg, #1b140f, #120d0a); border: 1px solid var(--e-line); transition: transform 0.25s, border-color 0.25s; }
+.aura-download .dx-bento article:hover { transform: translateY(-4px); border-color: rgba(255, 122, 47, 0.5); }
+.aura-download .dx-bento article > span { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--e-ink); background: linear-gradient(145deg, var(--e-hot), var(--e-o)); }
+.aura-download .dx-bento h3 { margin-top: 18px; font: 700 19px var(--e-display); }
+.aura-download .dx-bento p { margin-top: 8px; font-size: 14.5px; line-height: 1.6; color: var(--e-dim); }
+.aura-download .dx-two { display: grid; gap: 40px; }
+@media (min-width: 900px) { .aura-download .dx-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: start; } }
+.aura-download .dx-path { display: grid; margin: 32px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.aura-download .dx-path li { position: relative; padding: 0 0 30px 62px; counter-increment: step; }
+.aura-download .dx-path li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; font: 800 17px var(--e-display); color: var(--e-ink); background: linear-gradient(145deg, var(--e-hot), var(--e-o)); }
+.aura-download .dx-path li:not(:last-child)::after { content: ""; position: absolute; left: 20px; top: 50px; bottom: 6px; width: 2px; background: linear-gradient(var(--e-o), transparent); }
+.aura-download .dx-path h3 { font: 700 18px var(--e-display); }
+.aura-download .dx-path p { margin-top: 4px; font-size: 14.5px; line-height: 1.6; color: var(--e-dim); }
+.aura-download .dx-aside { display: grid; gap: 12px; align-content: start; }
+.aura-download .dx-fold { border-radius: 16px; background: var(--e-panel); border: 1px solid var(--e-line); }
+.aura-download .dx-fold summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 16px 18px; font-size: 14.5px; font-weight: 600; list-style: none; cursor: pointer; }
+.aura-download .dx-fold summary svg { color: var(--e-dim); transition: transform 0.2s; }
+.aura-download .dx-fold[open] summary svg { transform: rotate(180deg); }
+.aura-download .dx-fold > div { display: grid; gap: 10px; padding: 0 18px 18px; font-size: 14px; line-height: 1.6; color: var(--e-dim); }
+.aura-download .dx-fold ul { display: grid; gap: 8px; margin: 0; padding-left: 18px; list-style: disc; }
+.aura-download .dx-fold b { font-weight: 600; color: var(--e-text); }
+.aura-download .dx-fold a { display: inline-flex; align-items: center; gap: 5px; color: var(--e-hot); text-decoration: underline; }
+.aura-download .dx-also { padding: 18px; border-radius: 16px; border: 1px dashed var(--e-line); }
+.aura-download .dx-also p { font-size: 13px; font-weight: 600; color: var(--e-dim); }
+.aura-download .dx-also ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.aura-download .dx-also li { display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 10px; font-size: 13px; background: rgba(255, 255, 255, 0.05); }
+.aura-download .dx-also svg { color: var(--e-o); }
+.aura-download .dx-rows { display: grid; gap: 12px; margin: 32px 0 0; padding: 0; list-style: none; }
+.aura-download .dx-rows li { display: grid; gap: 14px; align-items: center; padding: 18px 20px; border-radius: 20px; background: var(--e-panel); border: 1px solid var(--e-line); }
+@media (min-width: 820px) { .aura-download .dx-rows li { grid-template-columns: auto minmax(0, 1.1fr) minmax(0, 1.3fr) auto; gap: 20px; } }
+.aura-download .dx-rows li[data-mine="true"] { border-color: rgba(255, 122, 47, 0.55); background: linear-gradient(90deg, rgba(255, 122, 47, 0.13), var(--e-panel) 60%); }
+.aura-download .dx-row-icon { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); }
+.aura-download .dx-row-name h3 { display: flex; align-items: center; gap: 10px; font: 700 18px var(--e-display); }
+.aura-download .dx-row-name em { padding: 2px 8px; border-radius: 6px; font: 600 11px Inter, system-ui, sans-serif; color: var(--e-ink); background: var(--e-o); }
+.aura-download .dx-row-name p { margin-top: 2px; font-size: 13.5px; color: var(--e-dim); }
+.aura-download .dx-row-sky { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; font-size: 13.5px; line-height: 1.45; color: var(--e-dim); }
+.aura-download .dx-row-sky svg { margin-top: 2px; }
+.aura-download .dx-row-sky[data-full="true"] { color: var(--e-hot); }
+.aura-download .dx-row-get { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 12px; font: 600 13.5px ui-monospace, monospace; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--e-line); transition: color 0.15s, border-color 0.15s; }
+.aura-download .dx-row-get:hover { color: var(--e-hot); border-color: var(--e-o); }
+.aura-download .dx-end { position: relative; display: flex; flex-direction: column; align-items: center; gap: 22px; width: calc(100% - 48px); max-width: 1132px; margin: 120px auto 0; padding: 64px 24px; overflow: hidden; border-radius: 32px; text-align: center; background: radial-gradient(80% 120% at 50% 125%, rgba(255, 122, 47, 0.5), transparent 70%), #140e0a; border: 1px solid rgba(255, 122, 47, 0.3); }
+.aura-download .dx-end h2 { margin-top: 0; }
+.aura-download .dx-keys { display: flex; align-items: center; gap: 12px; color: var(--e-dim); }
+.aura-download .dx-keys kbd { display: inline-grid; place-items: center; min-width: 74px; height: 60px; padding: 0 18px; border-radius: 14px; font: 700 17px var(--e-display); color: var(--e-text); background: linear-gradient(180deg, #2b2018, #17110d); border: 1px solid var(--e-line); box-shadow: 0 5px 0 #070504, inset 0 1px 0 rgba(255, 255, 255, 0.12); animation: dx-key 2.6s ease-in-out infinite; }
+.aura-download .dx-keys kbd:last-of-type { animation-delay: 0.16s; }
+.aura-download .dx-link { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--e-hot); }
+.aura-download .dx-link:hover { text-decoration: underline; }
+.aura-download .dx-foot { padding: 48px 24px 40px; text-align: center; font-size: 13px; color: var(--e-dim); }
+@keyframes dx-up { from { opacity: 0; transform: translateY(18px); } }
+@keyframes dx-sun { to { transform: translateX(-50%) translateY(-36px) scale(1.06); } }
+@keyframes dx-sheen { 0%, 60% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@keyframes dx-key { 0%, 78%, 100% { transform: none; box-shadow: 0 5px 0 #070504, inset 0 1px 0 rgba(255, 255, 255, 0.12); } 86% { transform: translateY(4px); box-shadow: 0 1px 0 #070504, inset 0 1px 0 rgba(255, 255, 255, 0.12); border-color: var(--e-o); } }
+/* Never fully hidden: a block that has not finished easing in can still be read. */
+@keyframes dx-rise { from { opacity: 0.35; transform: translateY(22px) scale(0.985); } }
+/* Blocks ease in as they scroll into view, where the browser can tie an animation to scrolling. */
 @supports (animation-timeline: view()) {
-  .aura-download .dl-reveal { animation: dl-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+  .aura-download .dx-rise { animation: dx-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 42%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .aura-download :is(.dl-backdrop span, .dl-copy > *, .dl-stage, .dl-screen, .dl-window, .dl-pointer, .dl-ripple, .dl-reveal, .dl-tiles .dl-hit), .aura-download .dl-cta::after { animation: none; }
-  .aura-download .dl-ripple { display: none; }
+  .sky-workspace *, .sky-workspace *::after, .aura-download *, .aura-download *::after { animation: none !important; transition: none !important; }
 }
-@media (max-width: 520px) { .aura-download .dl-window { top: 34%; bottom: 30%; } }

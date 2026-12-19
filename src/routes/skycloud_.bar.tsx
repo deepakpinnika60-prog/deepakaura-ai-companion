@@ -107,7 +107,7 @@ function SkyBarWindow() {
     return (
       <main className="sky-workspace sky-plain">
         <p>The Sky Cloud bar opens from the AURA app on your computer.</p>
-        <Link to="/skycloud" className="sky-go">About Sky Cloud</Link>
+        <Link to="/skycloud" className="sk-btn">About Sky Cloud</Link>
       </main>
     );
   }
@@ -115,7 +115,7 @@ function SkyBarWindow() {
   const state: SkyBarState = sky.review ? "review" : sky.held ? "held" : sky.working ? "working"
     : sky.conn === "connecting" ? "connecting" : sky.conn === "off" ? (sky.error ? "error" : "idle")
     : sky.liveState === "hearing" || sky.liveState === "thinking" || sky.liveState === "speaking" ? sky.liveState : "listening";
-  const status = state === "review" ? "A review is pending" : state === "held" ? "Paused while you use the mouse" : state === "working" ? (sky.doing || "Working")
+  const status = state === "review" ? "Waiting for your OK" : state === "held" ? "Paused while you use the mouse" : state === "working" ? (sky.doing || "Working")
     : state === "connecting" ? "Connecting" : state === "hearing" ? "Listening" : state === "thinking" ? "Thinking" : state === "speaking" ? "Speaking"
     : state === "listening" ? (sky.voice ? "Listening" : "Talk or type") : "Talk or type";
   const error = signedIn === false ? "Sign in to AURA first, then open Sky Cloud again." : sky.error;
@@ -124,7 +124,7 @@ function SkyBarWindow() {
     <main className="sky-workspace sky-barwin">
       <div ref={wrap}>
         <SkyBar
-          view={{ state, status, voice: sky.voice, working: sky.busy, reply: sky.reply, error, review: sky.review }}
+          view={{ state, status, voice: sky.voice, working: sky.busy, steps: sky.steps, reply: sky.reply, error, review: sky.review }}
           typing={typing} onTyping={setTyping}
           onSend={sky.send} onVoice={voice} onStop={sky.stopTask} onMinimize={minimize} onReview={sky.answerReview}
         />

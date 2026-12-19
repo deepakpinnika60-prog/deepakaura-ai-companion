@@ -9,7 +9,8 @@ import { ScreenFeed, pickScreen } from "./skyCapture";
 import { inkState, type SkyDesktop, type SkyInkState } from "./skyDesktop";
 import { linkCompanion, runStep, sameScreen, SkyLinkLost, type SkyCompanion } from "./skyDrive";
 import { judgeAction, SKY_LIMITS, actionKey, type SkyHistory } from "./skyGuard";
-import { describeAction, isPointerAction, parseAction, parseMark, parseNote, skyNote, SKY_SPEEDS, type SkyAction, type SkyMark, type SkyNote, type SkySpeed } from "./skyProtocol";
+import { describeAction, isPointerAction, parseAction, parseMark, parseNote, skyNote, skyOutcome, SKY_CONTINUE, SKY_SPEEDS, type SkyAction, type SkyMark, type SkyNote, type SkySpeed } from "./skyProtocol";
+import { SkyTask, SKY_TASK } from "./skyTask";
 
 export type SkyConn = "off" | "connecting" | "on";
 export type SkyReview = { id: number; text: string; reason: string };
@@ -26,6 +27,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
   const [voice, setVoice] = useState(false);
   const [working, setWorking] = useState(false);
   const [doing, setDoing] = useState("");
+  const [steps, setSteps] = useState(0);
   const [held, setHeld] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reply, setReply] = useState("");
@@ -46,6 +48,9 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
   const seq = useRef(0);
   const userAt = useRef(0);
   const idleTimer = useRef(0);
+  const task = useRef(new SkyTask());
+  const taskTimer = useRef(0);
+  const flying = useRef(0);
   const live = useRef({ canAct, profile, voice });
   live.current = { canAct, profile, voice };
 
@@ -60,10 +65,34 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     resolver.current = null;
   }, []);
 
-  const settle = useCallback(() => {
+  /** Takes Sky Cloud's pointer and the screen glow away, a moment after the last thing it did. */
+  const rest = useCallback((ms = 2500) => {
     window.clearTimeout(idleTimer.current);
-    idleTimer.current = window.setTimeout(() => { setWorking(false); setDoing(""); ink.current.cursor = null; ink.current.glow = false; paint(); }, 3500);
+    idleTimer.current = window.setTimeout(() => { if (task.current.active) return; ink.current.cursor = null; ink.current.glow = false; paint(); }, ms);
   }, [paint]);
+
+  /** The task is over: finished, stopped, or replaced by a new instruction. */
+  const endTask = useCallback(() => {
+    task.current.end();
+    window.clearTimeout(taskTimer.current);
+    setWorking(false); setDoing(""); setHeld(false); setSteps(0);
+    rest();
+  }, [rest]);
+
+  /**
+   * The model went quiet in the middle of a task (it ended its turn, or a sound cut it off). If nothing
+   * happens in the next moment, it is told to carry on, so one request is carried through to the end.
+   */
+  const watch = useCallback((ms: number) => {
+    const ticket = task.current.quiet();
+    if (ticket === null) return;
+    window.clearTimeout(taskTimer.current);
+    taskTimer.current = window.setTimeout(() => {
+      const next = task.current.check(ticket);
+      if (next === "nudge") session.current?.sendNote(skyNote(SKY_CONTINUE));
+      else if (next === "give-up") { endTask(); setReply("I stopped part-way. Say or type “continue” and I'll carry on."); }
+    }, ms);
+  }, [endTask]);
 
   const askReview = useCallback((text: string, reason: string, at: { x?: number; y?: number }) => new Promise<boolean>((resolve) => {
     resolver.current?.(false);
@@ -96,6 +125,8 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
   const answerReview = useCallback((ok: boolean) => resolver.current?.(ok), []);
 
   const act = useCallback(async (a: SkyAction): Promise<LiveToolResult> => {
+    // A new action while an older one is still waiting means the older one was cut off: it is dropped.
+    if (flying.current > 0) cancelPending();
     // The link may still be coming up, or have dropped: an action never fails just because it asked early.
     const problem = live.current.canAct ? await ensureCompanion() : "";
     const f = feed.current, c = companion.current;
@@ -114,63 +145,79 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       if (verdict.code === "companion" && problem) setError(problem);
       return { response: { result: "refused", reason: verdict.code === "companion" && problem ? `${verdict.reason} What the user is told on the bar: ${problem}` : verdict.reason } };
     }
+    if (!c) return { response: { result: "failed", reason: "The laptop did not answer." } };
     history.current = [...history.current.slice(-60), { key: actionKey(a), at: Date.now() }];
+    const t = task.current;
+    t.stepStarted();
+    flying.current++;
     window.clearTimeout(idleTimer.current);
-    setWorking(true);
-    setDoing(text);
+    window.clearTimeout(taskTimer.current);
+    setWorking(true); setSteps(t.steps); setDoing(text);
     ink.current.glow = true;
     paint();
-    const cancelled = (): LiveToolResult => { settle(); return { response: { result: "cancelled", reason: "The user stopped this. Wait for what they want next." } }; };
-    const glide = SKY_SPEEDS[live.current.profile().speed];
-    if (isPointerAction(a.action) && a.x !== undefined && a.y !== undefined) {
-      ink.current.cursor = { x: a.x, y: a.y, ms: glide, label: text };
-      paint();
-      await sleep(glide);
-    }
-    if (verdict.decision === "review") {
-      const ok = await askReview(text, verdict.reason, a);
-      if (!ok || gen !== generation.current) {
-        settle();
-        return { response: { result: "declined", reason: "The user did not approve this step. Do not retry it or reach the same effect another way; ask what they want." } };
-      }
-    }
-    // The user's hand on the mouse wins: wait until it rests, give up if it never does.
-    for (let waited = 0; Date.now() - userAt.current < USER_REST_MS; waited += 120) {
-      if (gen !== generation.current) return cancelled();
-      if (waited > 20_000) { setHeld(false); settle(); return { response: { result: "paused", reason: "The user is using the mouse themselves. Stop and ask before continuing." } }; }
-      setHeld(true);
-      await sleep(120);
-    }
-    setHeld(false);
-    if (gen !== generation.current || !c) return cancelled();
     try {
+      const glide = SKY_SPEEDS[live.current.profile().speed];
+      const pointer = isPointerAction(a.action) && a.x !== undefined && a.y !== undefined;
+      if (verdict.decision === "review") {
+        // The pointer goes to the spot first, so the user sees exactly what is about to be pressed.
+        if (pointer) { ink.current.cursor = { x: a.x!, y: a.y!, ms: glide, label: text }; paint(); await sleep(glide); }
+        const ok = await askReview(text, verdict.reason, a);
+        if (!ok || gen !== generation.current) {
+          endTask();
+          return { response: { result: "declined", reason: "The user did not approve this step. Do not retry it or reach the same effect another way; ask what they want." } };
+        }
+      }
+      // The user's hand on the mouse wins: wait until it rests, give up if it never does.
+      for (let waited = 0; Date.now() - userAt.current < USER_REST_MS; waited += 120) {
+        if (gen !== generation.current) return { response: { result: "cancelled", reason: "This step was dropped before it was done. Check the newest frame." } };
+        if (waited > 20_000) { endTask(); return { response: { result: "paused", reason: "The user is using the mouse themselves. Stop and ask before continuing." } }; }
+        setHeld(true);
+        await sleep(120);
+      }
+      setHeld(false);
+      if (gen !== generation.current) return { response: { result: "cancelled", reason: "This step was dropped before it was done. Check the newest frame." } };
+      // Sky Cloud's pointer and the real one set off together and arrive together.
+      if (pointer && verdict.decision !== "review") { ink.current.cursor = { x: a.x!, y: a.y!, ms: glide, label: text }; paint(); }
       // The laptop can take a moment to start moving; none of that movement is the user's.
       desk?.acting(5000);
-      const { detail, at } = await runStep(a, c);
+      const step = await runStep(a, c, glide);
       // Our own pointer move is over: from here on, movement is the user's again.
       desk?.acting(150);
       if (isPointerAction(a.action)) {
         // The click may have landed on the named control rather than the rough spot: the pointer is drawn where it really was.
-        if (at && a.action !== "drag") ink.current.cursor = { x: at.x, y: at.y, ms: 90, label: text };
+        if (step.at && a.action !== "drag") ink.current.cursor = { x: step.at.x, y: step.at.y, ms: 80, label: text };
         ink.current.click++;
         paint();
       }
-      // Long enough for the app to react, short enough not to be felt; opening something takes a little longer to draw.
-      await sleep(a.action === "open_app" || a.action === "open_url" ? 420 : 220);
+      // Long enough for the app to react, short enough not to be felt. Current apps wait themselves.
+      if (!step.settled && a.action !== "look") await sleep(a.action === "open_app" || a.action === "open_url" ? 420 : 220);
       const frame = feed.current?.grab(true);
       if (frame) session.current?.sendFrame(frame.jpeg, true);
-      settle();
-      return { response: { result: "done", detail, note: "A fresh frame was just sent. Check it before the next action." } };
+      if (a.action === "look") {
+        return { response: { result: "done", controls: step.detail || "No control names could be read from this window. Go by the newest frame.", note: "Each control is \"name\" x,y on the 0-1000 grid. Go on with the next action." } };
+      }
+      return { response: { result: "done", detail: step.detail, ...(step.seen ? { controls: step.seen } : {}), note: "A fresh frame was just sent. Go straight on with the next action; call finish when the whole goal is visibly reached." } };
     } catch (e) {
       desk?.acting(150);
       // A dropped link is looked up again before the next action.
       if (e instanceof TypeError || e instanceof SkyLinkLost) companion.current = null;
-      settle();
       return { response: { result: "failed", reason: e instanceof Error ? e.message.slice(0, 200) : "The laptop did not answer." } };
+    } finally {
+      flying.current = Math.max(0, flying.current - 1);
+      setHeld(false);
+      // The model normally goes straight on by itself. If its answer got lost, it is reminded.
+      watch(t.stepEnded());
     }
-  }, [askReview, desk, ensureCompanion, paint, settle]);
+  }, [askReview, cancelPending, desk, endTask, ensureCompanion, paint, watch]);
 
   const onTool = useCallback(async (name: string, args: Record<string, unknown>): Promise<LiveToolResult> => {
+    task.current.activity();
+    if (name === "finish") {
+      const outcome = skyOutcome(args["outcome"]);
+      endTask();
+      // Done and stopped need no more words; when the user is needed, the model has just said why.
+      return { response: { result: "ended", outcome }, silent: true };
+    }
     if (name === "clear_marks") { marks.current = []; notes.current = []; paint(); return { response: { result: "cleared" }, silent: true }; }
     if (name === "say") {
       const note = parseNote(args, performance.now());
@@ -192,21 +239,23 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       return act(action);
     }
     return { response: { result: "unknown tool" }, silent: true };
-  }, [act, paint]);
+  }, [act, endTask, paint]);
   const toolRef = useRef(onTool);
   toolRef.current = onTool;
 
   /** Ends the connection: nothing is seen or heard after this. */
   const end = useCallback(() => {
     cancelPending();
+    task.current.end();
     window.clearTimeout(idleTimer.current);
+    window.clearTimeout(taskTimer.current);
     session.current?.close();
     session.current = null;
     feed.current?.stop();
     marks.current = []; notes.current = [];
     ink.current = { cursor: null, click: ink.current.click, review: null, glow: false };
     paint();
-    setConn("off"); setVoice(false); setWorking(false); setDoing(""); setHeld(false); setReview(null); setReply(""); setHeard("");
+    setConn("off"); setVoice(false); setWorking(false); setDoing(""); setSteps(0); setHeld(false); setReview(null); setReply(""); setHeard("");
   }, [cancelPending, paint]);
   const endRef = useRef(end);
   endRef.current = end;
@@ -238,14 +287,17 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
         setLiveState(st);
         if (st === "listening" || st === "speaking") { setError(null); setConn("on"); }
         if (st === "listening" && !greeted) { greeted = true; if (first) s.sendText(first); }
-        if (st === "error") { feed.current?.stop(); session.current = null; setConn("off"); setVoice(false); setWorking(false); }
+        if (st === "error") { feed.current?.stop(); session.current = null; task.current.end(); window.clearTimeout(taskTimer.current); setConn("off"); setVoice(false); setWorking(false); setSteps(0); }
       },
-      onUserText: (t, fresh) => { if (fresh) setReply(""); setHeard(t); },
-      onAuraText: (t) => setReply(t),
+      onUserText: (t, fresh) => { task.current.activity(); if (fresh) setReply(""); setHeard(t); },
+      onAuraText: (t) => { task.current.activity(); setReply(t); },
       onTurn: () => {},
       onError: (m) => setError(m.replace(/AURA Live/g, "Sky Cloud")),
       onTool: (name, args) => toolRef.current(name, args),
-      onInterrupted: () => cancelPending(),
+      // A sound in the room cuts the model off as easily as a word does. Neither ends the task by itself:
+      // real words reach the model, which follows them; after a mere sound it is told to carry on.
+      onInterrupted: () => { task.current.interrupted(); watch(SKY_TASK.afterCutMs); },
+      onTurnEnd: () => watch(SKY_TASK.afterTurnMs),
       onSession: (info) => setCanAct(info.drive),
     });
     session.current = s;
@@ -253,7 +305,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     s.setSpeaker(withMic);
     setVoice(withMic);
     void s.start({ mic: withMic });
-  }, [cancelPending, ensureCompanion]);
+  }, [ensureCompanion, watch]);
 
   /** The microphone / waveform button: start talking, or end the voice connection and keep typing. Resolves to whether voice is on. */
   const toggleVoice = useCallback(async (): Promise<boolean> => {
@@ -271,21 +323,23 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     const t = text.trim().slice(0, 1000);
     if (!t) return;
     cancelPending();
+    // A typed instruction replaces whatever was running.
+    if (task.current.active) endTask();
     setHeard(t); setReply("");
     if (!session.current) { void connect(false, t); return; }
     session.current.sendText(t);
-  }, [cancelPending, connect]);
+  }, [cancelPending, connect, endTask]);
 
   /** Stop: ends the current task and stays open. */
   const stopTask = useCallback(() => {
     cancelPending();
+    endTask();
     window.clearTimeout(idleTimer.current);
     session.current?.interrupt();
     session.current?.sendNote(skyNote("The user pressed Stop. Stop the current task now and wait for a new instruction."));
     ink.current.cursor = null; ink.current.review = null; ink.current.glow = false;
     paint();
-    setWorking(false); setDoing(""); setHeld(false);
-  }, [cancelPending, paint]);
+  }, [cancelPending, endTask, paint]);
 
   const removeItem = useCallback((id: string) => {
     marks.current = marks.current.filter((m) => m.id !== id);
@@ -312,7 +366,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
   useEffect(() => () => endRef.current(), []);
 
   return {
-    conn, liveState, voice, working, doing, held, error, setError, reply, heard, review, canAct, busy,
+    conn, liveState, voice, working, doing, steps, held, error, setError, reply, heard, review, canAct, busy,
     connect, toggleVoice, send, stopTask, end, answerReview, removeItem, userInput, onTool,
   };
 }
