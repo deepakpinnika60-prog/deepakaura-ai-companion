@@ -47,7 +47,10 @@ try {
   await step("close the menu", { type: "key", keys: "{ESC}" });
   // What the next step is aimed from: the controls Windows says are on the screen, by name and position.
   const seen = await step("read the controls on the screen", { type: "look" });
-  note("the list names Notepad's menus with positions", seen.ok && /"File" \d+,\d+/.test(seen.result || ""), seen.result);
+  note("the list names Notepad's menus with their kind and position", seen.ok && /"File" [a-z]+ \d+,\d+/.test(seen.result || ""), seen.result);
+  // A control chosen from that list that is not there (the screen moved on): nothing is pressed, and that is said.
+  const gone = await act({ type: "click", nx: 0.5, ny: 0.5, target: "zz-no-such-control-zz", strict: true });
+  note("a listed control that is gone is not clicked blindly", !gone.ok && /not at that place any more/.test(gone.error || ""), gone.error || gone.result);
   // A click that travels: the pointer must arrive, and take roughly the time asked for.
   const t3 = Date.now();
   const far = await act({ type: "click", nx: 0.9, ny: 0.9, glide: 300 });
@@ -60,6 +63,16 @@ try {
   // Typing into a box given by its place: the box is clicked first, what it held is replaced, and the result says the text arrived.
   const boxed = await step("type into a box by its place, replacing what it held", { type: "type", text: "fresh line 77", nx: 0.5, ny: 0.5, clear: true, glide: 90 });
   note("the result says where the text went", /typed 13 chars/.test(boxed.result || ""), boxed.result);
+  // Text the way people and AI write it: curly quotes, a dollar sign, a second line. It must arrive unchanged.
+  const fancy = "it’s a ‘test’ of $HOME & “quotes”\nsecond line 55";
+  const curly = await step("type text with curly quotes and a second line", { type: "type", text: fancy, nx: 0.5, ny: 0.5, clear: true, glide: 90 });
+  ps("Set-Clipboard -Value 'nothing'");
+  await act({ type: "key", keys: "^a" }); await act({ type: "key", keys: "^c" });
+  await sleep(400);
+  const got = ps("[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Get-Clipboard -Raw)))");
+  const arrived = Buffer.from(got, "base64").toString("utf8").replace(/\r\n/g, "\n").trim();
+  note("curly quotes, signs and a second line arrive exactly as given", curly.ok && arrived === fancy, `${curly.result || curly.error}; read back ${JSON.stringify(arrived)}`);
+  await step("put the earlier text back", { type: "type", text: "fresh line 77", nx: 0.5, ny: 0.5, clear: true, glide: 90 });
   const words = await step("read the window's words", { type: "read" });
   note("the words read back hold the new text and not the replaced one", /fresh line 77/.test(words.result || "") && !/self test 1234/.test(words.result || ""), words.result);
   const scan = await act({ type: "scan" });
@@ -115,7 +128,10 @@ try {
   await act({ type: "files", op: "delete", path: `${dir}-zip.zip` });
   const main = await act({ type: "files", op: "delete", path: "Desktop" });
   note("a main folder is never deleted", !main.ok && /main folders/.test(main.error || ""), main.error || main.result);
-  await step("scroll", { type: "scroll", amount: 2 });
+  const wheel = await step("scroll", { type: "scroll", amount: 2 });
+  note("scrolling says which way and how far", wheel.ok && wheel.result === "scrolled down 2 notches", wheel.result || wheel.error);
+  const again2 = await step("open Notepad when it is already open", { type: "open_app", app: "notepad" });
+  note("opening an app that is open says its window is in front", again2.ok && /window is in front/.test(again2.result || ""), again2.result || again2.error);
   await step("open a folder by name", { type: "open_app", app: "Downloads" });
   const missing = await act({ type: "open_app", app: "no-such-app-zzzz" });
   note("a missing app is reported, not silently ignored", !missing.ok && /No app called/.test(missing.error || ""), missing.error || missing.result);
@@ -130,6 +146,7 @@ try {
   note("the app never runs ruinous commands or touches key files", level({ type: "run", op: "run", cmd: "format c:" }) === "refuse" && level({ type: "files", op: "read", path: "Home/.ssh/id_rsa" }) === "refuse" && level({ type: "shell", cmd: "dir" }) === "refuse");
   const grants = new policy.Grants(), risky = cleanAction({ type: "run", op: "run", cmd: "del a.txt" });
   grants.issue(risky, 1000);
+  note("the app reads keys however they are said", cleanAction({ type: "key", keys: "Ctrl + C" }).keys === "^c" && level({ type: "key", keys: "shift+delete" }) === "review" && level({ type: "key", keys: "win+r" }) === "review" && level({ type: "key", keys: "win+d" }) === "run");
   note("an approval is for one exact step, works once and expires", !grants.take(cleanAction({ type: "run", op: "run", cmd: "del b.txt" }), 1100) && grants.take(risky, 1200) && !grants.take(risky, 1300) && (grants.issue(risky, 2000), !grants.take(risky, 2000 + policy.GRANT_MS + 1)));
 } catch (e) {
   note("self test ran to the end", false, e.message);

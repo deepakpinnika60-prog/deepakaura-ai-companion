@@ -26,7 +26,12 @@ const isWin = process.platform === "win32";
 // Build machines check the helper with PowerShell 7; on a laptop it is always Windows PowerShell.
 const SHELL = process.env.AURA_COMPANION_SHELL || "powershell.exe";
 const canShell = isWin || !!process.env.AURA_COMPANION_SHELL;
-const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+// Text handed to PowerShell. Plain words go in quotes; anything else travels as base64 and is decoded there,
+// because PowerShell also ends a quoted string at a curly quote (’), which written text is full of.
+const q = (s) => {
+  const t = String(s).replace(/\u0000/g, "");
+  return /^[\w .,:;\\/()@+=&%!?#\[\]-]*$/.test(t) ? `'${t}'` : `([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(t, "utf8").toString("base64")}')))`;
+};
 // Loaded once per PowerShell. Written for the C# 5 compiler that ships with Windows.
 // W is the mouse, keyboard and windows. U reads the names and places of controls from Windows itself,
 // so a click lands on the thing that was named; when U cannot load, clicks go to the given spot.
@@ -62,6 +67,25 @@ public class W{
 [DllImport("user32.dll")]public static extern bool SystemParametersInfo(uint a,uint b,out R r,uint f);
 public delegate bool EnumProc(IntPtr h,IntPtr l);
 [DllImport("user32.dll")]public static extern bool EnumWindows(EnumProc f,IntPtr l);
+[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,out R r);
+[DllImport("user32.dll")]public static extern uint MapVirtualKey(uint c,uint t);
+[DllImport("winmm.dll")]public static extern uint timeBeginPeriod(uint p);
+[DllImport("winmm.dll")]public static extern uint timeEndPeriod(uint p);
+public static long Fg(){return GetForegroundWindow().ToInt64();}
+// One key press with its modifiers held (Ctrl 17, Shift 16, Alt 18, Windows 91), then let go in reverse.
+static void Key(int vk,bool up){bool ext=vk==91||vk==92||vk==93||(vk>=33&&vk<=40)||vk==45||vk==46||vk==44;keybd_event((byte)vk,(byte)MapVirtualKey((uint)vk,0),(ext?1:0)|(up?2:0),UIntPtr.Zero);}
+public static void Tap(int[] mods,int vk,int times){
+if(mods==null)mods=new int[0];if(times<1)times=1;
+foreach(int m in mods){Key(m,false);Thread.Sleep(12);}
+for(int i=0;i<times;i++){Key(vk,false);Thread.Sleep(18);Key(vk,true);Thread.Sleep(22);}
+for(int i=mods.Length-1;i>=0;i--){Key(mods[i],true);Thread.Sleep(8);}
+Thread.Sleep(25);}
+// The middle of a window, in screen pixels; the middle of the screen when there is none.
+public static int[] Mid(long h){R r;if(h!=0&&GetWindowRect(new IntPtr(h),out r)&&r.r>r.l&&r.b>r.t){int sw=GetSystemMetrics(0),sh=GetSystemMetrics(1);int x=(r.l+r.r)/2,y=(r.t+r.b)/2;return new int[]{x<0?0:x>=sw?sw-1:x,y<0?0:y>=sh?sh-1:y};}return new int[]{GetSystemMetrics(0)/2,GetSystemMetrics(1)/2};}
+// How long a move takes: a short hop is quick, a trip across the screen takes the full time asked for.
+public static int Trip(double d,int ms,int sw){if(ms<=0)return 0;double k=0.35+0.65*Math.Min(1.0,d/(sw*0.5));int t=(int)(ms*k);return t<50?50:t;}
+// Slow away, quick through the middle, slow in: the way a hand moves a mouse.
+public static double Ease(double t){return t<=0?0:t>=1?1:t*t*t*(t*(t*6-15)+10);}
 // Positions arrive as 0-1 of the main screen.
 // The title of the window in front, so every result says where the action landed.
 public static string Title(){StringBuilder s=new StringBuilder(160);GetWindowText(GetForegroundWindow(),s,160);return s.ToString().Replace((char)9,' ');}
@@ -71,13 +95,18 @@ public static void Go(double nx,double ny){SetCursorPos((int)(nx*GetSystemMetric
 // Timed by the clock, so it takes the time asked for on any machine.
 public static void Glide(int x,int y,int ms){
 P p;if(ms<=0||!GetCursorPos(out p)){SetCursorPos(x,y);return;}
-double dx=x-p.x,dy=y-p.y;
-if(Math.Sqrt(dx*dx+dy*dy)<3){SetCursorPos(x,y);return;}
+double dx=x-p.x,dy=y-p.y,d=Math.Sqrt(dx*dx+dy*dy);
+if(d<3){SetCursorPos(x,y);return;}
+int total=Trip(d,ms,GetSystemMetrics(0));
+// Windows' clock ticks every 15 ms unless asked for finer: without this the pointer moves in a few big jumps.
+bool fine=false;try{fine=timeBeginPeriod(1)==0;}catch(Exception){}
+try{
 System.Diagnostics.Stopwatch w=System.Diagnostics.Stopwatch.StartNew();
-while(w.ElapsedMilliseconds<ms){double t=(double)w.ElapsedMilliseconds/ms;double e=1-Math.Pow(1-t,3);SetCursorPos((int)(p.x+dx*e),(int)(p.y+dy*e));Thread.Sleep(6);}
+while(w.ElapsedMilliseconds<total){double e=Ease((double)w.ElapsedMilliseconds/total);SetCursorPos((int)Math.Round(p.x+dx*e),(int)Math.Round(p.y+dy*e));Thread.Sleep(4);}
+}finally{if(fine){try{timeEndPeriod(1);}catch(Exception){}}}
 SetCursorPos(x,y);}
 public static void GlideTo(double nx,double ny,int ms){Glide((int)(nx*GetSystemMetrics(0)),(int)(ny*GetSystemMetrics(1)),ms);}
-public static void Press(int down,int up,int n){for(int i=0;i<n;i++){mouse_event(down,0,0,0,UIntPtr.Zero);Thread.Sleep(30);mouse_event(up,0,0,0,UIntPtr.Zero);Thread.Sleep(70);}}
+public static void Press(int down,int up,int n){for(int i=0;i<n;i++){mouse_event(down,0,0,0,UIntPtr.Zero);Thread.Sleep(28);mouse_event(up,0,0,0,UIntPtr.Zero);if(i<n-1)Thread.Sleep(70);}}
 public static void Hold(int f){mouse_event(f,0,0,0,UIntPtr.Zero);}
 public static void Wheel(int notches){mouse_event(0x0800,0,0,-120*notches,UIntPtr.Zero);}
 static bool Top(IntPtr h){return (GetWindowLong(h,-20)&0x8)!=0;}
@@ -156,11 +185,17 @@ int w=(a.r-a.l)/2;
 ShowWindow(h,9);Thread.Sleep(60);
 MoveWindow(h,op=="left"?a.l:a.l+w,a.t,w,a.b-a.t,true);}
 Focus(h);return name;}
-// The window that appeared since "before", brought to the front.
-public static bool Fresh(long[] before,int tries){
-if(before==null)before=new long[0];
-for(int i=0;i<tries;i++){Thread.Sleep(150);foreach(long h in Wins()){if(Array.IndexOf(before,h)<0){Focus(new IntPtr(h));return true;}}}
-return false;}
+// What opening something led to: 2 a window that was not there "before" (brought to the front), 1 another of the
+// user's windows came to the front (the app was already open), 0 nothing was seen in the time given.
+public static int Fresh(long[] before,long was,long[] own,int tries){
+if(before==null)before=new long[0];if(own==null)own=new long[0];
+for(int i=0;i<tries;i++){
+Thread.Sleep(120);
+foreach(long h in Wins()){if(Array.IndexOf(before,h)<0&&Array.IndexOf(own,h)<0){Focus(new IntPtr(h));return 2;}}
+long f=GetForegroundWindow().ToInt64();
+if(i>=1&&f!=0&&f!=was&&Array.IndexOf(own,f)<0)return 1;
+}
+return 0;}
 }
 '@};[W]::SetProcessDPIAware()|Out-Null;
 if(-not $global:skyU){$global:skyU='off';try{Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase -ErrorAction Stop;try{Add-Type -AssemblyName System.Xaml -ErrorAction Stop}catch{};$ra=@([AppDomain]::CurrentDomain.GetAssemblies()|Where-Object{$_.GetName().Name -in 'UIAutomationClient','UIAutomationTypes','WindowsBase','System.Xaml'}|ForEach-Object{$_.Location});Add-Type -ReferencedAssemblies $ra -ErrorAction Stop -TypeDefinition @'
@@ -177,11 +212,14 @@ if(s==null)return "";
 StringBuilder b=new StringBuilder();bool gap=false;
 foreach(char ch in s.ToLowerInvariant()){if(char.IsLetterOrDigit(ch)){if(gap&&b.Length>0)b.Append(' ');gap=false;b.Append(ch);}else gap=true;}
 return b.ToString();}
-// 3: the same name. 2: the wanted words are part of the name. 1: the name is part of a longer description. 0: unrelated.
+// 3: the same name. 2: the wanted words open the name ("Italic" for "Italic (Ctrl+I)", "Downloads" for "Downloads
+// (pinned)"), or are a long name cut short in a list. 1: a loose fit: the words come later in a longer name ("chat" in
+// "New chat" or "Search or start a new chat"), or the name is part of a longer description. 0: unrelated.
 public static int Score(string name,string want){
 if(name.Length==0||want.Length==0)return 0;
 if(name==want)return 3;
-if((" "+name+" ").IndexOf(" "+want+" ")>=0)return 2;
+if((" "+name+" ").IndexOf(" "+want+" ")>=0)return name.StartsWith(want+" ")?2:1;
+if(want.Length>=12&&name.StartsWith(want))return 2;
 if(name.Length>=3&&(" "+want+" ").IndexOf(" "+name+" ")>=0)return 1;
 return 0;}
 static bool Hot(ControlType t){return t==ControlType.Button||t==ControlType.MenuItem||t==ControlType.TabItem||t==ControlType.ListItem||t==ControlType.Hyperlink||t==ControlType.CheckBox||t==ControlType.RadioButton||t==ControlType.ComboBox||t==ControlType.TreeItem||t==ControlType.SplitButton||t==ControlType.Edit||t==ControlType.DataItem;}
@@ -193,6 +231,29 @@ if(name.Length>60)name=name.Substring(0,60);
 string k=t==null?"":t.ProgrammaticName;int i=k.LastIndexOf('.');if(i>=0)k=k.Substring(i+1);
 string q=((char)34).ToString();
 return q+name+q+" ("+k.ToLowerInvariant()+")";}
+// What kind of thing a control is, in one word the model can count by ("the first item", "the Send button").
+static string Kind(ControlType t){
+if(t==ControlType.Button||t==ControlType.SplitButton)return "button";
+if(t==ControlType.ListItem||t==ControlType.DataItem||t==ControlType.TreeItem)return "item";
+if(t==ControlType.Edit||t==ControlType.ComboBox||t==ControlType.Document)return "box";
+if(t==ControlType.MenuItem)return "menu";
+if(t==ControlType.TabItem)return "tab";
+if(t==ControlType.Hyperlink)return "link";
+if(t==ControlType.CheckBox||t==ControlType.RadioButton)return "check";
+return "other";}
+// How good a match is, or -1 when it does not count. An exact name wins anywhere in the window; a name the
+// words open counts too (far from the spot it is only a candidate, see Aim); a loose fit counts only right
+// next to the spot, and never against something pressable the spot is already on (also see Aim).
+public static double Rank(int score,bool hot,double d,int sw){
+if(score<=0)return -1;
+if(score==1&&d>sw*0.09)return -1;
+return score*100000+(hot?50000:0)-d;}
+public static bool Far(int score,double d,int sw){return score==2&&d>sw*0.2;}
+static Condition Actionable(){
+ControlType[] kinds=new ControlType[]{ControlType.Button,ControlType.MenuItem,ControlType.TabItem,ControlType.ListItem,ControlType.Hyperlink,ControlType.CheckBox,ControlType.RadioButton,ControlType.ComboBox,ControlType.TreeItem,ControlType.SplitButton,ControlType.Edit,ControlType.DataItem,ControlType.Document};
+Condition[] any=new Condition[kinds.Length];
+for(int i=0;i<kinds.Length;i++)any[i]=new PropertyCondition(AutomationElement.ControlTypeProperty,kinds[i]);
+return new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new PropertyCondition(AutomationElement.IsEnabledProperty,true),new OrCondition(any));}
 static string[] Out(double x,double y,string how,string label,string more){return new string[]{((int)x).ToString(),((int)y).ToString(),how,label,more};}
 // The middle of a control, or the spot Windows says is safe to click on it.
 static string[] Middle(AutomationElement e,System.Windows.Rect r,string how,string label){
@@ -202,7 +263,9 @@ return Out(cx,cy,how,label,"");}
 // Every control on show in one window, read in one go. A window that takes too long is skipped.
 static void All(IntPtr h,List<AutomationElement> into,int ms){All(h,into,ms,false);}
 // deep also reads what each control holds (its value), for reading a window's text.
-static void All(IntPtr h,List<AutomationElement> into,int ms,bool deep){
+static void All(IntPtr h,List<AutomationElement> into,int ms,bool deep){All(h,into,ms,deep,null);}
+// only: ask the window for just these controls, which is much quicker in apps that hold thousands (a web page, a chat app).
+static void All(IntPtr h,List<AutomationElement> into,int ms,bool deep,Condition only){
 List<AutomationElement> got=new List<AutomationElement>();
 Thread t=new Thread(delegate(){
 try{
@@ -211,7 +274,7 @@ CacheRequest cr=new CacheRequest();
 cr.Add(AutomationElement.NameProperty);cr.Add(AutomationElement.ControlTypeProperty);cr.Add(AutomationElement.BoundingRectangleProperty);cr.Add(AutomationElement.IsEnabledProperty);
 if(deep){cr.Add(AutomationElement.IsPasswordProperty);cr.Add(ValuePattern.ValueProperty);}
 using(cr.Activate()){
-AutomationElementCollection c=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsOffscreenProperty,false));
+AutomationElementCollection c=root.FindAll(TreeScope.Descendants,only!=null?only:new PropertyCondition(AutomationElement.IsOffscreenProperty,false));
 lock(got){foreach(AutomationElement e in c)got.Add(e);}
 }
 }catch(Exception){}
@@ -219,35 +282,40 @@ lock(got){foreach(AutomationElement e in c)got.Add(e);}
 t.IsBackground=true;t.Start();
 if(t.Join(ms)){lock(got){into.AddRange(got);}}
 }
-// What can be pressed in a window right now: each control's name and its middle on a 0-1000 grid of the
-// screen, top to bottom, left to right. The model reads this instead of guessing positions from a picture.
+// What can be acted on in a window right now: each control's name, what kind of thing it is and its middle on a
+// 0-1000 grid of the screen, top to bottom, left to right. The model reads this instead of guessing positions
+// from a picture. A box with no name is listed too: it can still be typed into.
 public static string Look(long h,int max){
 try{
 if(h==0)return "";
 int sw=GetSystemMetrics(0),sh=GetSystemMetrics(1);
 List<AutomationElement> all=new List<AutomationElement>();
-All(new IntPtr(h),all,450);
+All(new IntPtr(h),all,1500,false,Actionable());
 List<KeyValuePair<long,string>> rows=new List<KeyValuePair<long,string>>();
 Dictionary<string,bool> seen=new Dictionary<string,bool>();
 string q=((char)34).ToString();
 foreach(AutomationElement c in all){
 string name;ControlType t;System.Windows.Rect r;
-try{if(!c.Cached.IsEnabled)continue;name=c.Cached.Name;t=c.Cached.ControlType;r=c.Cached.BoundingRectangle;}catch(Exception){continue;}
-if(name==null||!Hot(t)||r.IsEmpty||r.Width<4||r.Height<4)continue;
+try{name=c.Cached.Name;t=c.Cached.ControlType;r=c.Cached.BoundingRectangle;}catch(Exception){continue;}
+if(r.IsEmpty||r.Width<4||r.Height<4)continue;
+string kind=Kind(t);
+// The page of a browser or the body of a document is not something to press; a small text area is.
+if(t==ControlType.Document&&(r.Width>sw*0.6&&r.Height>sh*0.5))continue;
+if(name==null)name="";
 name=name.Replace((char)9,' ').Replace((char)10,' ').Replace((char)13,' ').Replace((char)34,(char)39).Trim();
-if(name.Length==0)continue;
-if(name.Length>40)name=name.Substring(0,40);
+if(name.Length==0&&kind!="box")continue;
+if(name.Length>40)name=name.Substring(0,40).Trim();
 double cx=r.X+r.Width/2,cy=r.Y+r.Height/2;
 if(cx<0||cy<0||cx>=sw||cy>=sh)continue;
 int gx=(int)(cx*1000/sw),gy=(int)(cy*1000/sh);
 string key=Norm(name)+"/"+(gx/20)+"/"+(gy/20);
 if(seen.ContainsKey(key))continue;
 seen[key]=true;
-rows.Add(new KeyValuePair<long,string>((long)(gy/12)*10000+gx,q+name+q+" "+gx+","+gy));
+rows.Add(new KeyValuePair<long,string>((long)(gy/12)*10000+gx,q+name+q+" "+kind+" "+gx+","+gy));
 }
 rows.Sort(delegate(KeyValuePair<long,string> a,KeyValuePair<long,string> b){return a.Key.CompareTo(b.Key);});
 StringBuilder o=new StringBuilder();int n=0;
-foreach(KeyValuePair<long,string> k in rows){if(n++>=max||o.Length>1500)break;if(o.Length>0)o.Append("; ");o.Append(k.Value);}
+foreach(KeyValuePair<long,string> k in rows){if(n++>=max||o.Length>2300)break;if(o.Length>0)o.Append("; ");o.Append(k.Value);}
 return o.ToString();
 }catch(Exception){return "";}}
 static string Flat(string s,int max){
@@ -257,10 +325,10 @@ return s.Length>max?s.Substring(0,max):s;}
 // Where the keyboard is right now: its kind (secret = a password box, text = something that takes typing,
 // other = anything else), the control's label, and what it holds ("?" when Windows cannot say).
 public static string[] Field(){
-string[] r=new string[]{"other","","?"};
+string[] r=new string[]{"unknown","","?"};
 Thread t=new Thread(delegate(){
 try{
-AutomationElement e=AutomationElement.FocusedElement;if(e==null)return;
+AutomationElement e=AutomationElement.FocusedElement;if(e==null){lock(r){r[0]="other";}return;}
 ControlType ct=e.Current.ControlType;string label=Label(e.Current.Name,ct);
 if(e.Current.IsPassword){lock(r){r[0]="secret";r[1]=label;}return;}
 bool edit=ct==ControlType.Edit||ct==ControlType.Document||ct==ControlType.ComboBox;
@@ -312,7 +380,7 @@ return o.ToString();
 // each named control is. Returns x, y in screen pixels, how it was aimed, what is there, and nearby names.
 public static string[] Aim(double nx,double ny,string want,long[] own){
 int sw=GetSystemMetrics(0),sh=GetSystemMetrics(1);int x=(int)(nx*sw),y=(int)(ny*sh);
-string under="";
+string under="";bool onHot=false;
 try{
 string w=Norm(want);
 PT p;p.x=x;p.y=y;
@@ -320,13 +388,19 @@ IntPtr top=GetAncestor(WindowFromPoint(p),2);
 if(top==IntPtr.Zero||(own!=null&&Array.IndexOf(own,top.ToInt64())>=0))return Out(x,y,"point","","");
 AutomationElement e=null;
 try{e=AutomationElement.FromPoint(new System.Windows.Point(x,y));}catch(Exception){}
-for(int up=0;up<3&&e!=null;up++){
+// The thing under the spot and what it sits in: a name that fits one of the nearest three is the answer. A little
+// further up, a row or button the spot is inside of is remembered: the spot is on something that can be pressed.
+for(int up=0;up<7&&e!=null;up++){
 string name=e.Current.Name;ControlType t=e.Current.ControlType;System.Windows.Rect r=e.Current.BoundingRectangle;
 bool small=!r.IsEmpty&&r.Width<=640&&r.Height<=220;
 if(up==0)under=Label(name,t);
+// A row can be as wide as the window; what marks it as one thing to press is that it is not tall.
+if(!r.IsEmpty&&r.Height<=220&&Hot(t)&&name!=null&&name.Trim().Length>0){if(!onHot&&up>0)under=Label(name,t);onHot=true;}
+if(up<3){
 bool match=w.Length==0?up==0:Score(Norm(name),w)>0&&(up==0||small);
 if(match){if(small&&Hot(t))return Middle(e,r,"on",Label(name,t));return Out(x,y,"on",Label(name,t),"");}
-if(w.Length==0)break;
+}
+if(w.Length==0||onHot)break;
 try{e=TreeWalker.ControlViewWalker.GetParent(e);}catch(Exception){e=null;}
 }
 if(w.Length==0)return Out(x,y,"point",under,"");
@@ -334,7 +408,7 @@ List<AutomationElement> all=new List<AutomationElement>();
 All(top,all,650);
 IntPtr fg=GetForegroundWindow();
 if(fg!=IntPtr.Zero&&fg!=top&&(own==null||Array.IndexOf(own,fg.ToInt64())<0))All(fg,all,400);
-AutomationElement best=null;System.Windows.Rect bestRect=new System.Windows.Rect();double bestRank=-1;string bestLabel="";
+AutomationElement best=null;System.Windows.Rect bestRect=new System.Windows.Rect();double bestRank=-1;string bestLabel="";bool bestFar=false;int far=0;
 List<KeyValuePair<double,string>> near=new List<KeyValuePair<double,string>>();
 foreach(AutomationElement c in all){
 string name;ControlType t;System.Windows.Rect r;
@@ -346,12 +420,16 @@ if(cx<0||cy<0||cx>=sw||cy>=sh)continue;
 double d=Math.Sqrt((cx-x)*(cx-x)+(cy-y)*(cy-y));
 int s=Score(Norm(name),w);
 if(s==0){if(Hot(t)&&name.Length<=40)near.Add(new KeyValuePair<double,string>(d,name));continue;}
-// A loose description only counts close to where the model pointed.
-if(s==1&&d>sw*0.09)continue;
-double rank=s*100000+(Hot(t)?50000:0)-d;
-if(rank>bestRank){bestRank=rank;best=c;bestRect=r;bestLabel=Label(name,t);}
+// A loose fit elsewhere does not pull a click off a row or button the spot is already on.
+if(s==1&&onHot)continue;
+double rank=Rank(s,Hot(t),d,sw);
+if(rank<0)continue;
+bool isFar=Far(s,d,sw);if(isFar)far++;
+if(rank>bestRank){bestRank=rank;best=c;bestRect=r;bestLabel=Label(name,t);bestFar=isFar;}
 }
-if(best!=null)return Middle(best,bestRect,"found",bestLabel);
+// A name that merely contains the words, far from the spot, is taken only when it is the one such control and the
+// spot itself is not on something else that can be pressed: "chat" must not send a click meant for a chat to "Search or start a new chat".
+if(best!=null&&!(bestFar&&(onHot||far>1)))return Middle(best,bestRect,"found",bestLabel);
 near.Sort(delegate(KeyValuePair<double,string> a,KeyValuePair<double,string> b){return a.Key.CompareTo(b.Key);});
 StringBuilder names=new StringBuilder();int n=0;
 foreach(KeyValuePair<double,string> k in near){if(n++>=10)break;if(names.Length>0)names.Append(", ");names.Append(k.Value.Replace((char)9,' ').Replace((char)10,' ').Replace((char)13,' '));}
@@ -393,12 +471,15 @@ function startShell() {
   child.stdin.on("error", () => {});
   return child;
 }
+// The mouse, keyboard and window code (WIN32) is sent to a PowerShell once; after that each action is a few
+// hundred bytes instead of thirty thousand.
 const viaShell = (script, ms) => new Promise((res, rej) => {
   let child;
   try { child = shell ?? (shell = startShell()); } catch { shellFails++; return rej(new ShellDown(false)); }
-  const job = { child, res, rej, sent: false, timer: setTimeout(() => child.kill(), ms) };
+  const ready = child.primed === true;
+  const job = { child, res: (out) => { child.primed = true; res(out); }, rej, sent: false, timer: setTimeout(() => child.kill(), ready ? ms : ms + 40000) };
   current = job;
-  child.stdin.write(Buffer.from(script, "utf8").toString("base64") + "\n", (e) => { if (!e) job.sent = true; });
+  child.stdin.write(Buffer.from(ready ? script : WIN32 + script, "utf8").toString("base64") + "\n", (e) => { if (!e) job.sent = true; });
 });
 const psOnce = (script) => new Promise((res, rej) => {
   execFile(SHELL, ["-NoProfile", "-NonInteractive", "-Command", script], { maxBuffer: 64 << 20, windowsHide: true }, (e, out, err) => e ? rej(new Error(String(err || e.message).slice(0, 400))) : res(out.trim()));
@@ -408,12 +489,12 @@ async function runScript(script, ms) {
     // A step that never reached the open PowerShell is safe to run the slow way; one that did is not run twice.
     try { return await viaShell(script, ms); } catch (e) { if (!(e instanceof ShellDown) || e.sent) throw e; }
   }
-  return psOnce(script);
+  return psOnce(WIN32 + script);
 }
 /** Runs PowerShell, one script at a time. */
 function ps(script, ms = 20000) {
   if (!canShell) return Promise.reject(new Error("Screen control currently supports Windows only"));
-  const run = chain.then(() => runScript(WIN32 + script, ms));
+  const run = chain.then(() => runScript(script, ms));
   chain = run.catch(() => {});
   return run;
 }
@@ -652,10 +733,57 @@ async function run(a) {
     : `still running as ${job.id} after ${secs} seconds; it was left running. What it has printed so far:\n${tail(job.out.trim(), 6000) || "(nothing yet)"}\nCheck on it with run op output, end it with run op stop.`;
 }
 
+// Keys as presses. The written form is SendKeys' (^ Ctrl, % Alt, + Shift, {ENTER}, {TAB 3}) plus # for the
+// Windows key. Each press is made with its virtual-key code, which does not depend on SendKeys and can hold
+// the Windows key. Text that is not key names (rare: keys are for keys) is null and goes to SendKeys as before.
+const VK = {
+  ENTER: 13, ESC: 27, ESCAPE: 27, TAB: 9, SPACE: 32, BACKSPACE: 8, BS: 8, BKSP: 8, DELETE: 46, DEL: 46, INSERT: 45, INS: 45, HOME: 36, END: 35,
+  PGUP: 33, PGDN: 34, UP: 38, DOWN: 40, LEFT: 37, RIGHT: 39, CAPSLOCK: 20, PRTSC: 44, APPS: 93, LWIN: 91, BREAK: 3, HELP: 47, NUMLOCK: 144, SCROLLLOCK: 145,
+  ADD: 107, SUBTRACT: 109, MULTIPLY: 106, DIVIDE: 111,
+};
+const CHAR_VK = { " ": 32, "-": 189, "=": 187, ",": 188, ".": 190, "/": 191, ";": 186, "'": 222, "[": 219, "]": 221, "\\": 220, "`": 192, "+": 187 };
+const MOD_VK = { "^": 17, "%": 18, "+": 16, "#": 91 };
+function keyPlan(keys) {
+  const plan = [], text = String(keys ?? "");
+  const rule = /([\^%+#]*)(?:\{([^{}]+)\}|([\s\S]))/gy;
+  let at = 0;
+  for (let m; (m = rule.exec(text)); at = rule.lastIndex) {
+    const mods = [...new Set([...m[1]].map((c) => MOD_VK[c]))];
+    let vk, times = 1;
+    if (m[2] !== undefined) {
+      const [, name, count] = /^(.+?)(?: (\d{1,2}))?$/.exec(m[2]) ?? [];
+      if (!name) return null;
+      const up = name.toUpperCase();
+      vk = /^F([1-9]|1\d|2[0-4])$/.test(up) ? 111 + Number(up.slice(1)) : VK[up] ?? (name.length === 1 ? charVk(name, mods) : undefined);
+      times = Math.max(1, Math.min(40, Number(count) || 1));
+    } else if (m[3] === "~") vk = 13;
+    else vk = charVk(m[3], mods);
+    if (vk === undefined) return null;
+    plan.push({ mods, vk, times });
+  }
+  return at === text.length && plan.length ? plan : null;
+}
+/** A letter, a digit or a plain punctuation key as its key code. A capital or a shifted sign is not a bare key: it is text. */
+function charVk(ch, mods) {
+  if (/^[a-z]$/.test(ch)) return ch.toUpperCase().charCodeAt(0);
+  if (/^[A-Z]$/.test(ch)) return mods.length ? ch.charCodeAt(0) : undefined;
+  if (/^[0-9]$/.test(ch)) return ch.charCodeAt(0);
+  if (ch === "+") { if (!mods.includes(16)) mods.push(16); return 187; }
+  return CHAR_VK[ch];
+}
+/** PowerShell that presses the keys: by key code when every one is a known key, through SendKeys otherwise. */
+function pressKeys(keys) {
+  const plan = keyPlan(keys);
+  if (plan) return plan.map((k) => `[W]::Tap([int[]]@(${k.mods.join(",")}),${k.vk},${k.times});`).join("");
+  if (/#/.test(keys)) throw new Error(`The keys "${String(keys).slice(0, 40)}" could not be understood. Name them like ctrl+c, alt+f4, win+d, enter, tab.`);
+  return `[System.Windows.Forms.SendKeys]::SendWait(${q(String(keys).replace(/\{SPACE\}/gi, " "))});`;
+}
+
 /** What a click really landed on, in words for the model, plus the spot (0-1 of the screen) for Sky Cloud's own pointer. */
-function aimed(verb, want, out) {
+function aimed(verb, want, out, strict) {
   const [x, y, how = "point", label = "", more = "", title = "", sw, sh] = String(out).split("\t");
   const named = label && !label.startsWith('""');
+  if (strict && how === "miss") throw new Error(`"${want}" is not at that place any more, so nothing was pressed${named ? ` (${label} is there now)` : ""}.${more ? ` Controls nearby: ${more}.` : ""} Use the newest controls list.`);
   const text = how === "found" ? `${verb} ${label}, found by its name`
     : how === "on" ? (named ? `${verb} ${label}` : verb)
     : how === "miss" ? `${verb} at the spot given, but nothing called "${want}" is there${named ? `; the pointer was on ${label}` : ""}.${more ? ` Controls nearby: ${more}.` : ""} Check the screen: if this was the wrong place, aim again using one of these names`
@@ -671,6 +799,7 @@ function typed(text, keys, out) {
   const flat = (v) => String(v).replace(/\s+/g, " ").trim().toLowerCase();
   const n = String(text).length, after = keys ? `, then pressed ${keys}` : "";
   const where = label && !label.startsWith('""') ? ` into ${label}` : "";
+  if (kind === "unknown") return `typed ${n} chars${after}; Windows did not say which box took them, so check the newest frame`;
   if (kind === "other") return `pasted ${n} chars${after}, but the keyboard was not in a text box${label ? ` (it was on ${label})` : ""}. Check the newest frame: if the text is not there, type again and give the field's x, y and target so it is clicked first`;
   if (val === "?" || val.length >= 3900) return `typed ${n} chars${where}${after}`;
   if (flat(val).includes(flat(text).slice(0, 24))) return `typed ${n} chars${where}${after}; the field shows the text`;
@@ -692,9 +821,10 @@ async function act(a) {
   const glide = Math.max(0, Math.min(800, Math.round(Number(a.glide) || 0)));
   const mouse = async (down, up, n, verb) => {
     if (frac(a.nx) === null || frac(a.ny) === null) { await ps(`${here};Start-Sleep -m 60;[W]::Press(${down},${up},${n})`); return verb; }
-    const want = String(a.target ?? "").slice(0, 160);
-    const out = await ps(`$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};[W]::Glide([int]$t[0],[int]$t[1],${glide});Start-Sleep -m 35;[W]::Press(${down},${up},${n});(@($t)+[W]::Title()+[W]::GetSystemMetrics(0)+[W]::GetSystemMetrics(1)) -join [char]9`);
-    return aimed(verb, want, out);
+    const want = String(a.target ?? "").slice(0, 160), strict = a.strict === true && !!want;
+    const go = `[W]::Glide([int]$t[0],[int]$t[1],${glide});Start-Sleep -m 30;[W]::Press(${down},${up},${n})`;
+    const out = await ps(`$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};${strict ? `if($t[2] -ne 'miss'){${go}}` : go};(@($t)+[W]::Title()+[W]::GetSystemMetrics(0)+[W]::GetSystemMetrics(1)) -join [char]9`);
+    return aimed(verb, want, out, strict);
   };
   switch (a.type) {
     case "click": return mouse(2, 4, 1, "clicked");
@@ -704,23 +834,25 @@ async function act(a) {
       // With a position, the field is clicked first, so the text can only go where it was meant to. The keyboard's
       // place is then checked: a password box is never typed into, and the result says whether the text arrived.
       const text = String(a.text ?? ""), want = String(a.target ?? "").slice(0, 160);
-      const spot = frac(a.nx) !== null && frac(a.ny) !== null;
+      const spot = frac(a.nx) !== null && frac(a.ny) !== null, strict = spot && a.strict === true && !!want;
       const focus = spot
-        ? `$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};[W]::Glide([int]$t[0],[int]$t[1],${glide});Start-Sleep -m 35;[W]::Press(2,4,1);Start-Sleep -m 150;`
+        ? `$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};${strict ? "if($t[2] -eq 'miss'){throw ('SKY-GONE'+[char]9+$t[3]+[char]9+$t[4])};" : ""}[W]::Glide([int]$t[0],[int]$t[1],${glide});Start-Sleep -m 30;[W]::Press(2,4,1);Start-Sleep -m 150;`
         : `[W]::Away(${own});`;
-      const field = "$(if($global:skyU -eq 'ok'){[U]::Field()}else{@('text','','?')})";
-      const clear = a.clear === true ? "if($f[0] -eq 'text'){[System.Windows.Forms.SendKeys]::SendWait('^a');Start-Sleep -m 50};" : "";
-      const then = a.keys ? `Start-Sleep -m 60;[System.Windows.Forms.SendKeys]::SendWait(${q(a.keys)});Start-Sleep -m 60;` : "";
+      const field = "$(if($global:skyU -eq 'ok'){[U]::Field()}else{@('unknown','','?')})";
+      // Select what the box holds so the paste replaces it. Not when the keyboard is plainly somewhere that is no text box.
+      const clear = a.clear === true ? "if($f[0] -ne 'other'){[W]::Tap([int[]]@(17),65,1);Start-Sleep -m 40};" : "";
+      const then = a.keys ? `Start-Sleep -m 60;${pressKeys(a.keys)}Start-Sleep -m 60;` : "";
       let out;
       try {
-        out = await ps(`${focus}$f=${field};if($f[0] -eq 'secret'){throw 'SKY-SECRET'};${clear}Set-Clipboard -Value ${q(text)};Start-Sleep -m 60;[System.Windows.Forms.SendKeys]::SendWait('^v');Start-Sleep -m 110;$g=${field};${then}(@($g)+[W]::Title()) -join [char]9`);
+        out = await ps(`${focus}$f=${field};if($f[0] -eq 'secret'){throw 'SKY-SECRET'};${clear}Set-Clipboard -Value ${q(text)};Start-Sleep -m 40;[W]::Tap([int[]]@(17),86,1);Start-Sleep -m 110;$g=${field};${then}(@($g)+[W]::Title()) -join [char]9`);
       } catch (e) {
         if (/SKY-SECRET/.test(e.message)) throw new Error("The keyboard is in a password box, so nothing was typed. Passwords and codes are typed by the user: ask them to type it, then carry on.");
+        if (/SKY-GONE/.test(e.message)) { const [, label = "", more = ""] = e.message.split("\t"); throw new Error(`"${want}" is not at that place any more, so nothing was typed${label && !label.startsWith('""') ? ` (${label} is there now)` : ""}.${more ? ` Controls nearby: ${more}.` : ""} Use the newest controls list.`); }
         throw e;
       }
       return front(typed(text, a.keys, out), String(out).split("\t")[3]);
     }
-    case "key": return front(`pressed ${a.keys}`, await ps(`[W]::Away(${own});[System.Windows.Forms.SendKeys]::SendWait(${q(a.keys)});Start-Sleep -m 60;[W]::Title()`));
+    case "key": return front(`pressed ${a.keys}`, await ps(`[W]::Away(${own});${pressKeys(String(a.keys ?? ""))}Start-Sleep -m 60;[W]::Title()`));
     case "move": await ps(here); return "moved";
     case "drag": {
       const X2 = Math.round((a.x2 ?? 0) * scale), Y2 = Math.round((a.y2 ?? 0) * scale);
@@ -731,17 +863,22 @@ async function act(a) {
       return "dragged";
     }
     case "scroll": {
-      // The pointer travels to where it scrolls, like every other move it makes.
-      const spot = frac(a.nx) !== null && frac(a.ny) !== null ? `[W]::GlideTo(${frac(a.nx)},${frac(a.ny)},140)` : a.x || a.y ? `[void][W]::SetCursorPos(${X},${Y})` : "[W]::Go(0.5,0.5)";
-      await ps(`${spot};Start-Sleep -m 40;[W]::Wheel(${Math.max(-20, Math.min(20, Math.round(a.amount ?? 3)))})`);
-      return "scrolled";
+      // The wheel turns whatever is under the pointer. With no place given that is the middle of the window in
+      // front, not the middle of the screen, which may be another app or nothing that scrolls.
+      const n = Math.max(-20, Math.min(20, Math.round(a.amount ?? 3))) || 3;
+      const spot = frac(a.nx) !== null && frac(a.ny) !== null ? `[W]::GlideTo(${frac(a.nx)},${frac(a.ny)},${Math.max(glide, 120)})`
+        : a.x || a.y ? `[void][W]::SetCursorPos(${X},${Y})` : `$m=[W]::Mid([W]::Front(${own}));[W]::Glide($m[0],$m[1],120)`;
+      // A long way is turned a few notches at a time, the way a hand turns a wheel: apps that scroll smoothly drop one huge turn.
+      const turns = []; for (let left = Math.abs(n); left > 0; left -= 3) turns.push(`[W]::Wheel(${Math.sign(n) * Math.min(3, left)})`);
+      await ps(`${spot};Start-Sleep -m 40;${turns.join(";Start-Sleep -m 35;")}`);
+      return `scrolled ${n > 0 ? "down" : "up"} ${Math.abs(n)} notch${Math.abs(n) === 1 ? "" : "es"}`;
     }
     case "open_url": {
       // A web address, or a link that opens an app at the right place (a chat, a new email, a settings page).
       if (!LINK.test(String(a.url))) throw new Error("Only web addresses and app links can be opened");
-      if (/^https?:/i.test(a.url)) { await ps(`$b=[W]::Wins();Start-Process ${q(a.url)};[void][W]::Fresh($b,8)`); return `opened ${a.url}`; }
+      if (/^https?:/i.test(a.url)) { const title = await ps(`$b=[W]::Wins();$g=[W]::Fg();Start-Process ${q(a.url)};[void][W]::Fresh($b,$g,${own},10);[W]::Title()`); return front(`opened ${a.url}`, title); }
       const scheme = String(a.url).split(":")[0].toLowerCase();
-      const title = await ps(`$b=[W]::Wins();try{Start-Process ${q(a.url)}}catch{throw 'No app on this computer opens ${scheme} links. Open the app by name instead.'};[void][W]::Fresh($b,12);[W]::Title()`);
+      const title = await ps(`$b=[W]::Wins();$g=[W]::Fg();try{Start-Process ${q(a.url)}}catch{throw 'No app on this computer opens ${scheme} links. Open the app by name instead.'};[void][W]::Fresh($b,$g,${own},12);[W]::Title()`);
       return front(`opened the ${scheme} link`, title);
     }
     case "open_app": {
@@ -752,8 +889,13 @@ async function act(a) {
         : FOLDERS[name] ? `Start-Process explorer.exe ('"'+[Environment]::GetFolderPath(${q(FOLDERS[name])})+'"')`
         : EXPLORER.test(name) ? "Start-Process explorer.exe"
         : `$n=${q(app)};try{Start-Process -FilePath $n}catch{$e=[System.Management.Automation.WildcardPattern]::Escape($n);$all=Get-StartApps;$m=$all|Where-Object{$_.Name -eq $n}|Select-Object -First 1;if(-not $m){$m=$all|Where-Object{$_.Name -like ($e+'*')}|Sort-Object {$_.Name.Length}|Select-Object -First 1};if(-not $m){$m=$all|Where-Object{$_.Name -like ('*'+$e+'*')}|Sort-Object {$_.Name.Length}|Select-Object -First 1};if($m){Start-Process ('shell:AppsFolder\\'+$m.AppID)}else{throw ('No app called '+$n+' was found on this computer.')}}`;
-      const [shown, title = ""] = (await ps(`$b=[W]::Wins();${start};$f=[W]::Fresh($b,16);$(if($f){'window'}else{'none'})+[char]9+[W]::Title()`)).split("\t");
-      return shown === "window" ? `opened ${app}; its window is in front: "${title.slice(0, 120)}"` : `started ${app}; no new window appeared yet, check the screen`;
+      // An app that is already open opens no new window: it comes to the front instead. If nothing at all was
+      // seen, a window with the app's name in its title is brought forward.
+      const named = /^[\p{L}\p{N} ._+&'()-]{2,60}$/u.test(app) && !FOLDERS[name] && !EXPLORER.test(name) && name !== "downloads";
+      const [shown, title = ""] = (await ps(`$b=[W]::Wins();$g=[W]::Fg();${start};$f=[W]::Fresh($b,$g,${own},14);${named ? `if($f -eq 0){$h=[W]::Find(${q(app.replace(/\.exe$/i, ""))},${own});if($h -ne 0 -and [W]::Focus([IntPtr]$h)){$f=1}};` : ""}[string]$f+[char]9+[W]::Title()`)).split("\t");
+      return shown === "2" ? `opened ${app}; its window is in front: "${title.slice(0, 120)}"`
+        : shown === "1" ? `${app} was already open; its window is in front: "${title.slice(0, 120)}"`
+        : `started ${app}; no window of it was seen yet (in front: "${title.slice(0, 80)}"). Look before going on`;
     }
     case "list_files": { const d = inside(a.path); const items = await fs.readdir(d, { withFileTypes: true }); return items.slice(0, 300).map((i) => (i.isDirectory() ? "[dir] " : "") + i.name).join("\n"); }
     case "make_folder": await fs.mkdir(inside(a.path), { recursive: true }); return `created ${a.path}`;
@@ -761,12 +903,12 @@ async function act(a) {
     case "read_text": return (await fs.readFile(inside(a.path), "utf8")).slice(0, 20000);
     case "write_text": await fs.writeFile(inside(a.path), String(a.text ?? "")); return `wrote ${a.path}`;
     // The controls on the screen right now, by name and position. Nothing is touched.
-    case "look": return ps(`$h=[W]::Front(${own});if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,48)}else{''}`, 8000);
+    case "look": return ps(`$h=[W]::Front(${own});if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,60)}else{''}`, 8000);
     // The words in the window in front, read from Windows. Nothing is touched.
     case "read": return ps(`$h=[W]::Front(${own});if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Read($h,3000)}else{''}`, 12000);
     // For the app itself after each step: which window is in front, whether it is a dialog box, and its controls.
     case "scan": {
-      const out = await ps(`$h=[W]::Front(${own});[W]::Info($h)+[char]9+$(if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,48)}else{''})`, 8000);
+      const out = await ps(`$h=[W]::Front(${own});[W]::Info($h)+[char]9+$(if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,60)}else{''})`, 8000);
       const [title = "", kind = "", controls = ""] = String(out).split("\t");
       return { result: controls, front: title, dialog: kind === "dialog" };
     }

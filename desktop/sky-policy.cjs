@@ -13,7 +13,7 @@ const PER_MINUTE = 120;
 
 const SECRET_FIELD = /pass ?(word|code|phrase)|\botp\b|one[- ]?time|\bpin\b(?! ?code)|\bmpin\b|\bcvv\b|\bcvc\b|security code|verification code|card (number|no)|\b2fa\b|secret key|recovery (code|phrase)|seed phrase|పాస్\s?వర్డ్|ఓటీపీ|पासवर्ड|ओटीपी/i;
 const RISKY_TARGET = /\b(send|post|publish|tweet|reply all|pay(ment)?|buy|purchase|place (the |my )?order|order now|check ?out|delete|erase|format|factory reset|uninstall|install|transfer|withdraw|donate|subscribe|book now|grant|authori[sz]e|empty (the )?(trash|recycle bin))\b|పంపు|పంపించ|చెల్లించ|తొలగించ|भेज|भुगतान|हटा/i;
-const RISKY_KEYS = /\+\{DEL(ETE)?\}|#r|\{LWIN\}/i;
+const RISKY_KEYS = /\+\{DEL(ETE)?\}|#[\^%+]*[rx]|\{LWIN\}/i;
 /** Risks the model may declare that make a step wait for the user. It can only add to the rules, never remove one. */
 const REVIEW_RISKS = ["send", "delete", "pay", "install", "account"];
 const RISKS = ["none", "send", "delete", "pay", "credential", "submit", "install", "account"];
@@ -121,7 +121,8 @@ function judge(a) {
   const refuse = (code, why) => ({ level: "refuse", code, why });
   const review = (why) => ({ level: "review", code: "risk", why });
   if (!a || typeof a !== "object" || typeof a.type !== "string") return refuse("invalid", "That is not an action.");
-  const label = plain(a.target || a.about || "");
+  // Every word the step is described by: the control's own name and what the model said the step was about.
+  const label = plain(`${a.target || ""} ${a.about || ""}`);
   if (a.risk === "credential") return refuse("credential", "Passwords, codes, PINs and card numbers are typed by the user only.");
   if (a.type === "type" && (SECRET_FIELD.test(label) || looksLikeCard(a.text))) return refuse("credential", "Passwords, codes, PINs and card numbers are typed by the user only.");
   let command = null;

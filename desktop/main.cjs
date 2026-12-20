@@ -27,6 +27,31 @@ let barReady = false, overlaySolid = false, busy = false, quietUntil = 0, watch 
 // The app's own gate: approvals the user gave on the card, how many steps a minute, and the card being shown.
 const grants = new policy.Grants(), rate = new policy.RateGate();
 let pendingReview = null, reviewSeq = 0, lastInk = null, lastSeen = "";
+// While Sky Cloud is pressing something, its own layer lets everything through: a drawing or note under the
+// pointer must never take the click that was meant for the app beneath it.
+let layerLocked = false, followTimer = null;
+function lockLayer(on) {
+  layerLocked = on;
+  if (!alive(overlay)) return;
+  try {
+    if (on) { overlaySolid = false; overlay.setIgnoreMouseEvents(true); }
+    else if (!overlaySolid) overlay.setIgnoreMouseEvents(true, { forward: true });
+  } catch { /* the layer is optional */ }
+}
+/** Sky Cloud's pointer on the layer rides on the real pointer while a step is moving it. */
+function followPointer(on) {
+  clearInterval(followTimer); followTimer = null;
+  if (!on) return;
+  const tick = () => {
+    if (!alive(overlay) || !overlay.isVisible()) return;
+    try {
+      const p = screen.getCursorScreenPoint(), b = screen.getPrimaryDisplay().bounds;
+      overlay.webContents.send("cursor", { x: num((p.x - b.x) / b.width), y: num((p.y - b.y) / b.height) });
+    } catch { /* the layer is optional */ }
+  };
+  tick();
+  followTimer = setInterval(tick, 16);
+}
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return {}; } };
 const sky = { consent: false, shortcut: SHORTCUTS[0], ...readJson(SKY_CFG) };
@@ -40,7 +65,7 @@ const fromSite = (e) => { try { return new URL(e.senderFrame.url).origin === ORI
 const fromBar = (e) => alive(bar) && e.sender === bar.webContents && fromSite(e);
 const fromOverlay = (e) => alive(overlay) && e.sender === overlay.webContents;
 const tellBar = (event) => { if (alive(bar)) bar.webContents.send("sky:event", event); };
-const info = () => ({ version: 7, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
+const info = () => ({ version: 8, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
 
 // The helper that moves the mouse and types. The app owns it and talks to it directly, so there is
 // no pairing to lose; if it ever stops, it is started again.
@@ -261,7 +286,7 @@ async function carryOut(a) {
     const own = [handle(bar), handle(overlay)].filter((h) => h > 0);
     // What can be pressed on the screen right now, read from Windows by name. Nothing is touched.
     // Also which window is in front and whether it is a dialog box, so a popup that appeared is named, not guessed.
-    const scan = async (ms) => { const r = await askCompanion({ op: "act", action: { type: "scan" }, own }, ms); return r.ok ? { seen: text(r.result, 1800), front: text(r.front, 160), dialog: r.dialog === true } : { seen: "", front: "", dialog: false }; };
+    const scan = async (ms) => { const r = await askCompanion({ op: "act", action: { type: "scan" }, own }, ms); return r.ok ? { seen: text(r.result, 2600), front: text(r.front, 160), dialog: r.dialog === true } : { seen: "", front: "", dialog: false }; };
     // Did the screen's controls change since they were last read? That is the evidence a step did something.
     const sawChange = (s) => { const changed = !!s.seen && s.seen !== lastSeen; if (s.seen) lastSeen = s.seen; return changed; };
     if (a.type === "look") { const s = await scan(9000); if (s.front) lastFront = s.front; sawChange(s); return { ok: true, result: s.seen, settled: true }; }
@@ -297,6 +322,9 @@ async function carryOut(a) {
     quietUntil = Date.now() + 8000;
     if (esc) escOff();
     if (through) bar.setIgnoreMouseEvents(true);
+    // Steps that move the pointer: the layer is see-through to the mouse and its pointer follows the real one.
+    const moves = a.type === "click" || a.type === "double_click" || a.type === "right_click" || a.type === "drag" || a.type === "scroll" || (a.type === "type" && typeof a.nx === "number");
+    if (moves) { lockLayer(true); followPointer(true); }
     try {
       const r = await askCompanion({ op: "act", action: a, own }, 30000);
       if (!r.ok) return { ok: false, error: text(r.error, 300) };
@@ -305,6 +333,7 @@ async function carryOut(a) {
       done = { ok: true, result: text(r.result, 600), ...at, settled: true };
     } finally {
       quietUntil = Date.now() + 250;
+      if (moves) { followPointer(false); lockLayer(false); }
       if (through && alive(bar)) bar.setIgnoreMouseEvents(false);
       if (esc && busy) escOn();
     }
@@ -318,7 +347,10 @@ async function carryOut(a) {
     if (s.front && lastFront && s.front !== lastFront && !opened) done.result = text(`${done.result}; ${s.dialog ? "a dialog box" : "a different window"} is now in front: "${s.front}" (before: "${lastFront}")`, 900);
     else if (s.dialog) done.result = text(`${done.result}; a dialog box is in front: "${s.front}"`, 900);
     if (s.front) lastFront = s.front;
-    return s.seen ? { ...done, seen: s.seen, changed: sawChange(s) } : done;
+    const changed = s.seen ? sawChange(s) : undefined;
+    // Scrolling that moved nothing is said so: the pointer was not over something that scrolls.
+    if (a.type === "scroll" && changed === false) done.result = text(`${done.result}, but the controls on the screen did not move. Check the newest frame: if the picture did not move either, the pointer was not over something that scrolls, or it is already at the ${a.amount < 0 ? "top" : "end"}. Aim inside the list or page itself (its mark, or x and y), or click in it and press pagedown or pageup`, 900);
+    return s.seen ? { ...done, seen: s.seen, changed } : done;
 }
 
 function wireIpc() {
@@ -369,7 +401,7 @@ function wireIpc() {
   ipcMain.on("sky:busy", (e, on) => { if (fromBar(e)) setBusy(on === true); });
   ipcMain.on("sky:acting", (e, ms) => { if (fromBar(e)) quietUntil = Date.now() + Math.min(5000, Math.max(0, Number(ms) || 0)); });
   ipcMain.on("overlay:hit", (e, on) => {
-    if (!fromOverlay(e) || on === overlaySolid) return;
+    if (!fromOverlay(e) || layerLocked || on === overlaySolid) return;
     overlaySolid = on === true;
     if (overlaySolid) overlay.setIgnoreMouseEvents(false); else overlay.setIgnoreMouseEvents(true, { forward: true });
   });

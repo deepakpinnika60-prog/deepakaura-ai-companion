@@ -74,6 +74,105 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+describe("steps are aimed at numbered controls, read from Windows, not at places judged from the picture", () => {
+  const CHATS = '"Search or start a new chat" box 120,90; "New chat" button 250,60; "Amma" item 130,160; "Ravi" item 130,220; "Ravi" item 130,280; "" box 600,950; "Send" button 960,950';
+  it("numbers the controls in every result and sends a numbered click to that control's own place and name", async () => {
+    const desk = makeDesk(8);
+    const { step } = await open(desk);
+    onAct = (a) => (a.type === "look" ? { ok: true, result: CHATS, settled: true } : { ok: true, result: `did ${a.type}`, seen: CHATS, changed: true, settled: true });
+    const looked = await step({ action: "look" });
+    expect(looked["controls"]).toBe('1 "Search or start a new chat" box 120,90; 2 "New chat" button 250,60; 3 "Amma" item 130,160; 4 "Ravi" item 130,220; 5 "Ravi" item 130,280; 6 "" box 600,950; 7 "Send" button 960,950');
+    // "The first chat" is the first item, whatever the model calls it: the click carries Windows' own name for it.
+    // A place given as well (here: the search box's) loses to the number.
+    for (const said of ["first chat", "chat"]) {
+      const r = await step({ action: "click", mark: 3, target: said, x: 120, y: 90 });
+      expect(r, said).toMatchObject({ result: "done" });
+      expect(desk.acts.at(-1), said).toMatchObject({ type: "click", nx: 0.13, ny: 0.16, target: "Amma", strict: true });
+    }
+    // The same click a third time is still stopped, numbered or not.
+    expect(String((await step({ action: "click", mark: 3, target: "" }))["reason"])).toMatch(/same action was already tried/);
+    // The second of two controls with the same name is its own number.
+    await step({ action: "double_click", mark: 5 });
+    expect(desk.acts.at(-1)).toMatchObject({ type: "double_click", nx: 0.13, ny: 0.28, target: "Ravi", strict: true });
+    // A box with no name can still be typed into; there is no name to check, so the place alone is used.
+    await step({ action: "type", mark: 6, text: "hello amma", target: "message box" });
+    const typed = desk.acts.at(-1)!;
+    expect(typed).toMatchObject({ type: "type", nx: 0.6, ny: 0.95, text: "hello amma", target: "message box" });
+    expect(typed.strict).toBeUndefined();
+    // Scrolling goes to the place of something inside the list.
+    await step({ action: "scroll", mark: 4, amount: 500 });
+    expect(desk.acts.at(-1)).toMatchObject({ type: "scroll", nx: 0.13, ny: 0.22, amount: 5 });
+  });
+  it("keeps a control's number while it stays on the screen, and never gives a number to a different control", async () => {
+    const desk = makeDesk(8);
+    const { step } = await open(desk);
+    onAct = () => ({ ok: true, result: "did", seen: CHATS, changed: true, settled: true });
+    await step({ action: "key", keys: "esc" });
+    // The list moved on: Amma is gone, a new chat is at the top, Send has moved.
+    onAct = () => ({ ok: true, result: "did", seen: '"Search or start a new chat" box 120,90; "Sita" item 130,160; "Ravi" item 130,220; "Send" button 900,900', changed: true, settled: true });
+    const after = await step({ action: "key", keys: "esc" });
+    expect(after["controls"]).toBe('1 "Search or start a new chat" box 120,90; 8 "Sita" item 130,160; 4 "Ravi" item 130,220; 7 "Send" button 900,900');
+    const sent = desk.acts.length;
+    // Amma's old number means Amma or nothing: it is not quietly pointed at whoever is in that place now.
+    const gone = await step({ action: "click", mark: 3 });
+    expect(gone).toMatchObject({ result: "refused" });
+    expect(String(gone["reason"])).toMatch(/no longer on the screen/);
+    expect(gone["controls"]).toBe(after["controls"]);
+    const never = await step({ action: "click", mark: 77 });
+    expect(String(never["reason"])).toMatch(/There is no control 77/);
+    expect(desk.acts).toHaveLength(sent);
+    // A number that is still there goes to where that control is now.
+    await step({ action: "click", mark: 7 });
+    expect(desk.acts.at(-1)).toMatchObject({ nx: 0.9, ny: 0.9, target: "Send", strict: true });
+  });
+  it("asks for the list first when a number is used before any list was read", async () => {
+    const desk = makeDesk(8);
+    const { step } = await open(desk);
+    const r = await step({ action: "click", mark: 2 });
+    expect(r).toMatchObject({ result: "refused" });
+    expect(String(r["reason"])).toMatch(/action look first/);
+    expect(desk.acts).toHaveLength(0);
+  });
+  it("settles every number in a call before its first step changes the screen", async () => {
+    const desk = makeDesk(8);
+    const { step } = await open(desk);
+    onAct = () => ({ ok: true, result: "did", seen: CHATS, changed: true, settled: true });
+    await step({ action: "key", keys: "esc" });
+    // The first step changes the list; the later steps still mean the controls the model chose.
+    onAct = () => ({ ok: true, result: "did", seen: '"Other" item 130,160', changed: true, settled: true });
+    const r = await step({ action: "click", mark: 3, then: [{ action: "type", mark: 6, text: "hi", target: "", risk: "none" }, { action: "click", mark: 7, target: "", risk: "none" }] });
+    expect(r).toMatchObject({ result: "done" });
+    expect(desk.acts.slice(-3).map((a) => [a.type, a.nx, a.ny, a.target ?? ""])).toEqual([["click", 0.13, 0.16, "Amma"], ["type", 0.6, 0.95, ""], ["click", 0.96, 0.95, "Send"]]);
+    // One bad number anywhere in the call and nothing of it is done.
+    const sent = desk.acts.length;
+    expect(await step({ action: "click", mark: 9, then: [{ action: "click", mark: 999, target: "", risk: "none" }] })).toMatchObject({ result: "refused" });
+    expect(desk.acts).toHaveLength(sent);
+  });
+  it("judges a numbered step by the control's own name as well as the model's words for it", async () => {
+    const desk = makeDesk(8);
+    const { step } = await open(desk);
+    onAct = () => ({ ok: true, result: "did", seen: CHATS, changed: true, settled: true });
+    await step({ action: "key", keys: "esc" });
+    onReview = async () => ({ ok: false, error: "declined" });
+    // The model calls it "the arrow"; Windows calls it Send. Sending is reviewed either way.
+    expect(await step({ action: "click", mark: 7, target: "the arrow" })).toMatchObject({ result: "declined" });
+    expect(desk.reviews.at(-1)).toMatchObject({ type: "click", target: "Send", strict: true, about: "Send the arrow" });
+  });
+  it("still works with the list an older app sends, and keeps Windows-key shortcuts for the app that can press them", async () => {
+    const desk = makeDesk(7);
+    const { step } = await open(desk);
+    onAct = () => ({ ok: true, result: "did", seen: '"File" 99,154; "Edit" 130,154', changed: true, settled: true });
+    const r = await step({ action: "key", keys: "Ctrl + S" });
+    expect(r["controls"]).toBe('1 "File" 99,154; 2 "Edit" 130,154');
+    expect(desk.acts.at(-1)).toMatchObject({ type: "key", keys: "^s" });
+    await step({ action: "click", mark: 2 });
+    expect(desk.acts.at(-1)).toMatchObject({ type: "click", nx: 0.13, ny: 0.154, target: "Edit" });
+    const win = await step({ action: "key", keys: "win+d" });
+    expect(win).toMatchObject({ result: "failed" });
+    expect(String(win["reason"])).toMatch(/newer AURA app/);
+  });
+});
+
 describe("every step is recorded as asked, accepted, done or checked", () => {
   it("reports a step as verified only when looking again showed a change", async () => {
     const desk = makeDesk();

@@ -23,7 +23,7 @@ const SECRET_FIELD = /pass ?(word|code|phrase)|\botp\b|one[- ]?time|\bpin\b(?! ?
  */
 const RISKY_TARGET = /\b(send|post|publish|tweet|reply all|pay(ment)?|buy|purchase|place (the |my )?order|order now|check ?out|delete|erase|format|factory reset|uninstall|install|transfer|withdraw|donate|subscribe|book now|grant|authori[sz]e|empty (the )?(trash|recycle bin))\b|పంపు|పంపించ|చెల్లించ|తొలగించ|भेज|भुगतान|हटा/i;
 /** Key presses that delete for good or open the Run box. Closing a window or a tab is an ordinary step. */
-const RISKY_KEYS = /\+\{DEL(ETE)?\}|#r|\{LWIN\}/i;
+const RISKY_KEYS = /\+\{DEL(ETE)?\}|#[\^%+]*[rx]|\{LWIN\}/i;
 /** What the model may flag for review. A plain form or search it calls "submit" is an ordinary step. */
 const REVIEW_RISKS: SkyRisk[] = ["send", "delete", "pay", "install", "account"];
 
@@ -141,10 +141,13 @@ export function looksLikeCard(text: string): boolean {
   return sum % 10 === 0;
 }
 
+/** Every word the step is described by: the control's own name and, when a numbered control was chosen, the model's words too. */
+const words = (a: SkyAction) => plain(a.about ? `${a.target} ${a.about}` : a.target);
+
 export function touchesSecret(a: SkyAction): boolean {
   if (a.risk === "credential") return true;
   if (a.action !== "type") return false;
-  return SECRET_FIELD.test(plain(a.target)) || looksLikeCard(a.text ?? "");
+  return SECRET_FIELD.test(words(a)) || looksLikeCard(a.text ?? "");
 }
 
 export function isRisky(a: SkyAction): boolean {
@@ -161,7 +164,7 @@ export function isRisky(a: SkyAction): boolean {
   // The laptop's own tools are judged by what they do, not by words in their description.
   if (a.action === "files" || a.action === "clip" || a.action === "window" || a.action === "zoom") return false;
   if (a.action === "open_url" || a.action === "wait" || a.action === "scroll" || a.action === "look" || a.action === "read") return false;
-  return RISKY_TARGET.test(plain(a.target));
+  return RISKY_TARGET.test(words(a));
 }
 
 /** Identity of an action for loop detection: same kind, same place (2% cells), same payload. */
@@ -171,7 +174,7 @@ export function actionKey(a: SkyAction): string {
 }
 
 function invalid(a: SkyAction): string | null {
-  if (isPointerAction(a.action) && (a.x === undefined || a.y === undefined)) return "That action needs a position on the screen.";
+  if (isPointerAction(a.action) && (a.x === undefined || a.y === undefined)) return "That action needs a place: the number of a control from the newest controls list in mark, or x and y for something that is not in the list.";
   if (a.action === "drag" && (a.x2 === undefined || a.y2 === undefined)) return "A drag needs a start and an end.";
   if (a.action === "type" && !a.text) return "There is no text to type.";
   if (a.action === "key" && !a.keys) return "There is no key to press.";

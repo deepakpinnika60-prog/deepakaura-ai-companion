@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 type Handler = (e: unknown, ...args: unknown[]) => unknown;
-type Win = { opts: Record<string, unknown>; sent: [string, unknown][]; webContents: { send: (c: string, v: unknown) => void } };
+type Win = { opts: Record<string, unknown>; sent: [string, unknown][]; ignores: unknown[][]; webContents: { send: (c: string, v: unknown) => void } };
 const handles = new Map<string, Handler>(), listeners = new Map<string, Handler>(), wins: Win[] = [], appOn = new Map<string, () => void>();
 const shortcuts = new Map<string, () => void>();
 const SITE = "https://sky.test";
@@ -21,7 +21,8 @@ function fakeElectron() {
       send: (c: string, v: unknown) => { this.sent.push([c, v]); }, on() {}, once() {}, setWindowOpenHandler() {}, isLoading: () => false, mainFrame: {},
     };
     constructor(opts: Record<string, unknown>) { this.opts = opts; wins.push(this as unknown as Win); }
-    setIgnoreMouseEvents() {} setAlwaysOnTop() {} setContentProtection() {} setVisibleOnAllWorkspaces() {} loadFile() {} loadURL() {} on() {}
+    ignores: unknown[][] = [];
+    setIgnoreMouseEvents(...a: unknown[]) { this.ignores.push(a); } setAlwaysOnTop() {} setContentProtection() {} setVisibleOnAllWorkspaces() {} loadFile() {} loadURL() {} on() {}
     show() { this.shown = true; } showInactive() { this.shown = true; } hide() { this.shown = false; } focus() {} close() {} destroy() {} restore() {}
     isDestroyed() { return false; } isVisible() { return this.shown; } isMinimized() { return false; }
     getBounds() { return { x: 600, y: 10, width: 620, height: 64 }; } setBounds() {} getPosition() { return [600, 10]; }
@@ -49,7 +50,10 @@ process.on("message", (m) => {
   if (a.type === "scan") return reply({ ok: true, result: '"Save" 100,' + (a.type && log.length), front: "Notes", dialog: false });
   if (a.type === "log") return reply({ ok: true, result: JSON.stringify(log) });
   if (a.type === "files" && a.op === "info") return made.has(a.path) ? reply({ ok: true, result: a.path + ": a file of 9 B" }) : reply({ ok: false, error: a.path + " was not found" });
+  // A wheel turned at the top of a list moves nothing: the list of controls stays as it was.
+  if (a.type === "scroll" && a.amount < 0) return reply({ ok: true, result: "scrolled up " + (-a.amount) + " notches" });
   log.push(a.type + (a.op ? ":" + a.op : "") + (a.cmd ? " " + a.cmd : ""));
+  if (a.target === "Slow") return setTimeout(() => reply({ ok: true, result: "did " + a.type }), 150);
   if (a.type === "files" && (a.op === "write" || a.op === "mkdir")) { if (a.path !== "Desktop/ghost.txt") made.add(a.path); return reply({ ok: true, result: "made " + a.path }); }
   if (a.type === "files" && a.op === "delete") { made.delete(a.path); return reply({ ok: true, result: "moved to the Recycle Bin" }); }
   if (a.type === "run") return reply({ ok: true, result: "exit code 0\\nran " + a.cmd });
@@ -74,7 +78,7 @@ const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), "sky-app-"));
   home = mkdtempSync(path.join(tmpdir(), "sky-home-"));
-  for (const f of ["main.cjs", "sky-act.cjs", "sky-policy.cjs"]) cpSync(path.resolve("desktop", f), path.join(dir, f));
+  for (const f of ["main.cjs", "sky-act.cjs", "sky-keys.cjs", "sky-policy.cjs"]) cpSync(path.resolve("desktop", f), path.join(dir, f));
   writeFileSync(path.join(dir, "aura-companion.mjs"), HELPER);
   mkdirSync(path.join(home, ".aura-companion"), { recursive: true });
   writeFileSync(path.join(home, ".aura-companion", "config.json"), JSON.stringify({ token: "t" }));
@@ -179,6 +183,49 @@ describe("the AURA app's own gate (Electron and the Windows helper are stand-ins
     expect(card()?.text).toContain("del d.txt");
     clickCard(false);
     expect(await asked).toEqual({ ok: false, error: "declined" });
+  });
+  it("lets a click through its own layer, and has the layer's pointer ride on the real one", async () => {
+    // Something is drawn on the screen and the user's mouse is over its ×, so the layer is taking clicks.
+    listeners.get("sky:ink")!(fromBar(), { marks: [{ id: "m1", kind: "point", x: 0.3, y: 0.3, tone: "guide", ttl: 5000 }], notes: [], cursor: { x: 0.2, y: 0.2, ms: 100 }, click: 0, glow: true });
+    await tick();
+    const layer = overlay();
+    const hit = (on: boolean) => listeners.get("overlay:hit")!({ sender: layer.webContents }, on);
+    hit(true);
+    expect(layer.ignores.at(-1)).toEqual([false]);
+    const cursors = () => layer.sent.filter(([c]) => c === "cursor");
+    const before = cursors().length, calls = layer.ignores.length;
+    // A click aimed at that very spot: while it is carried out the layer takes nothing, whatever the pointer passes over.
+    const running = actOnBar({ type: "click", nx: 0.3, ny: 0.3, target: "Slow" });
+    await tick(60);
+    expect(layer.ignores.slice(calls)).toEqual([[true]]);
+    hit(true);
+    expect(layer.ignores.slice(calls)).toEqual([[true]]);
+    expect(await running).toMatchObject({ ok: true, result: expect.stringContaining("did click") });
+    // Afterwards it is back to passing the mouse through while still hearing it move.
+    expect(layer.ignores.slice(calls)).toEqual([[true], [true, { forward: true }]]);
+    // Meanwhile the layer was told where the real pointer was, many times over, as a place on the screen.
+    expect(cursors().length - before).toBeGreaterThan(3);
+    expect(cursors().at(-1)![1]).toEqual({ x: 5 / 1920, y: 5 / 1080 });
+    const settled = cursors().length;
+    await tick(60);
+    expect(cursors().length).toBe(settled);
+    // A step that moves no pointer leaves the layer alone.
+    const quiet = layer.ignores.length;
+    await actOnBar({ type: "key", keys: "ctrl+s" });
+    expect(layer.ignores.length).toBe(quiet);
+    expect(cursors().length).toBe(settled);
+  });
+  it("says so when scrolling moved nothing, and says nothing of the kind when it did", async () => {
+    const down = await actOnBar({ type: "scroll", amount: 3, nx: 0.5, ny: 0.5 });
+    expect(down).toMatchObject({ ok: true, changed: true });
+    expect(String(down["result"])).not.toMatch(/did not move/);
+    const up = await actOnBar({ type: "scroll", amount: -300 });
+    expect(up).toMatchObject({ ok: true, changed: false });
+    expect(String(up["result"])).toMatch(/^scrolled up 3 notches, but the controls on the screen did not move[^]*already at the top/);
+  });
+  it("reads keys in one written form, so a risky press is caught however it was said", async () => {
+    for (const keys of ["shift+delete", "Shift + Del", "+{DELETE}", "win+r", "Win + R", "#r", "win+x"]) expect(await actOnBar({ type: "key", keys }), keys).toMatchObject({ ok: false, error: "approval" });
+    for (const keys of ["ctrl+c", "Ctrl + V", "enter", "alt+left", "win+d", "win", "pagedown", "^a", "{F5}"]) expect(await actOnBar({ type: "key", keys }), keys).toMatchObject({ ok: true });
   });
   it("looks again after a file job and says whether the file is really there", async () => {
     expect(await actOnBar({ type: "files", op: "write", path: "Desktop/note.txt", text: "body text" })).toMatchObject({ ok: true, verified: true, check: "Desktop/note.txt: a file of 9 B" });

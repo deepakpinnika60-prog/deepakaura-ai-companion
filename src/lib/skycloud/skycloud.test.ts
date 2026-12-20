@@ -63,7 +63,9 @@ describe("Sky Cloud tool contract", () => {
     // Doing exactly what was asked, landing on the named control and not talking between steps are rules, not hopes.
     expect(acting).toMatch(/UNDERSTAND, THEN DO EXACTLY THAT[^]*never a similar app, a different file, or an extra step/);
     expect(acting).toMatch(/ask one question of a few words instead of guessing/);
-    expect(acting).toMatch(/AIM BY NAME[^]*exactly as it is written on the screen/);
+    expect(acting).toMatch(/AIM BY NUMBER, NOT BY EYE[^]*give its number in mark and leave x and y out/);
+    // The two rules that used to pull against each other are one rule now.
+    expect(acting).not.toMatch(/ONE action per act call/);
     expect(acting).toMatch(/BE QUICK[^]*do not speak between actions/);
     const guided = buildSkyInstruction({ userName: "", memories: [], customInstructions: "", drive: false });
     expect(guided).not.toContain("DO IT YOURSELF BY DEFAULT");
@@ -295,7 +297,21 @@ describe("what the desktop app lets the bar ask of the laptop", () => {
     expect(cleanAction({ type: "type", text: "notepad", keys: "{ENTER}", target: "x" })).toEqual({ type: "type", text: "notepad", keys: "{ENTER}" });
     expect(cleanAction({ type: "click", nx: 0.5, ny: 0.5, target: " Save\n" })).toEqual({ type: "click", nx: 0.5, ny: 0.5, target: "Save" });
     expect(cleanAction({ type: "key", keys: "^a", target: "x" })).toEqual({ type: "key", keys: "^a" });
-    expect(cleanAction({ type: "scroll", amount: 99 })).toEqual({ type: "scroll", amount: 20 });
+    // Scrolling is counted in notches; a figure too big to be notches was meant as pixels.
+    expect(cleanAction({ type: "scroll", amount: 20 })).toEqual({ type: "scroll", amount: 20 });
+    expect(cleanAction({ type: "scroll", amount: 99 })).toEqual({ type: "scroll", amount: 1 });
+    expect(cleanAction({ type: "scroll", amount: 600 })).toEqual({ type: "scroll", amount: 6 });
+    expect(cleanAction({ type: "scroll", amount: -400 })).toEqual({ type: "scroll", amount: -4 });
+    expect(cleanAction({ type: "scroll", amount: 99999 })).toEqual({ type: "scroll", amount: 20 });
+    expect(cleanAction({ type: "scroll", amount: 0 })).toEqual({ type: "scroll", amount: 3 });
+    expect(cleanAction({ type: "scroll" })).toEqual({ type: "scroll", amount: 3 });
+    // Keys reach the app's rules in one written form, however they were said.
+    expect(cleanAction({ type: "key", keys: "Ctrl + C" })).toEqual({ type: "key", keys: "^c" });
+    expect(cleanAction({ type: "type", text: "hi", keys: "enter" })).toEqual({ type: "type", text: "hi", keys: "{ENTER}" });
+    // A step aimed at one listed control says so; without a name to check there is nothing to be strict about.
+    expect(cleanAction({ type: "click", nx: 0.5, ny: 0.5, target: "Save", strict: true })).toEqual({ type: "click", nx: 0.5, ny: 0.5, target: "Save", strict: true });
+    expect(cleanAction({ type: "click", nx: 0.5, ny: 0.5, strict: true })).toEqual({ type: "click", nx: 0.5, ny: 0.5 });
+    expect(cleanAction({ type: "key", keys: "^a", strict: true })).toEqual({ type: "key", keys: "^a" });
     expect(cleanAction({ type: "wait" })).toEqual({ type: "wait", ms: 900 });
     expect(cleanAction({ type: "click", nx: 0.5, ny: 0.5, glide: 5000 })).toEqual({ type: "click", nx: 0.5, ny: 0.5, glide: 800 });
     expect(cleanAction({ type: "key", keys: "a", glide: 200 })).toEqual({ type: "key", keys: "a" });
@@ -384,7 +400,7 @@ describe("one request is carried through to the end", () => {
     expect(acting).toMatch(/One request is one task/);
     expect(acting).toMatch(/call finish with outcome done/);
     expect(acting).toMatch(/never ask permission or whether to continue/);
-    expect(acting).toMatch(/controls now on the screen, each as "name" x,y/);
+    expect(acting).toMatch(/controls now on the screen, read from Windows itself, top to bottom and left to right, each as: number "name" kind x,y/);
     expect(SKY_CONTINUE).toMatch(/not finished[^]*do the next action now[^]*outcome stopped[^]*need_user/);
     expect(skyOutcome("need_user")).toBe("need_user");
     expect(skyOutcome("whatever")).toBe("done");
@@ -573,7 +589,7 @@ describe("what Sky Cloud is told about working alone", () => {
   const acting = buildSkyInstruction({ userName: "", memories: [], customInstructions: "", drive: true });
   it("works in the user's own apps, types everything but secrets, and aims its typing", () => {
     expect(acting).toMatch(/THE USER'S OWN APPS AND PEOPLE[^]*Never refuse or hesitate because something is personal or private/);
-    expect(acting).toMatch(/Words of place[^]*mean the order on the screen/);
+    expect(acting).toMatch(/Words of place[^]*are counted in that list among controls of the kind that was meant/);
     expect(acting).toMatch(/TYPE EVERYTHING EXCEPT SECRETS[^]*email addresses, phone numbers[^]*The only things you never type are passwords, one-time codes, PINs, CVV and card numbers/);
     expect(acting).toMatch(/TYPE INTO THE RIGHT BOX[^]*the app clicks that box first/);
   });

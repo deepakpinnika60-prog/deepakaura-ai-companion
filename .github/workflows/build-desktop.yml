@@ -34,6 +34,11 @@ jobs:
         if: runner.os == 'Windows'
         continue-on-error: true
         run: node selftest.mjs
+      # The helper's own aiming and listing code against a made-up window, compiled with the compiler laptops use.
+      - name: Check how clicks are aimed
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        run: node aimtest.mjs
       - run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"

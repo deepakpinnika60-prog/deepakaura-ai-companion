@@ -79,3 +79,14 @@
 - [ ] Not run on a real Windows laptop with a real voice session: the new approval card, pause button and step checks there. Waits on the owner: publish, then install the new Aura-Setup.exe (app version 7). Publish first: with the old site the new app refuses risky steps instead of asking.
 - [ ] Not built: a full cloud desktop you can watch (no connected provider has one), background tasks that click on websites by themselves (that stays in Web Operator, watched), acting on Mac/Linux, the Windows permission prompt (UAC).
 - [ ] The dock's new pause button, agent label and "answer on the card" note were not looked at in a running dock, only through the session checks.
+
+## Sky Cloud (20 Dec): hands that land where they are meant to
+- [x] Wrong clicks: the laptop lists what can be acted on with its kind; each control gets a number and a step goes to that exact control (and presses nothing if it is gone). A loosely matching name no longer pulls a click away (the "first chat went to the search box" fault, reproduced and fixed in the helper's real code against a made-up chat app).
+- [x] Text that would not paste: curly quotes and similar signs ended the text early inside Windows; text now travels encoded. A slow answer from Windows about where the keyboard is no longer reads as "not typed".
+- [x] Keys said any way (ctrl+c, Enter, alt+f4, win+d) are one form for the safety rules and are pressed by key code; the Windows key works.
+- [x] Scrolling: over the place given or the window in front, a few notches at a time, and the result says when nothing moved.
+- [x] Pointer: one pointer on the screen (Sky Cloud's rides on the real one), smooth travel timed by distance; a drawing under the pointer can no longer take the click.
+- [x] Speed: the helper's setup is sent to Windows once, not with every step; an app that is already open is noticed at once.
+- [x] Working rules rewritten without the two that contradicted each other; 1505 checks pass, the helper's Windows code compiles with the old compiler laptops use and its scripts parse in real PowerShell.
+- [ ] Not run on a real Windows laptop or with a real voice session here. The Windows build runs the click, type, curly-quote and aiming checks and publishes the report (Aura-selftest.txt) next to the installer: read it after the build.
+- [ ] Waits on the owner: publish, then install the new Aura-Setup.exe (app version 8).

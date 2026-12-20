@@ -1,5 +1,6 @@
 // What the Sky Cloud bar may ask this laptop to do. Whatever the page sends is rebuilt from scratch:
 // a known kind of action, positions as 0-1 of the main screen, short text, a normal web address.
+const { canonKeys } = require("./sky-keys.cjs");
 const TYPES = ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "open_url", "open_app", "look", "read", "wait", "files", "run", "clip", "window"];
 // The laptop's own tools and the jobs each one does. src/lib/skycloud/skyProtocol.ts keeps the same lists.
 const OPS = {
@@ -21,6 +22,10 @@ const POINTER = ["click", "double_click", "right_click", "drag"];
 const RISKS = ["delete", "pay", "install", "account", "credential", "send", "submit"];
 const frac = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1 ? v : undefined);
 const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
+// Keys in one written form (ctrl+c and ^c are the same press), so the app's rules read what will really be pressed.
+const keysOf = (v) => canonKeys(str(v, 60)).slice(0, 90);
+// Scrolling is counted in notches of the wheel; a figure too big to be notches was meant as pixels.
+const notches = (v) => { if (typeof v !== "number" || !Number.isFinite(v) || v === 0) return 3; const n = Math.abs(v) > 20 ? v / 100 : v; return Math.min(20, Math.max(-20, n > 0 ? Math.max(1, Math.round(n)) : Math.min(-1, Math.round(n)))); };
 const whole = (v, min, max, fallback) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback);
 
 function cleanAction(raw) {
@@ -34,15 +39,17 @@ function cleanAction(raw) {
   // Typing may name its field too: with a position, the field is clicked before the text goes in.
   const aimed = POINTER.includes(a.type) || (a.type === "type" && a.nx !== undefined && a.ny !== undefined);
   if (aimed) { const target = str(o.target, 160).replace(/[\u0000-\u001f]/g, " ").trim(); if (target) a.target = target; }
+  // Aimed at one control from the list of what is on the screen: if that control is no longer there, nothing is pressed.
+  if (aimed && a.target && o.strict === true) a.strict = true;
   // What the step is about, for the app's own rules only: the helper never aims by it.
   const about = str(o.about, 160).replace(/[\u0000-\u001f]/g, " ").trim();
   if (about) a.about = about;
   if (RISKS.includes(o.risk)) a.risk = o.risk;
   // How long the real pointer takes to travel there, in milliseconds.
   if (aimed && typeof o.glide === "number") { const glide = whole(o.glide, 0, 800, 0); if (glide > 0) a.glide = glide; }
-  if (a.type === "type") { a.text = str(o.text, TEXT_MAX); if (!a.text) return null; const keys = str(o.keys, 60); if (keys) a.keys = keys; if (o.clear === true) a.clear = true; }
-  if (a.type === "key") { a.keys = str(o.keys, 60); if (!a.keys) return null; }
-  if (a.type === "scroll") a.amount = whole(o.amount, -20, 20, 3);
+  if (a.type === "type") { a.text = str(o.text, TEXT_MAX); if (!a.text) return null; const keys = keysOf(o.keys); if (keys) a.keys = keys; if (o.clear === true) a.clear = true; }
+  if (a.type === "key") { a.keys = keysOf(o.keys); if (!a.keys) return null; }
+  if (a.type === "scroll") a.amount = notches(o.amount);
   if (a.type === "wait") a.ms = whole(o.ms, 0, 5000, 900);
   if (a.type === "open_url") { a.url = str(o.url, 600); if (!/^https?:\/\/[^\s]+$/i.test(a.url) && !APP_LINK.test(a.url)) return null; }
   if (a.type === "open_app") {
@@ -92,4 +99,4 @@ function hits(a, rect, screen) {
   return inside(a.nx, a.ny) || inside(a.nx2, a.ny2);
 }
 
-module.exports = { cleanAction, pressesEsc, hits, ruinous, OPS, TYPES };
+module.exports = { cleanAction, pressesEsc, hits, ruinous, notches, OPS, TYPES };

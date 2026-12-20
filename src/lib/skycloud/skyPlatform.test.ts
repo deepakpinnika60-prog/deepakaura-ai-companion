@@ -197,6 +197,13 @@ describe("a step counts as checked only when its effect was seen", () => {
     [{ action: "key" }, { detail: "pressed ^s", changed: false }, false],
     [{ action: "open_app" }, { detail: 'opened notepad; its window is in front: "Untitled - Notepad"' }, true],
     [{ action: "open_app" }, { detail: "started notepad; no new window appeared yet, check the screen" }, false],
+    [{ action: "open_app" }, { detail: 'whatsapp was already open; its window is in front: "WhatsApp"', changed: false }, true],
+    // A window that only changed the screen is not the app's window: not seen means not checked.
+    [{ action: "open_app" }, { detail: 'started ghost; no window of it was seen yet (in front: "Notes"). Look before going on', changed: true }, false],
+    [{ action: "open_url" }, { detail: 'opened https://example.com; window in front: "Example - Chrome"', changed: true }, true],
+    [{ action: "type" }, { detail: "typed 5 chars; Windows did not say which box took them, so check the newest frame", changed: false }, false],
+    [{ action: "scroll" }, { detail: "scrolled down 3 notches", changed: true }, true],
+    [{ action: "scroll" }, { detail: "scrolled up 3 notches, but the controls on the screen did not move.", changed: false }, false],
     [{ action: "look" }, { detail: "" }, true],
     [{ action: "clip", op: "write" }, { detail: "copied 12 characters to the clipboard" }, true],
   ];

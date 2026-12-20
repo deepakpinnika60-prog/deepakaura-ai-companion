@@ -101,7 +101,7 @@ export function verifyStep(a: Pick<SkyAction, "action" | "op">, e: SkyEvidence):
   if (a.action === "clip") return { verified: /copied \d+ characters/.test(d), evidence: /copied \d+ characters/.test(d) ? "the clipboard was written" : "no confirmation" };
   if (a.action === "open_app" || a.action === "open_url") {
     if (/its window is in front|^opened /.test(d)) return { verified: /its window is in front/.test(d) || e.changed === true, evidence: /its window is in front/.test(d) ? "its window is in front" : e.changed ? "the screen changed" : "no new window was seen yet" };
-    if (/no new window appeared/.test(d)) return { verified: false, evidence: "no new window appeared yet" };
+    if (/no new window appeared|no window of it was seen/.test(d)) return { verified: false, evidence: "no window of it was seen yet" };
   }
   // A click, a key, a scroll, a drag, a window move: the screen's controls are compared with before.
   const changed = typeof e.changed === "boolean" ? e.changed : e.seen !== undefined && e.before !== undefined ? e.seen !== e.before : undefined;

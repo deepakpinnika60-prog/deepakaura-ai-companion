@@ -386,7 +386,9 @@ describe("what Sky Cloud is told about working like a person", () => {
     expect(acting).toMatch(/WRITING AND RUNNING CODE[^]*think kind code[^]*files write and from[^]*read the output[^]*note set to the error text/);
     expect(acting).toMatch(/FILES AND COMMANDS WITHOUT THE MOUSE[^]*use files, not File Explorer[^]*delete only moves things to the Recycle Bin/);
     expect(acting).toMatch(/CLIPBOARD AND WINDOWS[^]*window left[^]*window right/);
-    expect(acting).toMatch(/KEYBOARD FIRST[^]*\^t new tab[^]*\^l the address bar/);
+    expect(acting).toMatch(/KEYBOARD FIRST[^]*ctrl\+t new tab[^]*ctrl\+l the address bar/);
+    // Keys are named one way everywhere it is told about them.
+    expect(acting).not.toMatch(/\{ENTER\}|\{ESC\}|\^\{|%\{|SendKeys/);
     expect(acting).toMatch(/SMALL OR UNLABELLED THINGS[^]*zoom on that area/);
   });
   it("stays on the job until it is checked, and keeps its safety rules", () => {

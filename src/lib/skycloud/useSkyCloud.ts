@@ -14,6 +14,7 @@ import { deskAction, linkCompanion, runStep, sameScreen, SkyLinkLost, SkyNeedsAp
 import { injectionSigns, judgeAction, SKY_CONTENT_RULE, SKY_LIMITS, actionKey, type SkyHistory } from "./skyGuard";
 import { saveSkyTask } from "./skyHistory";
 import { verifyStep, type SkyEvidence } from "./skyLedger";
+import { SkyMarks } from "./skyMarks";
 import { describeAction, describeThink, isAimed, isSkyTool, onlyLooks, parsePlan, parseMark, parseNote, parseThink, skyContinue, skyNote, skyOutcome, SKY_SPEEDS, type SkyAction, type SkyMark, type SkyNote, type SkySpeed } from "./skyProtocol";
 import { runPlan, shorten, SkyDrafts, SkyTask, SKY_TASK } from "./skyTask";
 
@@ -74,6 +75,9 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
   /** The controls on the screen after the last step, to compare the next one against. */
   const controls = useRef<string | undefined>(undefined);
   const thinking = useRef<AbortController | null>(null);
+  /** The numbers the controls on the screen go by, and the list as the model last saw it. */
+  const numbered = useRef(new SkyMarks());
+  const listNow = useRef("");
   const live = useRef({ canAct, profile, voice });
   live.current = { canAct, profile, voice };
 
@@ -316,6 +320,9 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       // A command that ended with an error, or a file that is not where it should be, is a step that did not go through.
       t.outcome(!(a.action === "run" && /^exit code (?!0\b)/.test(step.detail)) && !(a.action === "files" && step.verified === false));
       if (step.seen) lastSeen.current = `${step.detail.slice(0, 300)}\nControls on the screen: ${step.seen}`.slice(0, SKY_BRAIN.screen);
+      // The controls now on the screen, each with the number it is acted on by.
+      const listed = step.seen ? numbered.current.read(step.seen) : "";
+      if (listed) listNow.current = listed;
       if (pointer) {
         // The click may have landed on the named control rather than the rough spot: the pointer is drawn where it really was.
         if (step.at && a.action !== "drag") ink.current.cursor = { x: step.at.x, y: step.at.y, ms: 80, label: text };
@@ -345,16 +352,18 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
         const kept = reads ? carried(a.action === "clip" ? "clipboard" : `file ${a.path?.split(/[\\/]/).pop() ?? ""}`, a.action === "files") : a.action === "run" ? carried("command output") : { text: step.detail };
         return {
           response: {
-            result: "done", ...stands, detail: kept.text, ...("draft" in kept ? { draft: kept.draft } : {}), ...(step.check ? { checked_afterwards: step.check } : {}), ...(step.seen ? { controls: step.seen } : {}),
+            result: "done", ...stands, detail: kept.text, ...("draft" in kept ? { draft: kept.draft } : {}), ...(step.check ? { checked_afterwards: step.check } : {}), ...(listed ? { controls: listed } : {}),
             ...(reads || a.action === "run" ? content : {}),
             note: a.action === "run" ? "This is what the command printed, with its exit code first (0 means it ran clean). Read it before the next step." : "Go straight on with the next action; call finish when the whole goal is reached and checked.",
           },
         };
       }
       if (a.action === "look") {
-        return { response: { result: "done", ...stands, controls: step.detail || "No control names could be read from this window. Go by the newest frame.", note: "Each control is \"name\" x,y on the 0-1000 grid. Go on with the next action." } };
+        const list = step.detail ? numbered.current.read(step.detail) : "";
+        if (list) listNow.current = list;
+        return { response: { result: "done", ...stands, controls: list || "No control names could be read from this window. Go by the newest frame, with x and y.", note: "Each control is: number \"name\" kind x,y. To act on one, give its number in mark. Go on with the next action." } };
       }
-      return { response: { result: "done", ...stands, detail: step.detail, ...(step.seen ? { controls: step.seen } : {}), note: "A fresh frame was just sent. Go straight on with the next action; call finish when the whole goal is visibly reached." } };
+      return { response: { result: "done", ...stands, detail: step.detail, ...(listed ? { controls: listed } : {}), note: `A fresh frame was just sent${listed ? "; controls is what is on the screen now, each acted on by its number in mark" : ""}. Go straight on with the next action; call finish when the whole goal is visibly reached.` } };
     } catch (e) {
       desk?.acting(150);
       // A dropped link is looked up again before the next action.
@@ -504,8 +513,24 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       return { response: { result: "shown" }, silent: true };
     }
     if (name === "act") {
-      const plan = parsePlan(args);
-      if (!plan.length) return { response: { result: "refused", reason: "That is not an action Sky Cloud can do." } };
+      const asked = parsePlan(args);
+      if (!asked.length) return { response: { result: "refused", reason: "That is not an action Sky Cloud can do." } };
+      // A step aimed by number goes to that control's own place and name, as Windows gave them. Every number in
+      // the call is settled now, against the list the model chose from, before any step changes the screen.
+      const plan: SkyAction[] = [];
+      for (const step of asked) {
+        if (step.mark === undefined) { plan.push(step); continue; }
+        const c = numbered.current.get(step.mark);
+        if (!c) {
+          const why = !listNow.current ? "There is no controls list yet. Call act with action look first, then use a number from it."
+            : numbered.current.known(step.mark) ? `Control ${step.mark} is no longer on the screen. Choose from the list as it is now.`
+            : `There is no control ${step.mark}. Choose a number from the list as it is now.`;
+          return { response: { result: "refused", reason: why, ...(listNow.current ? { controls: listNow.current } : {}), note: "Nothing was done." } };
+        }
+        const { mark: _mark, ...rest } = step;
+        const said = step.target.trim();
+        plan.push({ ...rest, x: c.x, y: c.y, ...(c.name ? { target: c.name, strict: true, ...(said && said.toLowerCase() !== c.name.toLowerCase() ? { about: said.slice(0, 120) } : {}) } : {}) });
+      }
       // Steps sent together are done one after another here, with no trip back to the model in between.
       const gen = generation.current;
       return runPlan(plan, act, describeAction, () => gen === generation.current);
@@ -528,6 +553,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     feed.current?.stop();
     marks.current = []; notes.current = [];
     drafts.current.clear(); lastSeen.current = ""; thinks.current = 0;
+    numbered.current.reset(); listNow.current = "";
     ink.current = { cursor: null, click: ink.current.click, review: null, glow: false };
     paint();
     setConn("off"); setVoice(false); setWorking(false); setDoing(""); setSteps(0); setHeld(false); setReview(null); setReply(""); setHeard("");
