@@ -65,7 +65,7 @@ const fromSite = (e) => { try { return new URL(e.senderFrame.url).origin === ORI
 const fromBar = (e) => alive(bar) && e.sender === bar.webContents && fromSite(e);
 const fromOverlay = (e) => alive(overlay) && e.sender === overlay.webContents;
 const tellBar = (event) => { if (alive(bar)) bar.webContents.send("sky:event", event); };
-const info = () => ({ version: 10, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
+const info = () => ({ version: 11, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
 
 // The helper that moves the mouse and types. The app owns it and talks to it directly, so there is
 // no pairing to lose; if it ever stops, it is started again.

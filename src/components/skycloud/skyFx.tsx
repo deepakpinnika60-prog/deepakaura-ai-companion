@@ -89,19 +89,20 @@ export function Words({ text, from = 0, className }: { text: string; from?: numb
   );
 }
 
-/** Sky Cloud's own pointer, the same shape it has on the real screen. */
+/** Sky Cloud's own pointer, the same shape it has on the real screen: a soft rounded arrowhead on a small cloud of orange light. */
 export function SkyPointer() {
   const id = useId();
   return (
-    <svg viewBox="0 0 40 40" aria-hidden="true">
+    <svg viewBox="0 0 40 40" aria-hidden="true" style={{ overflow: "visible" }}>
       <defs>
-        <radialGradient id={`${id}f`} cx="0.36" cy="0.32" r="0.8"><stop offset="0" stopColor="#ffe6c9" /><stop offset="0.3" stopColor="#ff9a4d" /><stop offset="0.68" stopColor="#f4500f" /><stop offset="1" stopColor="#c22a00" /></radialGradient>
-        <linearGradient id={`${id}s`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" /><stop offset="1" stopColor="#ffd9bd" /></linearGradient>
+        <radialGradient id={`${id}c`}><stop offset="0" stopColor="#ffe9d2" /><stop offset="0.5" stopColor="#ff8a3d" /><stop offset="1" stopColor="#ff5a14" /></radialGradient>
+        <linearGradient id={`${id}p`} x1="0.1" y1="0.1" x2="0.75" y2="0.75"><stop offset="0" stopColor="#ffb26b" /><stop offset="0.45" stopColor="#ff6a1c" /><stop offset="1" stopColor="#c93400" /></linearGradient>
+        <filter id={`${id}b`} x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.6" /></filter>
       </defs>
-      {/* A drop of light whose tip is the exact spot. */}
-      <path d="M4 4 C12 5 24 7 30.5 12.2 A13 13 0 1 1 12.2 30.5 C7 24 5 12 4 4 Z" fill={`url(#${id}f)`} stroke={`url(#${id}s)`} strokeWidth="2.2" strokeLinejoin="round" />
-      <ellipse cx="17.5" cy="16.5" rx="5.2" ry="3.1" transform="rotate(-40 17.5 16.5)" fill="#fff" opacity="0.6" />
-      <circle cx="24.5" cy="24.5" r="3.3" fill="#fff4e6" opacity="0.95" />
+      <g fill={`url(#${id}c)`} filter={`url(#${id}b)`} opacity="0.6"><circle cx="17" cy="17" r="10" /><circle cx="17" cy="6.5" r="7.5" /><circle cx="26.1" cy="11.7" r="7.5" /><circle cx="26.1" cy="22.3" r="7.5" /><circle cx="17" cy="27.5" r="7.5" /><circle cx="7.9" cy="22.3" r="7.5" /><circle cx="7.9" cy="11.7" r="7.5" /></g>
+      {/* The tip, at the top left, is the exact spot. */}
+      <path d="M6.6 6.6 L27.4 13.2 L18.8 18.8 L13.2 27.4 Z" fill="#fff" stroke="#fff" strokeWidth="6" strokeLinejoin="round" />
+      <path d="M6.6 6.6 L27.4 13.2 L18.8 18.8 L13.2 27.4 Z" fill={`url(#${id}p)`} stroke={`url(#${id}p)`} strokeWidth="3.2" strokeLinejoin="round" />
     </svg>
   );
 }
