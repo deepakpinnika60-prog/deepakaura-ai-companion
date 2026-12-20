@@ -35,7 +35,7 @@ const fromSite = (e) => { try { return new URL(e.senderFrame.url).origin === ORI
 const fromBar = (e) => alive(bar) && e.sender === bar.webContents && fromSite(e);
 const fromOverlay = (e) => alive(overlay) && e.sender === overlay.webContents;
 const tellBar = (event) => { if (alive(bar)) bar.webContents.send("sky:event", event); };
-const info = () => ({ version: 5, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
+const info = () => ({ version: 6, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
 
 // The helper that moves the mouse and types. The app owns it and talks to it directly, so there is
 // no pairing to lose; if it ever stops, it is started again.
@@ -247,6 +247,21 @@ function wireIpc() {
     if (a.type === "look") { const s = await scan(9000); if (s.front) lastFront = s.front; return { ok: true, result: s.seen, settled: true }; }
     // The words in the window in front, read from Windows. Nothing is touched.
     if (a.type === "read") { const r = await askCompanion({ op: "act", action: a, own }, 14000); return r.ok ? { ok: true, result: text(r.result, 3200), settled: true } : { ok: false, error: text(r.error, 300) }; }
+    // The laptop's own tools: files, commands, the clipboard, window layout. No pointer travels, and a
+    // command may take minutes, so the helper is given the time the command was given.
+    if (a.type === "files" || a.type === "run" || a.type === "clip" || a.type === "window") {
+      const wait = a.type === "run" ? ((a.secs || 60) + 20) * 1000 : a.type === "files" ? 90000 : 20000;
+      const r = await askCompanion({ op: "act", action: a, own }, wait);
+      if (!r.ok) return { ok: false, error: text(r.error, 600) };
+      const out = { ok: true, result: text(r.result, 60000), settled: true };
+      // Files and the clipboard leave the screen as it was; a command or a moved window may not.
+      const changes = (a.type === "run" && (a.op === "run" || a.op === "start")) || (a.type === "window" && a.op !== "list");
+      if (!changes) return out;
+      await pause(350);
+      const s = await scan(4000);
+      if (s.front) lastFront = s.front;
+      return s.seen ? { ...out, seen: s.seen } : out;
+    }
     const esc = busy && pressesEsc(a);
     let done;
     // The bar is invisible to Sky Cloud's eyes; a click aimed behind it must reach what is behind it.

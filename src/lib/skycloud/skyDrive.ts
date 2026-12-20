@@ -1,12 +1,17 @@
 /** Sky Cloud executor: turns an approved action into a call to the AURA app on the user's own laptop. */
 import { autoPairDesktop, desktopCall, desktopStatus, desktopToken, setDesktopToken } from "../auraDesktop";
 import { skyDesktop } from "./skyDesktop";
-import { isAimed, isPointerAction, linkKind, type SkyAction } from "./skyProtocol";
+import { isAimed, isSkyTool, linkKind, type SkyAction } from "./skyProtocol";
 
 /** `direct` means the desktop app carries the actions itself: no pairing, and the screen it sees is the screen it clicks. */
 export type SkyCompanion = { host: string; paused: boolean; width: number; height: number; direct?: true; /** The desktop app's version, when it said. */ version?: number };
 /** From this app version on, typing clicks its box first, windows can be read as text and app links open. */
 const SKY_APP_TYPES_IN_PLACE = 5;
+/** From this app version on, files, commands, the clipboard and window layout are done directly, and long text can be pasted. */
+const SKY_APP_TOOLS = 6;
+const NEEDS_NEWER = "needs the newer AURA app; the user can get it from auramax.space/download.";
+/** How much of a step's answer is kept: a file, a command's output and the clipboard can be long. */
+const kept = (a: SkyAction) => (isSkyTool(a.action) ? 60_000 : a.action === "read" ? 3200 : a.action === "look" ? 1800 : 900);
 /** The laptop's controls dropped out mid-task; they are looked up again before the next action. */
 export class SkyLinkLost extends Error {}
 
@@ -89,6 +94,9 @@ export async function runStep(a: SkyAction, c: SkyCompanion, glide?: number): Pr
     const old = (c.version ?? SKY_APP_TYPES_IN_PLACE) < SKY_APP_TYPES_IN_PLACE;
     if (old && a.action === "read") throw new Error("Reading a window's words needs the newer AURA app. Go by the newest frame and the controls list.");
     if (old && a.action === "open_url" && linkKind(a.url) === "app") throw new Error("App links need the newer AURA app. Open the app by name with open_app instead.");
+    const untooled = (c.version ?? SKY_APP_TOOLS) < SKY_APP_TOOLS;
+    if (untooled && isSkyTool(a.action)) throw new Error(`Working on files, running commands, the clipboard and arranging windows ${NEEDS_NEWER} Meanwhile do it through the windows on the screen.`);
+    if (untooled && (a.text?.length ?? 0) > 2000) throw new Error(`Pasting more than 2000 characters at once ${NEEDS_NEWER} Meanwhile paste it in parts of under 2000 characters.`);
     const aimed = isAimed(a) && !(old && a.action === "type");
     if (old && a.action === "type" && isAimed(a)) {
       const r = await act({ type: "click", ms: 900, nx: a.x!, ny: a.y!, ...(a.target ? { target: a.target } : {}), ...(glide ? { glide } : {}) });
@@ -102,12 +110,14 @@ export async function runStep(a: SkyAction, c: SkyCompanion, glide?: number): Pr
       ...(a.x2 !== undefined ? { nx2: a.x2 } : {}), ...(a.y2 !== undefined ? { ny2: a.y2 } : {}),
       ...(a.text !== undefined ? { text: a.text } : {}), ...(a.keys ? { keys: a.keys } : {}),
       ...(a.amount !== undefined ? { amount: a.amount } : {}), ...(a.url ? { url: a.url } : {}), ...(a.app ? { app: a.app } : {}),
+      ...(a.op ? { op: a.op } : {}), ...(a.path ? { path: a.path } : {}), ...(a.to ? { to: a.to } : {}), ...(a.cmd ? { cmd: a.cmd } : {}), ...(a.cwd ? { cwd: a.cwd } : {}),
     });
-    if (r.ok) return { detail: String(r.result ?? "done").slice(0, a.action === "read" ? 3200 : a.action === "look" ? 1800 : 900), ...(r.at ? { at: r.at } : {}), ...(r.seen ? { seen: String(r.seen).slice(0, 1800) } : {}), ...(r.settled ? { settled: true } : {}) };
+    if (r.ok) return { detail: String(r.result ?? "done").slice(0, kept(a)), ...(r.at ? { at: r.at } : {}), ...(r.seen ? { seen: String(r.seen).slice(0, 1800) } : {}), ...(r.settled ? { settled: true } : {}) };
     if (r.error === "helper" || r.error === "timeout") throw new SkyLinkLost("The laptop's controls stopped answering. Check the screen, then try once more.");
     throw new Error(r.error === "invalid" ? "That action was not understood." : String(r.error ?? "The step failed.").slice(0, 300));
   }
   if (a.action === "look" || a.action === "read") return { detail: "" };
+  if (isSkyTool(a.action)) throw new Error(`Working on files, running commands, the clipboard and arranging windows ${NEEDS_NEWER}`);
   const px = (v: number | undefined, size: number) => (v === undefined ? undefined : Math.round(v * size));
   const body = {
     type: a.action,

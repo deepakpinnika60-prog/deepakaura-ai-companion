@@ -13,7 +13,9 @@ export const SKY_TASK = {
   /** Nothing at all came back after a step. */
   stallMs: 12_000,
   /** Carry-on reminders in a row with no action in between, before the task is given up. */
-  maxNudges: 3,
+  maxNudges: 4,
+  /** From this many steps on, "done" is sent back once to be checked when it comes with no proof. */
+  proofFrom: 3,
 } as const;
 
 export type SkyTaskCheck = "nudge" | "give-up" | null;
@@ -31,18 +33,55 @@ export class SkyTask {
   private ask = "";
   private goal = "";
   private log: string[] = [];
+  /** The steps the stronger mind laid out for this task. */
+  private steps_ = "";
+  /** The last step did not go through. */
+  private failed = false;
+  /** Finish was already sent back once to be checked. */
+  private asked = false;
 
   /** What the user said or typed. */
   heard(text: string) { const t = text.trim(); if (t) this.ask = t.slice(0, 300); }
 
+  /** A new request begins: a plan made for an earlier one no longer applies. */
+  fresh() { if (!this.active) this.steps_ = ""; }
+
   /** A step that was carried out, in a few words. */
-  note(line: string) { this.log = [...this.log.slice(-5), line.slice(0, 120)]; }
+  note(line: string) { this.log = [...this.log.slice(-7), line.slice(0, 120)]; }
+
+  /** The plan for the running task, or for the one about to start. */
+  plan(text: string) { this.steps_ = text.trim().slice(0, 900); }
+
+  /** How the last step went. */
+  outcome(ok: boolean) { this.failed = !ok; }
 
   /** What a model that lost its thread needs to pick the task up again. */
-  brief() { return { goal: this.goal, latest: this.ask, recent: [...this.log] }; }
+  brief() { return { goal: this.goal, latest: this.ask, recent: [...this.log], ...(this.steps_ ? { plan: this.steps_ } : {}) }; }
+
+  /**
+   * Thinking, searching or writing code is under way: nothing is wrong when the model is quiet meanwhile.
+   * It does not start a task by itself: a question can be thought about without anything being done.
+   */
+  hold() { this.running++; this.mark++; }
+  release(): number { this.running = Math.max(0, this.running - 1); this.mark++; return SKY_TASK.stallMs; }
+
+  /**
+   * The model says the task is done. Once per task it is sent back to check when it gave no proof of
+   * the result, or when its last step had just failed: a person checks their work before saying "done".
+   * Returns what to tell it, or null when the task may end.
+   */
+  mayFinish(outcome: string, proof: string): string | null {
+    if (outcome !== "done" || !this.active || this.asked || this.steps < SKY_TASK.proofFrom) return null;
+    if (!this.failed && proof.trim().length >= 8) return null;
+    this.asked = true;
+    this.mark++;
+    return this.failed
+      ? "The last step did not go through, so the task is not shown to be done. Look at what is there now (look, read, files info or the command's output) and put it right; then call finish again, with proof saying what you saw."
+      : "Before ending, check the result: look at the window that should have changed, read the file back or read the command's output. Then call finish again with proof saying what you saw; if it is not right, fix it first.";
+  }
 
   /** An action passed the safety gate and is being carried out. */
-  stepStarted() { if (!this.active) { this.goal = this.ask; this.log = []; } this.active = true; this.steps++; this.nudges = 0; this.running++; this.cut = false; this.mark++; }
+  stepStarted() { if (!this.active) { this.goal = this.ask; this.log = []; this.asked = false; this.failed = false; } this.active = true; this.steps++; this.nudges = 0; this.running++; this.cut = false; this.mark++; }
 
   /** The action is over. Returns how long to wait before checking that the model carried on. */
   stepEnded(): number {
@@ -60,7 +99,7 @@ export class SkyTask {
   interrupted() { if (this.running > 0) this.cut = true; }
 
   /** The task is over: finished, stopped, or replaced by a new instruction. */
-  end() { this.active = false; this.goal = ""; this.log = []; this.steps = 0; this.nudges = 0; this.cut = false; this.mark++; }
+  end() { this.active = false; this.goal = ""; this.log = []; this.steps_ = ""; this.failed = false; this.asked = false; this.steps = 0; this.nudges = 0; this.cut = false; this.mark++; }
 
   /** The model went quiet. A ticket to hand back to `check` later, or null when there is nothing to watch. */
   quiet(): number | null { return this.active && this.running === 0 ? this.mark : null; }
@@ -97,4 +136,33 @@ export async function runPlan<A>(plan: A[], run: (a: A) => Promise<PlanResult>, 
     done.push(`${describe(a)}${detail}`);
   }
   return { response: { ...last.response, steps_done: done } };
+}
+
+/**
+ * Long text Sky Cloud is carrying: something the stronger mind wrote, a file it read, a command's
+ * output, the clipboard. A voice model cannot repeat a page of code exactly, so it passes the name
+ * (d1, d2, ...) and the app puts the full text where it is asked to.
+ */
+export class SkyDrafts {
+  private items: { name: string; label: string; text: string }[] = [];
+  private seq = 0;
+  static readonly keep = 12;
+  static readonly max = 60_000;
+
+  /** Keeps a text and returns its name. */
+  put(label: string, text: string): string {
+    const name = `d${++this.seq}`;
+    this.items = [...this.items.slice(-(SkyDrafts.keep - 1)), { name, label: label.replace(/\s+/g, " ").slice(0, 60), text: text.slice(0, SkyDrafts.max) }];
+    return name;
+  }
+  get(name: string | undefined): string | undefined { return this.items.find((d) => d.name === name)?.text; }
+  /** What is being carried, newest last, for a model that lost its thread. */
+  list(): string[] { return this.items.slice(-5).map((d) => `${d.name} (${d.label}, ${d.text.length} characters)`); }
+  clear() { this.items = []; }
+}
+
+/** A long result as the model should see it: the start, and the draft that holds all of it. */
+export function shorten(text: string, max: number, draft: string): string {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max)}\n[... ${text.length - max} more characters; the whole text is draft ${draft}]`;
 }

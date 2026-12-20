@@ -35,6 +35,7 @@ import { Route as ApiMaxRouteImport } from './routes/api/max'
 import { Route as ApiMeetingsRouteImport } from './routes/api/meetings'
 import { Route as ApiMemoryExtractRouteImport } from './routes/api/memory-extract'
 import { Route as ApiOperatorRouteImport } from './routes/api/operator'
+import { Route as ApiSkyBrainRouteImport } from './routes/api/sky-brain'
 import { Route as ApiSttRouteImport } from './routes/api/stt'
 import { Route as ApiTtsRouteImport } from './routes/api/tts'
 import { Route as ApiUsageRouteImport } from './routes/api/usage'
@@ -190,6 +191,11 @@ const ApiMemoryExtractRoute = ApiMemoryExtractRouteImport.update({
 const ApiOperatorRoute = ApiOperatorRouteImport.update({
   id: '/api/operator',
   path: '/api/operator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSkyBrainRoute = ApiSkyBrainRouteImport.update({
+  id: '/api/sky-brain',
+  path: '/api/sky-brain',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSttRoute = ApiSttRouteImport.update({
@@ -356,6 +362,7 @@ export interface FileRoutesByFullPath {
   '/api/meetings': typeof ApiMeetingsRoute
   '/api/memory-extract': typeof ApiMemoryExtractRoute
   '/api/operator': typeof ApiOperatorRoute
+  '/api/sky-brain': typeof ApiSkyBrainRoute
   '/api/stt': typeof ApiSttRoute
   '/api/tts': typeof ApiTtsRoute
   '/api/usage': typeof ApiUsageRoute
@@ -410,6 +417,7 @@ export interface FileRoutesByTo {
   '/api/meetings': typeof ApiMeetingsRoute
   '/api/memory-extract': typeof ApiMemoryExtractRoute
   '/api/operator': typeof ApiOperatorRoute
+  '/api/sky-brain': typeof ApiSkyBrainRoute
   '/api/stt': typeof ApiSttRoute
   '/api/tts': typeof ApiTtsRoute
   '/api/usage': typeof ApiUsageRoute
@@ -465,6 +473,7 @@ export interface FileRoutesById {
   '/api/meetings': typeof ApiMeetingsRoute
   '/api/memory-extract': typeof ApiMemoryExtractRoute
   '/api/operator': typeof ApiOperatorRoute
+  '/api/sky-brain': typeof ApiSkyBrainRoute
   '/api/stt': typeof ApiSttRoute
   '/api/tts': typeof ApiTtsRoute
   '/api/usage': typeof ApiUsageRoute
@@ -521,6 +530,7 @@ export interface FileRouteTypes {
     | '/api/meetings'
     | '/api/memory-extract'
     | '/api/operator'
+    | '/api/sky-brain'
     | '/api/stt'
     | '/api/tts'
     | '/api/usage'
@@ -575,6 +585,7 @@ export interface FileRouteTypes {
     | '/api/meetings'
     | '/api/memory-extract'
     | '/api/operator'
+    | '/api/sky-brain'
     | '/api/stt'
     | '/api/tts'
     | '/api/usage'
@@ -629,6 +640,7 @@ export interface FileRouteTypes {
     | '/api/meetings'
     | '/api/memory-extract'
     | '/api/operator'
+    | '/api/sky-brain'
     | '/api/stt'
     | '/api/tts'
     | '/api/usage'
@@ -684,6 +696,7 @@ export interface RootRouteChildren {
   ApiMeetingsRoute: typeof ApiMeetingsRoute
   ApiMemoryExtractRoute: typeof ApiMemoryExtractRoute
   ApiOperatorRoute: typeof ApiOperatorRoute
+  ApiSkyBrainRoute: typeof ApiSkyBrainRoute
   ApiSttRoute: typeof ApiSttRoute
   ApiTtsRoute: typeof ApiTtsRoute
   ApiUsageRoute: typeof ApiUsageRoute
@@ -894,6 +907,13 @@ declare module '@tanstack/react-router' {
       path: '/api/operator'
       fullPath: '/api/operator'
       preLoaderRoute: typeof ApiOperatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sky-brain': {
+      id: '/api/sky-brain'
+      path: '/api/sky-brain'
+      fullPath: '/api/sky-brain'
+      preLoaderRoute: typeof ApiSkyBrainRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/stt': {
@@ -1108,6 +1128,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMeetingsRoute: ApiMeetingsRoute,
   ApiMemoryExtractRoute: ApiMemoryExtractRoute,
   ApiOperatorRoute: ApiOperatorRoute,
+  ApiSkyBrainRoute: ApiSkyBrainRoute,
   ApiSttRoute: ApiSttRoute,
   ApiTtsRoute: ApiTtsRoute,
   ApiUsageRoute: ApiUsageRoute,

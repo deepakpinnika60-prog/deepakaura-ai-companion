@@ -3,7 +3,7 @@
  * anything touches the computer. Pure rules: the model can only make the gate stricter
  * (by declaring a risk), never looser.
  */
-import { isPointerAction, linkKind, type SkyAction, type SkyRisk } from "./skyProtocol";
+import { isPointerAction, linkKind, onlyLooks, type SkyAction, type SkyRisk } from "./skyProtocol";
 
 export type SkySurface = "monitor" | "window" | "browser" | "unknown";
 /** run = do it now. review = show it at the spot and wait for the user to click or press a key. refuse = never. */
@@ -43,6 +43,87 @@ export function appKind(app: string | undefined): "name" | "settings" | "path" |
   return APP_NAME.test(a) ? "name" : null;
 }
 
+/** Files that hold keys, passwords or sign-ins: never read, written or moved by Sky Cloud. */
+const SECRET_PATH = /(^|[\\/])\.(ssh|aws|gnupg|kube|azure|docker)([\\/]|$)|wallet|credential|passw(or)?d|(^|[\\/])\.env(\.[\w-]+)?$|id_(rsa|ed25519|ecdsa)|\.(pem|pfx|p12|kdbx|ppk)$|[\\/](login data|cookies|web data)$|keychain/i;
+/** Windows' own folders and the places apps keep their insides. */
+const SYSTEM_PATH = /^[a-z]:[\\/](windows|program files( \(x86\))?|programdata|\$recycle\.bin|system volume information|recovery|boot)([\\/]|$)|[\\/]appdata([\\/]|$)/i;
+
+/**
+ * Why a file path may not be used, or null when it may. A path is a full path on a local drive or
+ * starts with one of the user's own folders (Desktop, Documents, Downloads, ...); the laptop's helper
+ * applies the same rules again to the real location.
+ */
+export function pathProblem(path: string | undefined): string | null {
+  const p = (path ?? "").trim();
+  if (!p) return "That needs a file or folder path.";
+  if (p.length > 260 || /[\u0000-\u001f<>"|?*]/.test(p)) return "That is not a usable file path.";
+  if (/^[\\/]{2}/.test(p)) return "Files on other computers (network paths) are left alone.";
+  if (p.split(/[\\/]/).includes("..")) return "A path may not climb out of its folder with \"..\".";
+  if (SECRET_PATH.test(p)) return "Sky Cloud does not open, write or move files that hold keys, passwords or sign-ins.";
+  if (SYSTEM_PATH.test(p)) return "Windows' own folders and app data are left alone. Work in the user's folders.";
+  return null;
+}
+
+export type SkyCommandRisk = { level: "run" | "review" | "refuse"; why: string };
+/** Commands that can ruin the computer or hide what they do: never run, whoever asks. */
+const RUINOUS: [RegExp, string][] = [
+  [/\bformat(\.com)?\s+[a-z]:|\b(diskpart|bcdedit|vssadmin|mkfs\w*|fdisk)\b|\bcipher\s+\/w|\bdd\s+if=/i, "It can wipe or break a disk."],
+  [/\b(rd|rmdir|del|erase|rm|remove-item|ri)\b[^&|;]*\s["']?([a-z]:[\\/]?|[\\/]|~[\\/]?|%(userprofile|homepath|systemdrive|systemroot|windir)%[\\/]?|\$env:(userprofile|systemdrive|systemroot|windir)[\\/]?|\$home[\\/]?)["']?\s*(\/[sq]\b[^&|;]*)?(-\w+\s*)*($|[&|;])/i, "It would delete a whole drive or the whole user folder."],
+  [/[\\/]windows[\\/]system32|%(systemroot|windir)%|\$env:(systemroot|windir)/i, "It touches Windows' own files."],
+  [/\breg(\.exe)?\s+(delete|add|import|restore)\s+["']?hk(lm|ey_local_machine|cr|ey_classes_root)/i, "It changes the system registry."],
+  [/set-mppreference|disablerealtimemonitoring|\bnetsh\s+advfirewall\s+set\b[^&|;]*\boff\b/i, "It turns the computer's protection off."],
+  [/-e(nc(odedcommand)?)?\s+[a-z0-9+/=]{24,}|frombase64string|\biex\b|invoke-expression|\bmshta\b|\bcertutil\b[^&|;]*-(urlcache|decode)|\bbitsadmin\b/i, "It hides what it runs or runs something fetched from the internet."],
+  [/:\(\)\s*\{|%0\s*\|\s*%0/, "It would freeze the computer."],
+];
+/** Commands whose effect a person should see first: they install, delete, change the system or send data out. */
+const REVIEWED: [RegExp, string][] = [
+  [/\b(winget|choco|scoop|msiexec|pip3?|pipx|conda|gem|apt(-get)?|brew|dism|add-appxpackage|install-(module|package))\b|\b(npm|pnpm|yarn|bun)\s+(i|install|add|ci|uninstall|remove|rm|update|upgrade|link|publish|exec|dlx|create)\b|\b(npx|bunx|uvx)\b|\b(cargo|go|dotnet tool|dotnet workload)\s+(install|get|add)\b|\bdotnet\s+add\b|\bpython\d?\s+-m\s+(pip|ensurepip)\b|\bpy\s+-m\s+pip\b/i, "This command installs or removes software."],
+  [/\b(del|erase|rd|rmdir|rm|remove-item|ri|unlink|shred|clear-content|clear-recyclebin)\b|\bgit\s+(clean|rm|reset\s+--hard|checkout\s+(--\s|\.)|restore\b|branch\s+-D|stash\s+(drop|clear)|push\b[^&|;]*(\s-f\b|--force))|\brobocopy\b[^&|;]*\/(mir|purge|move)/i, "This command deletes things."],
+  [/\b(reg|regedit|sc|schtasks|netsh|net|setx|shutdown|logoff|taskkill|stop-process|kill|runas|icacls|takeown|attrib|powercfg|wmic|bcdboot|sfc|chkdsk|mklink|fsutil|set-executionpolicy|new-service|set-service|restart-computer|stop-computer|rundll32|regsvr32|wscript|cscript)(\.exe)?\b/i, "This command changes the system or other programs."],
+  [/\b(curl|wget|iwr|irm|invoke-(webrequest|restmethod)|ftp|scp|sftp|ssh|nc|ncat|telnet|start-bitstransfer)(\.exe)?\b/i, "This command sends or fetches data over the network."],
+];
+/** Programs that only build, run or look. With some, only the listed jobs. */
+const PLAIN_PROGRAMS: Record<string, readonly string[] | true> = {
+  python: true, python3: true, py: true, node: true, deno: ["run", "check", "fmt", "test", "--version", "-v"], java: true, javac: true, php: true, ruby: true, rustc: true,
+  gcc: true, "g++": true, clang: true, "clang++": true, make: true, cmake: true, tsc: true, code: true, notepad: true, explorer: true,
+  npm: ["run", "test", "start", "-v", "--version", "ls", "list", "init", "outdated"], pnpm: ["run", "test", "start", "-v", "--version", "ls", "list"],
+  yarn: ["run", "test", "start", "-v", "--version", "list"], bun: ["run", "test", "-v", "--version"],
+  git: ["status", "log", "diff", "show", "branch", "add", "commit", "init", "clone", "pull", "fetch", "push", "checkout", "switch", "stash", "remote", "tag", "merge", "rev-parse", "--version"],
+  dotnet: ["run", "build", "test", "new", "--version", "--info", "--list-sdks"], go: ["run", "build", "test", "version", "fmt", "vet", "mod"], cargo: ["run", "build", "test", "check", "new", "init", "--version", "fmt"],
+  dir: true, ls: true, type: true, cat: true, more: true, echo: true, cd: true, chdir: true, pwd: true, where: true, which: true, whoami: true, hostname: true, ver: true,
+  systeminfo: true, ipconfig: true, ping: true, tracert: true, nslookup: true, tasklist: true, findstr: true, find: true, sort: true, tree: true, mkdir: true, md: true,
+  copy: true, xcopy: true, move: true, ren: true, rename: true, set: true, title: true, cls: true, rem: true, timeout: true, pause: true, exit: true, chcp: true, fc: true, comp: true,
+};
+
+/**
+ * How a command line is treated. It runs straight away only when every command in it is a known
+ * program that builds, runs or looks; anything that installs, deletes, changes the system, reaches
+ * the network or is simply unknown is shown to the user first; the few that could ruin the computer
+ * are never run. The model cannot argue with this: it is decided from the words of the command alone.
+ */
+export function commandRisk(cmd: string | undefined): SkyCommandRisk {
+  const line = plain(cmd ?? "").replace(/\^(.)/g, "$1").trim();
+  if (!line) return { level: "refuse", why: "There is no command to run." };
+  for (const [rule, why] of RUINOUS) if (rule.test(line)) return { level: "refuse", why };
+  for (const [rule, why] of REVIEWED) if (rule.test(line)) return { level: "review", why };
+  // Where output is sent (> file, 2>&1) is not a command of its own.
+  const bare = line.replace(/\d?>>?\s*&\d|\d?>>?\s*("[^"]*"|[^\s&|;]+)/g, " ");
+  for (const part of bare.split(/&&|\|\||[&|;\n\r]/)) {
+    const words = part.trim().replace(/^[(@\s]+/, "").match(/"[^"]*"|\S+/g) ?? [];
+    const first = words[0];
+    if (!first) continue;
+    const name = first.replace(/"/g, "").split(/[\\/]/).pop()?.toLowerCase().replace(/\.(exe|cmd|bat|com)$/, "") ?? "";
+    // A script started by its own name is the user's program: it runs like any other.
+    const script = /\.py$/i.test(first.replace(/"/g, "")) && !/^[\\/]{2}/.test(first);
+    const allowed = PLAIN_PROGRAMS[name];
+    if (script || allowed === true) continue;
+    const job = (words[1] ?? "").toLowerCase();
+    if (Array.isArray(allowed) && allowed.includes(job)) continue;
+    return { level: "review", why: allowed ? `This is not one of ${name}'s everyday jobs.` : `"${name.slice(0, 40)}" is not a program Sky Cloud runs without showing you.` };
+  }
+  return { level: "run", why: "" };
+}
+
 /** Indic text often carries invisible joiners; they must not hide a word from the rules. */
 const plain = (text: string) => text.normalize("NFC").replace(/[\u200b-\u200d\ufeff]/g, "");
 
@@ -75,6 +156,9 @@ export function isRisky(a: SkyAction): boolean {
     if (kind === "path") return RUNNABLE.test(app);
     return kind === "name" && POWER_APP.test(app);
   }
+  if (a.action === "run") return (a.op === "run" || a.op === "start") && commandRisk(a.cmd).level === "review";
+  // The laptop's own tools are judged by what they do, not by words in their description.
+  if (a.action === "files" || a.action === "clip" || a.action === "window" || a.action === "zoom") return false;
   if (a.action === "open_url" || a.action === "wait" || a.action === "scroll" || a.action === "look" || a.action === "read") return false;
   return RISKY_TARGET.test(plain(a.target));
 }
@@ -82,7 +166,7 @@ export function isRisky(a: SkyAction): boolean {
 /** Identity of an action for loop detection: same kind, same place (2% cells), same payload. */
 export function actionKey(a: SkyAction): string {
   const cell = (v: number | undefined) => (v === undefined ? "-" : Math.round(v * 50));
-  return [a.action, cell(a.x), cell(a.y), a.text ?? "", a.keys ?? "", a.url ?? "", a.app ?? ""].join("|");
+  return [a.action, cell(a.x), cell(a.y), (a.text ?? "").slice(0, 400), a.keys ?? "", a.url ?? "", a.app ?? "", a.op ?? "", a.path ?? "", a.to ?? "", a.cmd ?? ""].join("|");
 }
 
 function invalid(a: SkyAction): string | null {
@@ -92,6 +176,25 @@ function invalid(a: SkyAction): string | null {
   if (a.action === "key" && !a.keys) return "There is no key to press.";
   if (a.action === "open_url" && !linkKind(a.url)) return "Only web addresses and links that open an app (mail, phone, chat, settings) can be opened.";
   if (a.action === "open_app" && !appKind(a.app)) return "Only a program name, a Windows settings page or a folder on this computer can be opened.";
+  if (a.action === "zoom" && (a.x === undefined || a.y === undefined)) return "Zoom needs the spot to look closer at.";
+  if (a.action === "files") {
+    const op = a.op ?? "";
+    if (!op) return "Say which file job to do in op: list, find, read, info, write, append, mkdir, move, copy, delete, zip or unzip.";
+    if (op === "find") { if (!a.text?.trim()) return "Put part of the file's name in text."; return a.path ? pathProblem(a.path) : null; }
+    const bad = pathProblem(a.path);
+    if (bad) return bad;
+    if ((op === "write" || op === "append") && a.text === undefined) return "There is nothing to write: give text, or from with a draft's name.";
+    if (op === "move" || op === "copy" || op === "zip") return pathProblem(a.to);
+    if (op === "unzip" && a.to) return pathProblem(a.to);
+  }
+  if (a.action === "run") {
+    if (!a.op) return "run does op run, start, output or stop.";
+    if ((a.op === "run" || a.op === "start") && !a.cmd) return "There is no command to run.";
+    if (a.cwd) return pathProblem(a.cwd);
+  }
+  if (a.action === "clip" && !a.op) return "clip does op read or write.";
+  if (a.action === "clip" && a.op === "write" && !a.text) return "There is nothing to copy: give text, or from with a draft's name.";
+  if (a.action === "window" && !a.op) return "window does op list, focus, left, right, maximize, minimize, restore, close or desktop.";
   return null;
 }
 
@@ -102,19 +205,23 @@ export function judgeAction(
   if (!ctx.canAct) return { decision: "refuse", code: "plan", reason: "This account can guide but not act. Explain and point; the user does the step." };
   const bad = invalid(a);
   if (bad) return { decision: "refuse", code: "invalid", reason: bad };
+  const command = a.action === "run" && (a.op === "run" || a.op === "start") ? commandRisk(a.cmd) : null;
+  if (command?.level === "refuse") return { decision: "refuse", code: "command", reason: `Sky Cloud never runs that command. ${command.why} Do not try another command to the same effect; tell the user in one short sentence.` };
   if (touchesSecret(a)) return { decision: "refuse", code: "credential", reason: "Passwords, codes, PINs and card numbers are typed by the user only. Ask them to enter it and wait." };
   const key = actionKey(a);
   const recent = ctx.history.slice(-SKY_LIMITS.repeatWindow);
-  if (a.action !== "wait" && a.action !== "scroll" && a.action !== "look" && a.action !== "read" && recent.filter((h) => h.key === key).length >= SKY_LIMITS.repeat - 1) {
+  if (a.action !== "scroll" && !onlyLooks(a) && recent.filter((h) => h.key === key).length >= SKY_LIMITS.repeat - 1) {
     return { decision: "refuse", code: "repeat", reason: "The same action was already tried and the screen did not change. Try a different way or ask the user." };
   }
   if (ctx.history.filter((h) => ctx.now - h.at < 60_000).length >= SKY_LIMITS.perMinute) {
     return { decision: "refuse", code: "rate", reason: "Too many actions in a minute. Pause and check the screen with the user." };
   }
+  // Looking closer at the picture needs nothing from the laptop.
+  if (a.action === "zoom") return { decision: "run", code: "ok", reason: "" };
   if (!ctx.companion) return { decision: "refuse", code: "companion", reason: "Acting is not available right now: Sky Cloud cannot reach this computer's controls. Tell the user that in one short sentence (restarting the AURA desktop app usually fixes it), then guide them." };
   if (isPointerAction(a.action) && ctx.surface !== "monitor") {
     return { decision: "refuse", code: "surface", reason: "The screen Sky Cloud sees does not match the main screen, so positions cannot be trusted. Guide the user instead." };
   }
-  if (isRisky(a)) return { decision: "review", code: "risk", reason: "This step can't easily be undone." };
+  if (isRisky(a)) return { decision: "review", code: "risk", reason: command?.level === "review" ? command.why : "This step can't easily be undone." };
   return { decision: "run", code: "ok", reason: "" };
 }

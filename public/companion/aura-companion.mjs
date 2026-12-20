@@ -55,6 +55,11 @@ public class W{
 [DllImport("kernel32.dll")]public static extern uint GetCurrentThreadId();
 [DllImport("user32.dll")]public static extern bool AttachThreadInput(uint a,uint b,bool on);
 [DllImport("dwmapi.dll")]public static extern int DwmGetWindowAttribute(IntPtr h,int a,out int v,int n);
+[DllImport("user32.dll")]public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int ht,bool r);
+[DllImport("user32.dll")]public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);
+[DllImport("user32.dll")]public static extern bool IsZoomed(IntPtr h);
+[StructLayout(LayoutKind.Sequential)]public struct R{public int l;public int t;public int r;public int b;}
+[DllImport("user32.dll")]public static extern bool SystemParametersInfo(uint a,uint b,out R r,uint f);
 public delegate bool EnumProc(IntPtr h,IntPtr l);
 [DllImport("user32.dll")]public static extern bool EnumWindows(EnumProc f,IntPtr l);
 // Positions arrive as 0-1 of the main screen.
@@ -77,8 +82,10 @@ public static void Hold(int f){mouse_event(f,0,0,0,UIntPtr.Zero);}
 public static void Wheel(int notches){mouse_event(0x0800,0,0,-120*notches,UIntPtr.Zero);}
 static bool Top(IntPtr h){return (GetWindowLong(h,-20)&0x8)!=0;}
 // A window a person would call "an app": visible, titled, not a tool strip, not hidden by Windows.
-static bool App(IntPtr h){
-if(!IsWindowVisible(h)||IsIconic(h)||GetWindowTextLength(h)==0)return false;
+static bool App(IntPtr h){return !IsIconic(h)&&Shown(h);}
+// The same, minimized ones included.
+static bool Shown(IntPtr h){
+if(!IsWindowVisible(h)||GetWindowTextLength(h)==0)return false;
 int ex=GetWindowLong(h,-20);if((ex&0x80)!=0||(ex&0x08000000)!=0)return false;
 int cloaked=0;try{DwmGetWindowAttribute(h,14,out cloaked,4);}catch(Exception){}
 if(cloaked!=0)return false;
@@ -112,6 +119,43 @@ foreach(long h in w){if(Array.IndexOf(own,h)>=0)continue;if(!Top(new IntPtr(h)))
 if(pick!=0){Focus(new IntPtr(pick));Thread.Sleep(120);}}
 // A window's title, and whether it is a dialog box.
 public static string Info(long h){if(h==0)return ((char)9).ToString();IntPtr p=new IntPtr(h);StringBuilder s=new StringBuilder(160);GetWindowText(p,s,160);StringBuilder c=new StringBuilder(64);GetClassName(p,c,64);return s.ToString().Replace((char)9,' ')+((char)9).ToString()+(c.ToString()=="#32770"?"dialog":"");}
+static string Name(IntPtr h){StringBuilder s=new StringBuilder(200);GetWindowText(h,s,200);return s.ToString().Replace((char)9,' ').Replace((char)10,' ').Replace((char)13,' ');}
+// Every app window, front to back: its title and how it is shown, one to a line.
+public static string List(long[] own){
+if(own==null)own=new long[0];
+StringBuilder o=new StringBuilder();int n=0;
+EnumWindows(delegate(IntPtr h,IntPtr l){
+if(Array.IndexOf(own,h.ToInt64())>=0||!Shown(h))return true;
+if(n++>=30)return false;
+if(o.Length>0)o.Append((char)10);
+o.Append(Name(h));o.Append(IsIconic(h)?" (minimized)":IsZoomed(h)?" (maximized)":"");
+return true;},IntPtr.Zero);
+return o.ToString();}
+// The window whose title holds these words, the nearest to the front first; with no words, the window in front. 0 when there is none.
+public static long Find(string want,long[] own){
+if(own==null)own=new long[0];
+if(want==null||want.Trim().Length==0)return Front(own);
+string w=want.Trim().ToLowerInvariant();long hit=0;
+EnumWindows(delegate(IntPtr h,IntPtr l){
+if(Array.IndexOf(own,h.ToInt64())>=0||!Shown(h))return true;
+if(Name(h).ToLowerInvariant().IndexOf(w)>=0){hit=h.ToInt64();return false;}
+return true;},IntPtr.Zero);
+return hit;}
+// Arranges one window and gives back its title ("" when there is no such window). Halves use the
+// part of the screen the taskbar leaves free.
+public static string Place(long handle,string op){
+if(handle==0)return "";
+IntPtr h=new IntPtr(handle);string name=Name(h);
+if(op=="minimize"){ShowWindow(h,6);return name;}
+if(op=="close"){PostMessage(h,0x0010,IntPtr.Zero,IntPtr.Zero);return name;}
+if(op=="maximize"){ShowWindow(h,3);Focus(h);return name;}
+if(op=="restore"){ShowWindow(h,9);Focus(h);return name;}
+if(op=="left"||op=="right"){
+R a;if(!SystemParametersInfo(0x0030,0,out a,0)){a.l=0;a.t=0;a.r=GetSystemMetrics(0);a.b=GetSystemMetrics(1);}
+int w=(a.r-a.l)/2;
+ShowWindow(h,9);Thread.Sleep(60);
+MoveWindow(h,op=="left"?a.l:a.l+w,a.t,w,a.b-a.t,true);}
+Focus(h);return name;}
 // The window that appeared since "before", brought to the front.
 public static bool Fresh(long[] before,int tries){
 if(before==null)before=new long[0];
@@ -399,6 +443,215 @@ const LINK = /^(https?:\/\/[^\s]+|(mailto|tel|sms|whatsapp|tg|msteams|zoommtg|sp
 const FOLDERS = { desktop: "Desktop", documents: "MyDocuments", "my documents": "MyDocuments", pictures: "MyPictures", photos: "MyPictures", music: "MyMusic", videos: "MyVideos", home: "UserProfile", "user folder": "UserProfile" };
 const EXPLORER = /^(file ?explorer|windows explorer|explorer|files|my files|this pc|my computer)$/i;
 
+/** Sky Cloud's own tools (files, commands, the clipboard, window layout) answer only to the AURA desktop app, never to a web page. */
+const SKY_TOOLS = ["files", "run", "clip", "window"];
+/** Files that hold keys, passwords or sign-ins: never read, written or moved. */
+const SECRET_FILE = /(^|[\\/])\.(ssh|aws|gnupg|kube|azure|docker)([\\/]|$)|wallet|credential|passw(or)?d|(^|[\\/])\.env(\.[\w-]+)?$|id_(rsa|ed25519|ecdsa)|\.(pem|pfx|p12|kdbx|ppk)$|[\\/](login data|cookies|web data)$|keychain/i;
+const ALIASES = { "my documents": "documents", docs: "documents", document: "documents", photos: "pictures", images: "pictures", download: "downloads", "user folder": "home", user: "home", "~": "home" };
+let known = null;
+/** The user's own folders, wherever Windows really keeps them (OneDrive may have moved Desktop and Documents). */
+async function knownFolders() {
+  if (known) return known;
+  const home = os.homedir();
+  known = { home, desktop: path.join(home, "Desktop"), documents: path.join(home, "Documents"), downloads: path.join(home, "Downloads"), pictures: path.join(home, "Pictures"), music: path.join(home, "Music"), videos: path.join(home, "Videos") };
+  if (isWin) {
+    try {
+      const out = await ps("$d=@('Desktop','MyDocuments','MyPictures','MyMusic','MyVideos')|ForEach-Object{[Environment]::GetFolderPath($_)};$dl=try{(New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path}catch{''};(@($d)+$dl) -join [char]9", 15000);
+      const [desktop, documents, pictures, music, videos, downloads] = out.split("\t").map((v) => v.trim());
+      for (const [k, v] of Object.entries({ desktop, documents, pictures, music, videos, downloads })) if (v) known[k] = v;
+    } catch { /* the usual places stand */ }
+  }
+  return known;
+}
+/** Why a real location may not be touched, or "". */
+function offLimits(abs) {
+  if (SECRET_FILE.test(abs)) return "Files that hold keys, passwords or sign-ins are left alone.";
+  if (!isWin) return "";
+  const low = abs.toLowerCase();
+  const roots = [process.env.SystemRoot || "C:\\Windows", process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.ProgramData].filter(Boolean).map((r) => path.resolve(r).toLowerCase());
+  if (roots.some((r) => low === r || low.startsWith(r + path.sep)) || /\\appdata(\\|$)/.test(low) || /^[a-z]:\\(\$recycle\.bin|system volume information|recovery|boot)(\\|$)/.test(low)) return "Windows' own folders and app data are left alone. Work in the user's folders.";
+  return "";
+}
+/** A path from Sky Cloud as a real location: a full path, or one that starts with one of the user's folders by name. */
+async function place(p) {
+  const raw = String(p || "").trim().replace(/^~(?=[\\/]|$)/, "Home");
+  if (!raw) throw new Error("No path was given.");
+  let abs;
+  if (/^[a-z]:[\\/]/i.test(raw) || (!isWin && raw.startsWith("/"))) abs = path.resolve(raw);
+  else {
+    const folders = await knownFolders();
+    const [head, ...rest] = raw.split(/[\\/]+/).filter(Boolean);
+    const key = String(head || "").toLowerCase(), base = folders[ALIASES[key] ?? key];
+    if (!base) throw new Error(`"${raw}" is not a full path. Give a full path (C:\\...) or start with Desktop, Documents, Downloads, Pictures, Music, Videos or Home.`);
+    abs = path.resolve(base, ...rest);
+  }
+  const why = offLimits(abs);
+  if (why) throw new Error(why);
+  return abs;
+}
+const exists = (p) => fs.stat(p).then((st) => st, () => null);
+const size = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`);
+const when = (d) => { const z = (v) => String(v).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+const SKIP_DIRS = /^(node_modules|appdata|\$recycle\.bin|system volume information|__pycache__|\..*)$/i;
+
+/** Files whose name holds the words (or fits the * pattern), newest first. Looks through folders within a time and size limit. */
+async function findFiles(want, roots) {
+  const esc = String(want).trim().replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");
+  const rule = new RegExp(/[*?]/.test(want) ? `^${esc}$` : esc, "i");
+  const hits = [], queue = roots.map((r) => ({ dir: r, depth: 0 })), until = Date.now() + 20000;
+  let seen = 0;
+  while (queue.length && seen < 60000 && hits.length < 400 && Date.now() < until) {
+    const { dir, depth } = queue.shift();
+    let items;
+    try { items = await fs.readdir(dir, { withFileTypes: true }); } catch { continue; }
+    for (const it of items) {
+      seen++;
+      const full = path.join(dir, it.name);
+      if (it.isDirectory()) { if (depth < 7 && !SKIP_DIRS.test(it.name)) queue.push({ dir: full, depth: depth + 1 }); }
+      if (rule.test(it.name) && !offLimits(full)) hits.push({ full, dir: it.isDirectory() });
+    }
+  }
+  const rows = [];
+  for (const h of hits) { const st = await exists(h.full); if (st) rows.push({ ...h, st }); }
+  rows.sort((a, b) => b.st.mtimeMs - a.st.mtimeMs);
+  if (!rows.length) return `Nothing with "${want}" in its name was found${queue.length ? " in the time allowed; name a folder in path to look deeper" : ""}.`;
+  return `${rows.length} found, newest first${rows.length > 40 ? " (the first 40)" : ""}:\n` + rows.slice(0, 40).map((r) => `${r.full}  ${r.dir ? "[folder]" : size(r.st.size)}  ${when(r.st.mtime)}`).join("\n");
+}
+
+async function files(a) {
+  const op = a.op;
+  if (op === "find") {
+    const k = await knownFolders();
+    const roots = a.path ? [await place(a.path)] : [k.desktop, k.documents, k.downloads, k.pictures, k.music, k.videos];
+    return findFiles(a.text, [...new Set(roots)]);
+  }
+  const p = await place(a.path), st = await exists(p);
+  const missing = () => new Error(`There is nothing at ${p}. Use files find or files list to get the right name.`);
+  switch (op) {
+    case "list": {
+      if (!st) throw missing();
+      if (!st.isDirectory()) throw new Error(`${p} is a file, not a folder.`);
+      const rows = [];
+      for (const it of (await fs.readdir(p, { withFileTypes: true })).slice(0, 2000)) { const s2 = await exists(path.join(p, it.name)); if (s2) rows.push({ name: it.name, dir: s2.isDirectory(), st: s2 }); }
+      rows.sort((x, y) => y.st.mtimeMs - x.st.mtimeMs);
+      return `${p}: ${rows.length} item${rows.length === 1 ? "" : "s"}, newest first${rows.length > 120 ? " (the first 120)" : ""}\n` + rows.slice(0, 120).map((r) => `${r.name}  ${r.dir ? "[folder]" : size(r.st.size)}  ${when(r.st.mtime)}`).join("\n");
+    }
+    case "info": {
+      if (!st) throw missing();
+      const inside = st.isDirectory() ? (await fs.readdir(p).catch(() => [])).length : 0;
+      return `${p}: ${st.isDirectory() ? `a folder with ${inside} item${inside === 1 ? "" : "s"}` : `a file of ${size(st.size)}`}, changed ${when(st.mtime)}, made ${when(st.birthtime)}`;
+    }
+    case "read": {
+      if (!st) throw missing();
+      if (st.isDirectory()) throw new Error(`${p} is a folder. Use files list.`);
+      if (st.size > 2 * 1048576) throw new Error(`${p} is ${size(st.size)}, too big to read in one go. Open it with open_app instead.`);
+      const buf = await fs.readFile(p);
+      if (buf.subarray(0, 4096).includes(0)) throw new Error(`${path.basename(p)} is not a text file. Open it with open_app and use read to get its words.`);
+      return buf.toString("utf8").replace(/^\uFEFF/, "").slice(0, 60000) || "(the file is empty)";
+    }
+    case "write": case "append": {
+      if (st?.isDirectory()) throw new Error(`${p} is a folder. Give the file's own name.`);
+      const text = String(a.text ?? "");
+      await fs.mkdir(path.dirname(p), { recursive: true });
+      if (op === "append") { await fs.appendFile(p, text); return `added ${text.length} characters to ${p}`; }
+      // The earlier version is never lost for good: it goes to the Recycle Bin first.
+      let kept = "";
+      if (st && isWin) { try { await recycle(p); kept = "; the earlier version is in the Recycle Bin"; } catch { /* written over */ } }
+      await fs.writeFile(p, text);
+      return `${st ? "replaced" : "made"} ${p} (${text.length} characters, ${text.split("\n").length} lines)${kept}`;
+    }
+    case "mkdir": {
+      if (st) return `${p} is already there`;
+      await fs.mkdir(p, { recursive: true });
+      return `made the folder ${p}`;
+    }
+    case "move": case "copy": {
+      if (!st) throw missing();
+      let to = await place(a.to);
+      // Into a folder that is there: the name stays. Nothing is ever written over.
+      if ((await exists(to))?.isDirectory()) to = path.join(to, path.basename(p));
+      if (await exists(to)) throw new Error(`${to} is already there. Choose another name; nothing was changed.`);
+      await fs.mkdir(path.dirname(to), { recursive: true });
+      if (op === "copy") { await fs.cp(p, to, { recursive: true, errorOnExist: true, force: false }); return `copied to ${to}`; }
+      try { await fs.rename(p, to); } catch (e) { if (e.code !== "EXDEV") throw e; await fs.cp(p, to, { recursive: true, errorOnExist: true, force: false }); await fs.rm(p, { recursive: true }); }
+      return `moved to ${to}`;
+    }
+    case "delete": {
+      if (!st) throw missing();
+      const k = await knownFolders();
+      if (Object.values(k).some((f) => path.resolve(f).toLowerCase() === p.toLowerCase()) || path.parse(p).root === p) throw new Error("That is one of the user's main folders. Sky Cloud does not delete it.");
+      await recycle(p);
+      return `moved ${p} to the Recycle Bin (it can be restored from there)`;
+    }
+    case "zip": {
+      if (!st) throw missing();
+      let to = await place(a.to);
+      if (!/\.zip$/i.test(to)) to += ".zip";
+      if (await exists(to)) throw new Error(`${to} is already there. Choose another name.`);
+      if (!isWin) throw new Error("Zipping works on Windows only.");
+      await ps(`Compress-Archive -LiteralPath ${q(p)} -DestinationPath ${q(to)}`, 120000);
+      return `zipped into ${to}`;
+    }
+    case "unzip": {
+      if (!st) throw missing();
+      const to = a.to ? await place(a.to) : p.replace(/\.zip$/i, "") + (/\.zip$/i.test(p) ? "" : "-unzipped");
+      if (await exists(to)) throw new Error(`${to} is already there. Give another folder in to.`);
+      if (!isWin) throw new Error("Unzipping works on Windows only.");
+      await ps(`Expand-Archive -LiteralPath ${q(p)} -DestinationPath ${q(to)}`, 120000);
+      return `unzipped into ${to}`;
+    }
+    default: throw new Error("Unknown file job " + op);
+  }
+}
+/** To the Recycle Bin, never gone for good: a drive that has no Recycle Bin is refused. */
+async function recycle(p) {
+  if (!isWin) throw new Error("The Recycle Bin is on Windows only.");
+  await ps(`Add-Type -AssemblyName Microsoft.VisualBasic;$p=${q(p)};$d=New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($p));if($d.DriveType -ne 'Fixed'){throw 'That drive has no Recycle Bin, so this would be gone for good. Ask the user to delete it themselves.'};if(Test-Path -LiteralPath $p -PathType Container){[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($p,'OnlyErrorDialogs','SendToRecycleBin')}else{[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($p,'OnlyErrorDialogs','SendToRecycleBin')};'ok'`, 60000);
+}
+
+// Commands Sky Cloud started. What they print is kept (the end of it), so a long-running one can be checked on later.
+const jobs = new Map();
+let jobSeq = 0;
+const tail = (s, n = 20000) => (s.length > n ? `[${s.length - n} earlier characters left out]\n${s.slice(-n)}` : s);
+function startJob(cmd, cwd) {
+  const child = isWin
+    ? spawn("cmd.exe", ["/d", "/s", "/c", `"chcp 65001>nul & ${cmd}"`], { cwd, windowsHide: true, windowsVerbatimArguments: true, stdio: ["ignore", "pipe", "pipe"] })
+    : spawn("sh", ["-c", cmd], { cwd, stdio: ["ignore", "pipe", "pipe"] });
+  const job = { id: `j${++jobSeq}`, cmd: cmd.slice(0, 120), child, out: "", code: null, done: false };
+  const add = (d) => { job.out = (job.out + d.toString("utf8")).slice(-200000); };
+  child.stdout.on("data", add); child.stderr.on("data", add);
+  job.ended = new Promise((res) => {
+    child.on("error", (e) => { job.out += `\n${e.message}`; job.code = -1; job.done = true; res(); });
+    child.on("close", (code) => { if (!job.done) { job.code = code ?? -1; job.done = true; } res(); });
+  });
+  jobs.set(job.id, job);
+  for (const [id, j] of jobs) { if (jobs.size <= 8) break; if (j.done) jobs.delete(id); }
+  return job;
+}
+const report = (job) => `${job.done ? `exit code ${job.code}` : `still running as ${job.id}`}\n${tail(job.out.trim()) || "(it printed nothing)"}`;
+function stopJob(job) {
+  if (job.done) return;
+  if (isWin) execFile("taskkill", ["/pid", String(job.child.pid), "/t", "/f"], { windowsHide: true }, () => {});
+  else job.child.kill();
+}
+async function run(a) {
+  if (a.op === "output" || a.op === "stop") {
+    const job = a.text ? jobs.get(a.text) : [...jobs.values()].pop();
+    if (!job) throw new Error("No command started by Sky Cloud is known" + (a.text ? ` as ${a.text}` : "") + ".");
+    if (a.op === "stop") { const was = job.done; stopJob(job); await Promise.race([job.ended, new Promise((r) => setTimeout(r, 3000))]); return was ? `${job.id} had already ended\n${report(job)}` : `stopped ${job.id}\n${tail(job.out.trim(), 4000)}`; }
+    return report(job);
+  }
+  const cwd = a.cwd ? await place(a.cwd) : (await knownFolders()).home;
+  if (!(await exists(cwd))?.isDirectory()) throw new Error(`The folder ${cwd} is not there. Make it with files mkdir, or give another in cwd.`);
+  const job = startJob(String(a.cmd), cwd);
+  const secs = a.op === "start" ? 2 : Math.max(1, Math.min(300, Number(a.secs) || 60));
+  await Promise.race([job.ended, new Promise((r) => setTimeout(r, secs * 1000))]);
+  if (job.done) return report(job);
+  return a.op === "start"
+    ? `started as ${job.id}, in ${cwd}. What it has printed so far:\n${tail(job.out.trim(), 4000) || "(nothing yet)"}\nCheck on it with run op output, end it with run op stop.`
+    : `still running as ${job.id} after ${secs} seconds; it was left running. What it has printed so far:\n${tail(job.out.trim(), 6000) || "(nothing yet)"}\nCheck on it with run op output, end it with run op stop.`;
+}
+
 /** What a click really landed on, in words for the model, plus the spot (0-1 of the screen) for Sky Cloud's own pointer. */
 function aimed(verb, want, out) {
   const [x, y, how = "point", label = "", more = "", title = "", sw, sh] = String(out).split("\t");
@@ -426,6 +679,7 @@ function typed(text, keys, out) {
 
 async function act(a) {
   if (cfg.paused) throw new Error("Companion is paused");
+  if (SKY_TOOLS.includes(a.type) && a.direct !== true) throw new Error("Unknown action " + a.type);
   const X = Math.round((a.x ?? 0) * scale), Y = Math.round((a.y ?? 0) * scale);
   // Sky Cloud sends positions as 0-1 of the main screen (nx, ny); older callers send screenshot pixels.
   const frac = (v) => (typeof v === "number" && v >= 0 && v <= 1 ? v : null);
@@ -517,6 +771,23 @@ async function act(a) {
       return { result: controls, front: title, dialog: kind === "dialog" };
     }
     case "wait": await new Promise((r) => setTimeout(r, Math.min(5000, a.ms ?? 1000))); return "waited";
+    case "files": return files(a);
+    case "run": return run(a);
+    case "clip": {
+      if (a.op === "write") { const text = String(a.text ?? ""); await ps(`Set-Clipboard -Value ${q(text)}`); return `copied ${text.length} characters to the clipboard`; }
+      const got = await ps("$c=Get-Clipboard -Raw;if($null -eq $c){''}else{[string]$c}");
+      return got ? got.slice(0, 60000) : "The clipboard holds no text right now.";
+    }
+    case "window": {
+      if (a.op === "list") return (await ps(`[W]::List(${own})`)) || "No app windows are open.";
+      if (a.op === "desktop") { await ps("(New-Object -ComObject Shell.Application).MinimizeAll();Start-Sleep -m 250"); return "every window was minimized; the desktop is showing"; }
+      const want = String(a.app ?? "").slice(0, 120);
+      const none = `No open window has "${want}" in its title. Open windows: `;
+      const out = await ps(`$h=[W]::Find(${q(want)},${own});if($h -eq 0){throw (${q(none)}+([W]::List(${own})).Replace([string][char]10,'; '))};$n=[W]::Place($h,${q(a.op)});Start-Sleep -m 220;$n+[char]9+[W]::Title()`);
+      const [name = "", title = ""] = String(out).split("\t");
+      const did = { focus: "brought to the front", left: "put on the left half of the screen", right: "put on the right half of the screen", maximize: "maximized", minimize: "minimized", restore: "restored", close: "asked to close" }[a.op] ?? a.op;
+      return front(`"${name.slice(0, 120)}" was ${did}`, a.op === "minimize" || a.op === "close" ? title : "");
+    }
     default: throw new Error("Unknown action " + a.type);
   }
 }
@@ -581,7 +852,7 @@ if (process.send) {
       }
       if (m.op === "act") {
         const a = m.action && typeof m.action === "object" ? m.action : {};
-        const done = await act({ ...a, own: m.own });
+        const done = await act({ ...a, own: m.own, direct: true });
         const result = typeof done === "string" ? done : done.result;
         if (a.type !== "look" && a.type !== "scan" && a.type !== "read") log(`sky ${a.type} ${JSON.stringify({ ...a, text: a.text ? `[${String(a.text).length} chars]` : undefined })} → ${String(result).slice(0, 160)}`);
         const more = typeof done === "object" ? { ...(done.at ? { at: done.at } : {}), ...(typeof done.front === "string" ? { front: done.front, dialog: done.dialog === true } : {}) } : {};
@@ -594,5 +865,5 @@ if (process.send) {
     }
   });
   // The app is gone: this helper must not stay behind holding the port.
-  process.on("disconnect", () => { try { shell?.kill(); } catch { /* already gone */ } process.exit(0); });
+  process.on("disconnect", () => { for (const j of jobs.values()) stopJob(j); try { shell?.kill(); } catch { /* already gone */ } process.exit(0); });
 }

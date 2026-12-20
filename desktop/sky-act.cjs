@@ -1,6 +1,19 @@
 // What the Sky Cloud bar may ask this laptop to do. Whatever the page sends is rebuilt from scratch:
 // a known kind of action, positions as 0-1 of the main screen, short text, a normal web address.
-const TYPES = ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "open_url", "open_app", "look", "read", "wait"];
+const TYPES = ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "open_url", "open_app", "look", "read", "wait", "files", "run", "clip", "window"];
+// The laptop's own tools and the jobs each one does. src/lib/skycloud/skyProtocol.ts keeps the same lists.
+const OPS = {
+  files: ["list", "find", "read", "write", "append", "mkdir", "move", "copy", "delete", "zip", "unzip", "info"],
+  run: ["run", "start", "output", "stop"],
+  clip: ["read", "write"],
+  window: ["list", "focus", "left", "right", "maximize", "minimize", "restore", "close", "desktop"],
+};
+const TEXT_MAX = 60000;
+// A path on this laptop: no network shares, no climbing out with "..", nothing a file name cannot hold.
+const pathy = (v) => { const p = str(v, 260).trim(); return p && !/[\u0000-\u001f<>"|?*]/.test(p) && !/^[\\/]{2}/.test(p) && !p.split(/[\\/]/).includes("..") ? p : ""; };
+// Commands that could ruin the computer or hide what they run are refused here too, whatever the page decided.
+const RUIN = /\bformat(\.com)?\s+[a-z]:|\b(diskpart|bcdedit|vssadmin|mkfs\w*|fdisk)\b|\bcipher\s+\/w|\bdd\s+if=|[\\/]windows[\\/]system32|%(systemroot|windir)%|\$env:(systemroot|windir)|-e(nc(odedcommand)?)?\s+[a-z0-9+/=]{24,}|frombase64string|\biex\b|invoke-expression|\bmshta\b|set-mppreference|disablerealtimemonitoring/i;
+const ruinous = (cmd) => RUIN.test(String(cmd).replace(/\^(.)/g, "$1"));
 // Links that only ever open an app at a place: a chat, a new email, a settings page. Never a file or a command.
 const APP_LINK = /^(mailto|tel|sms|whatsapp|tg|msteams|zoommtg|spotify|bingmaps|ms-settings|ms-clock|ms-photos|ms-calculator|onenote):[^\s"<>|\u0000-\u001f]{1,580}$/i;
 const POINTER = ["click", "double_click", "right_click", "drag"];
@@ -21,7 +34,7 @@ function cleanAction(raw) {
   if (aimed) { const target = str(o.target, 160).replace(/[\u0000-\u001f]/g, " ").trim(); if (target) a.target = target; }
   // How long the real pointer takes to travel there, in milliseconds.
   if (aimed && typeof o.glide === "number") { const glide = whole(o.glide, 0, 800, 0); if (glide > 0) a.glide = glide; }
-  if (a.type === "type") { a.text = str(o.text, 2000); if (!a.text) return null; const keys = str(o.keys, 60); if (keys) a.keys = keys; if (o.clear === true) a.clear = true; }
+  if (a.type === "type") { a.text = str(o.text, TEXT_MAX); if (!a.text) return null; const keys = str(o.keys, 60); if (keys) a.keys = keys; if (o.clear === true) a.clear = true; }
   if (a.type === "key") { a.keys = str(o.keys, 60); if (!a.keys) return null; }
   if (a.type === "scroll") a.amount = whole(o.amount, -20, 20, 3);
   if (a.type === "wait") a.ms = whole(o.ms, 0, 5000, 900);
@@ -32,6 +45,30 @@ function cleanAction(raw) {
     const scheme = /^([a-z][a-z0-9+.-]+):/i.exec(a.app);
     if (!a.app || /[\u0000-\u001f<>"|]/.test(a.app) || /^[\\/]{2}/.test(a.app) || a.app.includes("..") || (scheme && scheme[1].toLowerCase() !== "ms-settings")) return null;
   }
+  if (OPS[a.type]) {
+    if (!OPS[a.type].includes(o.op)) return null;
+    a.op = o.op;
+  }
+  if (a.type === "files") {
+    const path = pathy(o.path), to = pathy(o.to);
+    if (a.op === "find") { a.text = str(o.text, 200).trim(); if (!a.text) return null; if (path) a.path = path; return a; }
+    if (!path) return null;
+    a.path = path;
+    if (a.op === "write" || a.op === "append") { if (typeof o.text !== "string") return null; a.text = str(o.text, TEXT_MAX); }
+    if (a.op === "move" || a.op === "copy" || a.op === "zip") { if (!to) return null; a.to = to; }
+    if (a.op === "unzip" && to) a.to = to;
+  }
+  if (a.type === "run") {
+    if (a.op === "run" || a.op === "start") {
+      a.cmd = str(o.cmd, 1200).trim();
+      if (!a.cmd || /[\u0000-\u001f]/.test(a.cmd) || ruinous(a.cmd)) return null;
+      const cwd = pathy(o.cwd);
+      if (cwd) a.cwd = cwd;
+      a.secs = whole(o.amount, 1, 300, 60);
+    } else { const id = str(o.text, 12).trim(); if (/^j\d{1,6}$/.test(id)) a.text = id; }
+  }
+  if (a.type === "clip" && a.op === "write") { a.text = str(o.text, TEXT_MAX); if (!a.text) return null; }
+  if (a.type === "window") { const app = str(o.app, 120).replace(/[\u0000-\u001f]/g, " ").trim(); if (app) a.app = app; }
   return a;
 }
 
@@ -49,4 +86,4 @@ function hits(a, rect, screen) {
   return inside(a.nx, a.ny) || inside(a.nx2, a.ny2);
 }
 
-module.exports = { cleanAction, pressesEsc, hits };
+module.exports = { cleanAction, pressesEsc, hits, ruinous, OPS };

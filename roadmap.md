@@ -58,3 +58,13 @@
 - [x] Several steps per call (`then`), typing into the right box with a check, app links, reading a window's words, popup naming, recovery rules, task memory in the carry-on reminder.
 - [ ] Waits on the owner: publish the site, then install the new Aura-Setup.exe (app version 5) once the Windows build finishes.
 - [ ] Not yet run with a real voice session on a Windows laptop; the Windows build self-test covers typing into a box, reading a window and link refusal.
+
+## Sky Cloud (20 Dec): works like a person — ten upgrades in one build
+- [x] Thinking: `think` hands planning, careful writing, web search and code to a stronger model on the server (Ultra only); long text travels as drafts.
+- [x] Code: writes a whole file, saves it, runs it, reads the output and repairs it.
+- [x] Staying on a job: plan kept in the carry-on reminder; "done" with no proof, or after a failed step, is sent back once to be checked.
+- [x] Files with no window (find, list, read, write, move, copy, zip, Recycle Bin), commands with output, clipboard, windows side by side, closer look at small icons, keyboard shortcuts for browser and apps.
+- [x] 1360 checks pass (many wordings per rule); file and command tools run for real on a stand-in laptop; Windows code compiles and its commands parse; Windows build self-test extended.
+- [ ] Not run with a real AI session: this workspace has no AI keys, so the quality of plans, searches and written code is unseen until tried on the published app.
+- [ ] Waits on the owner: publish, then install the new Aura-Setup.exe (app version 6). Thinking, search and code writing work after publishing alone; files, commands, clipboard and window layout need the new app.
+- [ ] Not built: reading PDF/Word files as text without opening them; acting on Mac.

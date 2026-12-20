@@ -9,7 +9,7 @@ import { SKY_APP_LATEST, SKY_APP_VERSION, SKY_SHORTCUTS, shortcutLabel, skyDeskt
 import { skySpeed, type SkySpeed } from "@/lib/skycloud/skyProtocol";
 
 const SPEEDS: { id: SkySpeed; label: string }[] = [{ id: "deliberate", label: "Calm" }, { id: "balanced", label: "Normal" }, { id: "fast", label: "Fast" }];
-const ASKS = ["Open my Downloads folder", "Chrome lo YouTube open chey", "Notepad lo list rasi save chey", "इस फ़ाइल का नाम बदल दो", "Turn on dark mode", "ఈ ఫోల్డర్‌లో PDF లు వెతుకు", "Search for flights to Hyderabad", "Close every window except this one"];
+const ASKS = ["Open my Downloads folder", "Chrome lo YouTube open chey", "Oka Python calculator rasi run chey", "इस फ़ाइल का नाम बदल दो", "Find yesterday's PDF and move it to Documents", "ఈ ఫోల్డర్‌లో PDF లు వెతుకు", "Put Chrome on the left and Notepad on the right", "Look up today's gold price and note it down"];
 const CHARGE = [
   { icon: Power, t: "Stop any time", d: "Press Stop on the dock, or Esc twice. It ends the task at once." },
   { icon: Hand, t: "Your mouse wins", d: "Touch your mouse and Sky Cloud waits until your hand rests." },
@@ -118,7 +118,7 @@ export function SkyCloudHome({ signedIn }: { signedIn: boolean | null }) {
             <div className="sp-start">
               <p><b>Sky Cloud is on.</b> Press <kbd>{shortcutLabel(info.shortcut)}</kbd> in any app, or open it here.</p>
               <button type="button" className="sp-btn" onClick={() => void desk.open()}>Open Sky Cloud<ArrowUpRight className="h-4 w-4" aria-hidden="true" /></button>
-              {older && <p className="sp-soft">A newer AURA app is out: it types into the right box and checks the text arrived, reads windows exactly, and deals with popups by itself. <Link to="/download">Get it</Link>.</p>}
+              {older && <p className="sp-soft">A newer AURA app is out: it works on your files directly, writes and runs code, copies between apps and arranges windows side by side. <Link to="/download">Get it</Link>.</p>}
             </div>
           ) : (
             <div className="sp-start">
