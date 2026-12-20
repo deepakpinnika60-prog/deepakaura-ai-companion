@@ -32,6 +32,13 @@ export const ROLE_LABEL: Record<MaxRole, string> = {
 
 export const isActive = (s: string) => s === "queued" || s === "running";
 
+/** Work only a computer can do: running code, working something out exactly, or producing a file. Things the goal rules out do not count. */
+const COMPUTER_WORK = /\b(python|javascript|script|code|program|algorithm|run|execute|compute|calculat\w*|simulat\w*|csv|xlsx?|excel|spreadsheet|chart|graph|plot|pdf|docx|pptx|zip|json|save\s+(it|them|this|the\s+\w+)?\s*(to|as|in|into)|data\s+file)\b|కోడ్|ప్రోగ్రామ్|कोड|प्रोग्राम/i;
+export function needsComputer(goal: string): boolean {
+  const ask = goal.replace(/(?:^|[.!?;]\s*)\s*(?:no|without|do not|don't|dont|skip|avoid)\s+[^.!?;]*/gi, " ");
+  return COMPUTER_WORK.test(ask);
+}
+
 /** Turns the Lead's JSON into a safe plan: 1-7 work steps, always closed by one Reviewer step.
  * Without a cloud computer, code steps become Analyst steps so the plan still finishes. */
 export function parsePlan(raw: string, goal: string, opts: { computer?: boolean; inputs?: boolean; apps?: string[] } = {}): MaxStep[] {
@@ -52,6 +59,9 @@ export function parsePlan(raw: string, goal: string, opts: { computer?: boolean;
   }
   const steps: { role: MaxRole; title: string; brief: string; query?: string; app?: string }[] = work.length ? work : [
     ...(excludesWebResearch(goal) ? [] : [{ role: "researcher" as MaxRole, title: "Research the goal", brief: goal, query: "" }]),
+    // No plan came back, but the goal asks for code to be run or a file to be made: that is still done on the
+    // computer, never written up as if it had been.
+    ...(opts.computer && needsComputer(goal) ? [{ role: "coder" as MaxRole, title: "Do the work on the cloud computer", brief: `Write and run Python that does exactly what the goal asks, save every file it asks for, and print the results: ${goal}` }] : []),
     { role: "writer" as MaxRole, title: "Draft the deliverable", brief: `Write the complete deliverable for: ${goal}` },
   ];
   // Attached files are only readable on the computer, so make sure one step opens them first.

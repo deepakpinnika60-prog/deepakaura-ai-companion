@@ -16,19 +16,9 @@ export const Route = createFileRoute("/api/sky-brain")({
         if (!user) return signInRequired();
         const body = parseBrainRequest(await readJson(request, BODY_LIMITS.small * 2).catch(() => null));
         if (!body) return Response.json({ ok: false, error: "That is not something to think about: say what is wanted in ask." }, { status: 400 });
-        // Entitlements are read through the caller's own session, the same way the live session's are.
-        const [role, subscription, plan] = await Promise.all([
-          user.sb.rpc("has_role", { _user_id: user.userId, _role: "admin" }),
-          user.sb.from("aura_subscriptions").select("id").eq("user_id", user.userId).eq("status", "active").in("plan", ["ultra", "flash"]).gt("current_period_end", new Date().toISOString()).limit(1).maybeSingle(),
-          user.sb.from("user_plans").select("plan,expires_at").eq("user_id", user.userId).maybeSingle(),
-        ]);
-        if (role.error || subscription.error || plan.error) return Response.json({ ok: false, error: "Your access could not be checked just now. Try again in a moment." }, { status: 503 });
-        const paid = role.data === true || !!subscription.data || (plan.data && plan.data.plan !== "free" && (!plan.data.expires_at || Date.parse(plan.data.expires_at) > Date.now()));
-        if (!paid) return Response.json({ ok: false, error: "Planning, web search and code in Sky Cloud need AURA Ultra." }, { status: 403 });
-        if (role.data !== true) {
-          const { getAppSettings } = await import("@/lib/appSettings.server");
-          if (!(await getAppSettings()).skycloud_enabled) return Response.json({ ok: false, error: "Sky Cloud is paused by the owner right now." }, { status: 503 });
-        }
+        const { skyAccess } = await import("@/lib/skycloud/skyAccess.server");
+        const access = await skyAccess(user);
+        if (!access.ok) return Response.json({ ok: false, error: access.error }, { status: access.status });
         const { runSkyBrain } = await import("@/lib/skycloud/skyBrain.server");
         const reply = await runSkyBrain(body, AbortSignal.any([request.signal, AbortSignal.timeout(SKY_BRAIN.budget[body.kind] + 5000)]));
         return Response.json(reply, { headers: { "Cache-Control": "no-store" } });

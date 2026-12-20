@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { supabase } from "@/integrations/supabase/client";
 import { SkyBar, type SkyBarState } from "@/components/skycloud/SkyBar";
 import { skyDesktop } from "@/lib/skycloud/skyDesktop";
+import { agentLabel } from "@/lib/skycloud/skyAgents";
 import { skySpeed } from "@/lib/skycloud/skyProtocol";
 import { useSkyCloud } from "@/lib/skycloud/useSkyCloud";
 
@@ -78,18 +79,32 @@ function SkyBarWindow() {
     void api.current.toggleVoice().then((on) => setTyping(!on));
   }, []);
 
+  // "Carry on" pressed on the Sky Cloud page: the task's goal and what was done are handed to the bar once.
+  const resume = useCallback(() => {
+    const text = localStorage.getItem("sky.resume");
+    if (!text) return;
+    localStorage.removeItem("sky.resume");
+    api.current.send(text);
+  }, []);
+  useEffect(() => {
+    resume();
+    const onStore = (e: StorageEvent) => { if (e.key === "sky.resume" && e.newValue) resume(); };
+    window.addEventListener("storage", onStore);
+    return () => window.removeEventListener("storage", onStore);
+  }, [resume]);
+
   useEffect(() => {
     if (!desk) return;
     return desk.onEvent((e) => {
       const s = api.current;
       if (e.type === "hidden") s.end();
-      else if (e.type === "shown") setTyping(!s.voice);
+      else if (e.type === "shown") { setTyping(!s.voice); resume(); }
       else if (e.type === "escape") escape();
       else if (e.type === "user-input") s.userInput();
       else if (e.type === "removed") s.removeItem(e.id);
       else if (e.type === "review") s.answerReview(e.ok);
     });
-  }, [desk, escape]);
+  }, [desk, escape, resume]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -112,10 +127,10 @@ function SkyBarWindow() {
     );
   }
 
-  const state: SkyBarState = sky.review ? "review" : sky.held ? "held" : sky.working ? "working"
+  const state: SkyBarState = sky.review ? "review" : sky.paused ? "paused" : sky.held ? "held" : sky.working ? "working"
     : sky.conn === "connecting" ? "connecting" : sky.conn === "off" ? (sky.error ? "error" : "idle")
     : sky.liveState === "hearing" || sky.liveState === "thinking" || sky.liveState === "speaking" ? sky.liveState : "listening";
-  const status = state === "review" ? "Waiting for your OK" : state === "held" ? "Paused while you use the mouse" : state === "working" ? (sky.doing || "Working")
+  const status = state === "review" ? "Waiting for your OK" : state === "paused" ? "Paused. Press play to carry on" : state === "held" ? "Paused while you use the mouse" : state === "working" ? (sky.doing || "Working")
     : state === "connecting" ? "Connecting" : state === "hearing" ? "Listening" : state === "thinking" ? "Thinking" : state === "speaking" ? "Speaking"
     : state === "listening" ? (sky.voice ? "Listening" : "Talk or type") : "Talk or type";
   const error = signedIn === false ? "Sign in to AURA first, then open Sky Cloud again." : sky.error;
@@ -124,9 +139,9 @@ function SkyBarWindow() {
     <main className="sky-workspace sky-barwin">
       <div ref={wrap}>
         <SkyBar
-          view={{ state, status, voice: sky.voice, working: sky.busy, steps: sky.steps, reply: sky.reply, error, review: sky.review }}
+          view={{ state, status, voice: sky.voice, working: sky.busy || sky.paused, steps: sky.steps, reply: sky.reply, error, review: sky.review, paused: sky.paused, ...(sky.agent ? { agent: agentLabel(sky.agent) } : {}) }}
           typing={typing} onTyping={setTyping}
-          onSend={sky.send} onVoice={voice} onStop={sky.stopTask} onMinimize={minimize} onReview={sky.answerReview}
+          onSend={sky.send} onVoice={voice} onStop={sky.stopTask} onPause={sky.pauseTask} onResume={sky.resumeTask} onMinimize={minimize} onReview={sky.answerReview}
         />
       </div>
     </main>

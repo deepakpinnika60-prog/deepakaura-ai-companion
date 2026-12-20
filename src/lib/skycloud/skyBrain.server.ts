@@ -6,7 +6,7 @@
 import { coderLLM, operatorLLM } from "@/lib/operatorBrain.server";
 import { tavilySearch } from "@/lib/tavily.server";
 import { webSearch } from "@/lib/websearch.server";
-import { SKY_BRAIN, brainPrompt, cleanCode, planSteps, planText, searchUrl, type SkyBrainReply, type SkyBrainRequest } from "./skyBrain";
+import { SKY_BRAIN, brainPrompt, cleanCode, parseVerdict, planSteps, planText, searchUrl, type SkyBrainReply, type SkyBrainRequest } from "./skyBrain";
 
 type Page = { title: string; url: string; text: string };
 
@@ -40,6 +40,10 @@ export async function runSkyBrain(req: SkyBrainRequest, signal: AbortSignal): Pr
       const steps = planSteps(await operatorLLM("plan", p.system, p.user, { abortSignal: signal, budgetMs, maxTokens: 1100 }));
       if (!steps.length) return { ok: false, error: "No plan came back. Work it out one step at a time from the screen." };
       return { ok: true, text: planText(steps), steps };
+    }
+    if (req.kind === "review") {
+      const verdict = parseVerdict(await operatorLLM("plan", p.system, p.user, { abortSignal: signal, budgetMs, maxTokens: 400 }));
+      return verdict ? { ok: true, text: verdict.ok ? "The record shows the task is done." : verdict.missing, verdict } : { ok: false, error: "The reviewer's answer could not be read." };
     }
     if (req.kind === "code") {
       const code = cleanCode(await coderLLM(p.system, p.user, { abortSignal: signal, budgetMs, maxTokens: 12_000 }));

@@ -1373,6 +1373,46 @@ export type Database = {
         }
         Relationships: []
       }
+      sky_tasks: {
+        Row: {
+          checked: string
+          ended_at: string | null
+          goal: string
+          id: string
+          started_at: string
+          status: string
+          steps: NonNullable<Json>
+          summary: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked?: string
+          ended_at?: string | null
+          goal: string
+          id?: string
+          started_at?: string
+          status: string
+          steps?: NonNullable<Json>
+          summary?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          checked?: string
+          ended_at?: string | null
+          goal?: string
+          id?: string
+          started_at?: string
+          status?: string
+          steps?: NonNullable<Json>
+          summary?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       studio_app_records: {
         Row: {
           collection: string

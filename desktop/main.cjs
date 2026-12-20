@@ -8,12 +8,14 @@ const path = require("path");
 const fs = require("fs");
 const os = require("os");
 const { cleanAction, pressesEsc, hits } = require("./sky-act.cjs");
+const policy = require("./sky-policy.cjs");
 
 const SITE = process.env.AURA_SITE_URL || "https://auramax.space";
 const ORIGIN = new URL(SITE).origin;
 const HOME = path.join(os.homedir(), ".aura-companion");
 const CFG = path.join(HOME, "config.json");
 const SKY_CFG = path.join(HOME, "sky.json");
+const AUDIT = path.join(HOME, "sky-audit.jsonl");
 const SHORTCUTS = ["Control+Space", "Alt+Space", "Control+Shift+Space", "Control+Alt+S"];
 const BAR_W = 620, BAR_MIN = 64, BAR_MAX = 460, BAR_TOP = 10;
 let companion, win, bar, overlay, tray;
@@ -22,6 +24,9 @@ const asks = new Map();
 // Clicking and typing is built for Windows. (Build machines set the second switch to check the wiring.)
 const CAN_ACT = process.platform === "win32" || !!process.env.AURA_COMPANION_SHELL;
 let barReady = false, overlaySolid = false, busy = false, quietUntil = 0, watch = null, lastCursor = null, lastUserEvent = 0, shortcutOk = false;
+// The app's own gate: approvals the user gave on the card, how many steps a minute, and the card being shown.
+const grants = new policy.Grants(), rate = new policy.RateGate();
+let pendingReview = null, reviewSeq = 0, lastInk = null, lastSeen = "";
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return {}; } };
 const sky = { consent: false, shortcut: SHORTCUTS[0], ...readJson(SKY_CFG) };
@@ -35,7 +40,7 @@ const fromSite = (e) => { try { return new URL(e.senderFrame.url).origin === ORI
 const fromBar = (e) => alive(bar) && e.sender === bar.webContents && fromSite(e);
 const fromOverlay = (e) => alive(overlay) && e.sender === overlay.webContents;
 const tellBar = (event) => { if (alive(bar)) bar.webContents.send("sky:event", event); };
-const info = () => ({ version: 6, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
+const info = () => ({ version: 7, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
 
 // The helper that moves the mouse and types. The app owns it and talks to it directly, so there is
 // no pairing to lose; if it ever stops, it is started again.
@@ -109,14 +114,17 @@ function cleanInk(s) {
     })),
     cursor: o.cursor && typeof o.cursor === "object" ? { x: num(o.cursor.x), y: num(o.cursor.y), ms: Math.min(2000, Math.max(0, Number(o.cursor.ms) || 0)), label: text(o.cursor.label, 80) } : null,
     click: Math.max(0, Math.floor(Number(o.click) || 0)),
-    review: o.review && typeof o.review === "object" ? { id: Number(o.review.id) || 0, text: text(o.review.text, 160), ...at(o.review) } : null,
+    // The approval card is the app's own: a page cannot put one on the screen or word it.
+    review: null,
     glow: o.glow === true,
   };
 }
 
 function showInk(raw) {
   try {
-    const state = cleanInk(raw);
+    if (raw !== undefined) lastInk = cleanInk(raw);
+    const p = pendingReview;
+    const state = { ...(lastInk || cleanInk(null)), review: p ? { id: p.id, text: p.text, ...(p.at || {}) } : null };
     const empty = !state.marks.length && !state.notes.length && !state.cursor && !state.review && !state.glow;
     if (empty && !alive(overlay)) return;
     const layer = ensureOverlay();
@@ -125,8 +133,41 @@ function showInk(raw) {
     if (!empty) layer.showInactive();
   } catch { /* drawing on screen is optional; everything else must keep working */ }
 }
+/** Puts the app's approval card on the screen and waits for the user: "approved", "declined", "expired" or "cancelled". */
+function askUser(line, at) {
+  settleReview("cancelled");
+  return new Promise((resolve) => {
+    const id = ++reviewSeq;
+    pendingReview = { id, text: text(line, 300), at, resolve, timer: setTimeout(() => { if (pendingReview && pendingReview.id === id) settleReview("expired"); }, policy.REVIEW_MS) };
+    showInk();
+  });
+}
+function settleReview(answer) {
+  const p = pendingReview;
+  if (!p) return;
+  pendingReview = null;
+  clearTimeout(p.timer);
+  showInk();
+  p.resolve(answer);
+}
+/** The laptop's own record of every step asked of it: what, the verdict and how it went. Typed text is never written. */
+function audit(a, level, outcome, note) {
+  try {
+    fs.mkdirSync(HOME, { recursive: true });
+    try { if (fs.statSync(AUDIT).size > 512 * 1024) fs.renameSync(AUDIT, AUDIT + ".1"); } catch { /* no record yet */ }
+    fs.appendFileSync(AUDIT, JSON.stringify(policy.auditEntry(a, level, outcome, note)) + "\n");
+  } catch { /* the record is best effort; the step is not held up by it */ }
+}
+function readAudit(max) {
+  try {
+    return fs.readFileSync(AUDIT, "utf8").trim().split("\n").slice(-max).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  } catch { return []; }
+}
+
 function hideOverlay() {
   if (!alive(overlay)) return;
+  // The card is still waiting for an answer: it stays on the screen.
+  if (pendingReview) return;
   if (overlaySolid) { overlaySolid = false; overlay.setIgnoreMouseEvents(true, { forward: true }); }
   overlay.hide();
 }
@@ -161,7 +202,7 @@ function createBar() {
   // The bar only ever shows AURA's own bar page.
   bar.webContents.on("will-navigate", (e, url) => { try { if (new URL(url).origin !== ORIGIN) e.preventDefault(); } catch { e.preventDefault(); } });
   bar.on("moved", () => { clearTimeout(snapTimer); snapTimer = setTimeout(snapBar, 180); });
-  bar.on("closed", () => { bar = null; setBusy(false); hideOverlay(); });
+  bar.on("closed", () => { bar = null; settleReview("cancelled"); grants.clear(); setBusy(false); hideOverlay(); });
   bar.loadURL(`${SITE}/skycloud/bar`);
 }
 
@@ -174,6 +215,7 @@ function openBar() {
 function hideBar() {
   if (!alive(bar) || !bar.isVisible()) return;
   bar.hide();
+  settleReview("cancelled"); grants.clear();
   tellBar({ type: "hidden" });
   setBusy(false);
   hideOverlay();
@@ -189,7 +231,7 @@ function openSetup() {
 
 // ── Stop keys and "your mouse wins" ──────────────────────────────────────────────────────
 // Esc is taken from other apps only while Sky Cloud is acting or waiting on a review.
-const escOn = () => { try { globalShortcut.register("Escape", () => tellBar({ type: "escape" })); } catch { /* Stop on the bar still works */ } };
+const escOn = () => { try { globalShortcut.register("Escape", () => { settleReview("declined"); tellBar({ type: "escape" }); }); } catch { /* Stop on the bar still works */ } };
 const escOff = () => { try { globalShortcut.unregister("Escape"); } catch { /* was not registered */ } };
 function setBusy(on) {
   if (on === busy) return;
@@ -214,37 +256,15 @@ function bindShortcut() {
   try { shortcutOk = globalShortcut.register(sky.shortcut, toggleBar); } catch { shortcutOk = false; }
 }
 
-function wireIpc() {
-  ipcMain.handle("sky:info", (e) => (fromSite(e) ? info() : null));
-  ipcMain.handle("sky:setup", (e, o) => {
-    if (!fromSite(e)) return null;
-    if (o && typeof o.consent === "boolean") { sky.consent = o.consent; if (!o.consent && alive(bar)) bar.close(); }
-    if (o && SHORTCUTS.includes(o.shortcut)) { sky.shortcut = o.shortcut; bindShortcut(); }
-    saveSky();
-    return info();
-  });
-  // AURA's own pages hold this link anyway; handing it over keeps laptop control working when the page lost it.
-  ipcMain.handle("sky:pair", (e) => (fromSite(e) ? text(readJson(CFG).token, 96) : ""));
-  // Is this laptop ready to be clicked and typed on? Asking also wakes the helper up.
-  ipcMain.handle("sky:control", async (e) => {
-    if (!fromBar(e)) return { ok: false, error: "refused" };
-    if (!CAN_ACT) return { ok: false, error: "windows" };
-    let r = await askCompanion({ op: "status" }, 45000);
-    for (let i = 0; i < 3 && r.error === "helper"; i++) { await pause(1200); r = await askCompanion({ op: "status" }, 45000); }
-    if (!r.ok) return { ok: false, error: text(r.error, 40) };
-    return r.shell ? { ok: false, error: "shell", detail: text(r.shell, 200) } : { ok: true, paused: r.paused === true };
-  });
-  // One action, straight to the helper. Only the bar may ask, and only for what cleanAction lets through.
-  ipcMain.handle("sky:act", async (e, raw) => {
-    if (!fromBar(e)) return { ok: false, error: "refused" };
-    if (!CAN_ACT) return { ok: false, error: "windows" };
-    const a = cleanAction(raw);
-    if (!a) return { ok: false, error: "invalid" };
+/** Does one judged action through the helper, then reads the screen again so the result can be checked. */
+async function carryOut(a) {
     const own = [handle(bar), handle(overlay)].filter((h) => h > 0);
     // What can be pressed on the screen right now, read from Windows by name. Nothing is touched.
     // Also which window is in front and whether it is a dialog box, so a popup that appeared is named, not guessed.
     const scan = async (ms) => { const r = await askCompanion({ op: "act", action: { type: "scan" }, own }, ms); return r.ok ? { seen: text(r.result, 1800), front: text(r.front, 160), dialog: r.dialog === true } : { seen: "", front: "", dialog: false }; };
-    if (a.type === "look") { const s = await scan(9000); if (s.front) lastFront = s.front; return { ok: true, result: s.seen, settled: true }; }
+    // Did the screen's controls change since they were last read? That is the evidence a step did something.
+    const sawChange = (s) => { const changed = !!s.seen && s.seen !== lastSeen; if (s.seen) lastSeen = s.seen; return changed; };
+    if (a.type === "look") { const s = await scan(9000); if (s.front) lastFront = s.front; sawChange(s); return { ok: true, result: s.seen, settled: true }; }
     // The words in the window in front, read from Windows. Nothing is touched.
     if (a.type === "read") { const r = await askCompanion({ op: "act", action: a, own }, 14000); return r.ok ? { ok: true, result: text(r.result, 3200), settled: true } : { ok: false, error: text(r.error, 300) }; }
     // The laptop's own tools: files, commands, the clipboard, window layout. No pointer travels, and a
@@ -254,13 +274,21 @@ function wireIpc() {
       const r = await askCompanion({ op: "act", action: a, own }, wait);
       if (!r.ok) return { ok: false, error: text(r.error, 600) };
       const out = { ok: true, result: text(r.result, 60000), settled: true };
+      // A file job is checked by looking again: is the thing where it should be, or gone?
+      const where = a.type === "files" ? { write: a.path, append: a.path, mkdir: a.path, move: a.to, copy: a.to, delete: a.path }[a.op] : undefined;
+      if (where) {
+        const c = await askCompanion({ op: "act", action: { type: "files", op: "info", path: where }, own }, 15000);
+        const gone = a.op === "delete";
+        out.verified = gone ? !c.ok : c.ok === true;
+        out.check = gone ? (c.ok ? "it is still there" : "it is no longer there") : c.ok ? text(c.result, 200) : "it could not be found afterwards";
+      }
       // Files and the clipboard leave the screen as it was; a command or a moved window may not.
       const changes = (a.type === "run" && (a.op === "run" || a.op === "start")) || (a.type === "window" && a.op !== "list");
       if (!changes) return out;
       await pause(350);
       const s = await scan(4000);
       if (s.front) lastFront = s.front;
-      return s.seen ? { ...out, seen: s.seen } : out;
+      return s.seen ? { ...out, seen: s.seen, changed: sawChange(s) } : out;
     }
     const esc = busy && pressesEsc(a);
     let done;
@@ -290,7 +318,43 @@ function wireIpc() {
     if (s.front && lastFront && s.front !== lastFront && !opened) done.result = text(`${done.result}; ${s.dialog ? "a dialog box" : "a different window"} is now in front: "${s.front}" (before: "${lastFront}")`, 900);
     else if (s.dialog) done.result = text(`${done.result}; a dialog box is in front: "${s.front}"`, 900);
     if (s.front) lastFront = s.front;
-    return s.seen ? { ...done, seen: s.seen } : done;
+    return s.seen ? { ...done, seen: s.seen, changed: sawChange(s) } : done;
+}
+
+function wireIpc() {
+  ipcMain.handle("sky:info", (e) => (fromSite(e) ? info() : null));
+  ipcMain.handle("sky:setup", (e, o) => {
+    if (!fromSite(e)) return null;
+    if (o && typeof o.consent === "boolean") { sky.consent = o.consent; if (!o.consent && alive(bar)) bar.close(); }
+    if (o && SHORTCUTS.includes(o.shortcut)) { sky.shortcut = o.shortcut; bindShortcut(); }
+    saveSky();
+    return info();
+  });
+  // AURA's own pages hold this link anyway; handing it over keeps laptop control working when the page lost it.
+  ipcMain.handle("sky:pair", (e) => (fromSite(e) ? text(readJson(CFG).token, 96) : ""));
+  // Is this laptop ready to be clicked and typed on? Asking also wakes the helper up.
+  ipcMain.handle("sky:control", async (e) => {
+    if (!fromBar(e)) return { ok: false, error: "refused" };
+    if (!CAN_ACT) return { ok: false, error: "windows" };
+    let r = await askCompanion({ op: "status" }, 45000);
+    for (let i = 0; i < 3 && r.error === "helper"; i++) { await pause(1200); r = await askCompanion({ op: "status" }, 45000); }
+    if (!r.ok) return { ok: false, error: text(r.error, 40) };
+    return r.shell ? { ok: false, error: "shell", detail: text(r.shell, 200) } : { ok: true, paused: r.paused === true };
+  });
+  // One action, straight to the helper. Only the bar may ask, and only for what cleanAction lets through.
+  ipcMain.handle("sky:act", async (e, raw) => {
+    if (!fromBar(e)) return { ok: false, error: "refused" };
+    if (!CAN_ACT) return { ok: false, error: "windows" };
+    const a = cleanAction(raw);
+    if (!a) return { ok: false, error: "invalid" };
+    // The app's own verdict, whatever the page decided: never, only with the user's yes for this exact step, or go.
+    const verdict = policy.judge(a);
+    if (verdict.level === "refuse") { audit(a, "refuse", "refused", verdict.why); return { ok: false, error: "policy", detail: verdict.why }; }
+    if (verdict.level === "review" && !grants.take(a, Date.now())) { audit(a, "review", "needs-approval"); return { ok: false, error: "approval", detail: verdict.why }; }
+    if (!policy.onlyReads(a) && !rate.allow(Date.now())) { audit(a, verdict.level, "rate"); return { ok: false, error: "rate" }; }
+    const done = await carryOut(a);
+    if (!policy.onlyReads(a)) audit(a, verdict.level, done.ok ? "done" : "failed", done.ok ? "" : done.error);
+    return done;
   });
   ipcMain.handle("sky:open", (e) => (fromSite(e) ? openBar() : false));
   ipcMain.on("sky:hide", (e) => { if (fromBar(e)) hideBar(); });
@@ -310,7 +374,24 @@ function wireIpc() {
     if (overlaySolid) overlay.setIgnoreMouseEvents(false); else overlay.setIgnoreMouseEvents(true, { forward: true });
   });
   ipcMain.on("overlay:removed", (e, id) => { if (fromOverlay(e)) tellBar({ type: "removed", id: text(id, 24) }); });
-  ipcMain.on("overlay:review", (e, ok) => { if (fromOverlay(e)) tellBar({ type: "review", ok: ok === true }); });
+  // Only a click on the app's own card answers a review; the page cannot say yes for the user.
+  ipcMain.on("overlay:review", (e, ok) => { if (fromOverlay(e) && pendingReview) settleReview(ok === true ? "approved" : "declined"); });
+  ipcMain.on("sky:review-cancel", (e) => { if (fromBar(e)) settleReview("cancelled"); });
+  // Asks the user about one exact action. A yes is kept for that action alone, for a short time, and is used up by it.
+  ipcMain.handle("sky:review", async (e, raw) => {
+    if (!fromBar(e)) return { ok: false, error: "refused" };
+    const a = cleanAction(raw);
+    if (!a) return { ok: false, error: "invalid" };
+    const verdict = policy.judge(a);
+    if (verdict.level === "refuse") { audit(a, "refuse", "refused", verdict.why); return { ok: false, error: "policy", detail: verdict.why }; }
+    const at = typeof a.nx === "number" && typeof a.ny === "number" ? { x: a.nx, y: a.ny } : null;
+    const answer = await askUser(`${policy.describe(a)}. ${verdict.why || "Sky Cloud asked you to look at this step first."}`, at);
+    audit(a, verdict.level, answer);
+    if (answer !== "approved") return { ok: false, error: answer };
+    grants.issue(a, Date.now());
+    return { ok: true };
+  });
+  ipcMain.handle("sky:audit", (e) => (fromSite(e) ? readAudit(80) : []));
   ipcMain.on("overlay:idle", (e) => { if (fromOverlay(e)) hideOverlay(); });
 }
 

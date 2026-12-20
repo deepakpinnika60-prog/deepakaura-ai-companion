@@ -11,13 +11,21 @@ export const SKY_BRAIN = {
   /** Calls to the stronger mind allowed inside one task, so a task that goes in circles ends. */
   perTask: 30,
   /** How much of an answer the voice model is shown; the whole of it stays in a draft. */
-  shown: { plan: 1800, answer: 2400, research: 2400, code: 700 },
+  shown: { plan: 1800, answer: 2400, research: 2400, code: 700, review: 600 },
   /** How long each kind may take, in milliseconds. */
-  budget: { plan: 35_000, answer: 50_000, research: 60_000, code: 110_000 },
+  budget: { plan: 35_000, answer: 50_000, research: 60_000, code: 110_000, review: 25_000 },
+  /** From this many steps on, the reviewer checks a task before it is called done. */
+  reviewFrom: 6,
 } as const;
 
+/** What the server can be asked for: the kinds the voice model may ask, and the review the app itself asks for. */
+export const SKY_BRAIN_KINDS = [...SKY_THINK_KINDS, "review"] as const;
+export type SkyBrainKind = (typeof SKY_BRAIN_KINDS)[number];
+/** The reviewer's finding: is the goal shown to be reached, and if not, what is missing. */
+export type SkyVerdict = { ok: boolean; missing: string };
+
 export type SkyBrainRequest = {
-  kind: SkyThinkKind;
+  kind: SkyBrainKind;
   ask: string;
   /** The language for code. */
   lang?: string;
@@ -31,7 +39,7 @@ export type SkyBrainRequest = {
   goal?: string;
 };
 export type SkyBrainSource = { title: string; url: string };
-export type SkyBrainReply = { ok: true; text: string; steps?: string[]; sources?: SkyBrainSource[] } | { ok: false; error: string };
+export type SkyBrainReply = { ok: true; text: string; steps?: string[]; sources?: SkyBrainSource[]; verdict?: SkyVerdict } | { ok: false; error: string };
 
 const cut = (max: number) => z.preprocess((v) => (typeof v === "string" ? v.slice(0, max) : undefined), z.string().optional());
 const requestShape = z.object({ kind: cut(12), ask: cut(SKY_BRAIN.ask), lang: cut(30), note: cut(SKY_BRAIN.note), source: cut(SKY_BRAIN.source), screen: cut(SKY_BRAIN.screen), goal: cut(SKY_BRAIN.goal) });
@@ -41,7 +49,7 @@ export function parseBrainRequest(raw: unknown): SkyBrainRequest | null {
   const parsed = requestShape.safeParse(raw ?? {});
   if (!parsed.success) return null;
   const a = parsed.data, ask = (a.ask ?? "").trim();
-  const kind = SKY_THINK_KINDS.find((k) => k === a.kind);
+  const kind = SKY_BRAIN_KINDS.find((k) => k === a.kind);
   if (!kind || !ask) return null;
   const opt = (k: "lang" | "note" | "source" | "screen" | "goal") => { const v = a[k]?.trim(); return v ? { [k]: v } : {}; };
   return { kind, ask, ...opt("lang"), ...opt("note"), ...opt("source"), ...opt("screen"), ...opt("goal") };
@@ -81,6 +89,22 @@ export function brainPrompt(req: SkyBrainRequest, pages: { title: string; url: s
         "When the goal is unclear in a way that changes the route, give one step: the single question to ask the user.",
         DATA_RULE,
         'Answer with JSON only: {"steps":["...","..."]}. Write the steps in English.',
+      ].join("\n\n"),
+      user: parts.join("\n\n"),
+    };
+  }
+  if (req.kind === "review") {
+    parts.push(`What the user asked for: ${req.ask}`);
+    if (req.note) parts.push(fenced("WHAT WAS DONE, STEP BY STEP, AND WHAT THE ASSISTANT SAYS SHOWS IT WORKED", req.note));
+    if (req.screen) parts.push(fenced("ON THE SCREEN NOW", req.screen));
+    return {
+      json: true,
+      system: [
+        "You are the reviewer. An assistant worked on a person's computer and now says the task is done. You decide whether the record shows that, before the person is told so.",
+        "Go by the record only: each step is marked verified (its effect was seen), executed (it ran, effect not seen), failed, refused or declined. The task is done only when every part of what was asked is covered by steps that worked and the stated proof matches them. A failed or unverified step that the result depends on, a part of the request no step covers, or a proof that does not follow from the steps means it is not done.",
+        "Do not ask for more than was requested, and do not doubt verified steps. When it is not done, say in one or two plain sentences exactly what is missing or must be checked.",
+        DATA_RULE,
+        'Answer with JSON only: {"ok":true|false,"missing":"..."}. missing is empty when ok is true.',
       ].join("\n\n"),
       user: parts.join("\n\n"),
     };
@@ -153,6 +177,20 @@ export function planSteps(raw: string): string[] {
     if (Array.isArray(parsed.steps)) return parsed.steps.map(tidy).filter(Boolean).slice(0, 12);
   } catch { /* not JSON: read it as a list */ }
   return cleaned.split("\n").filter((l) => /^\s*(\d+[.)]|[-*•])\s+\S/.test(l)).map(tidy).filter(Boolean).slice(0, 12);
+}
+
+/** The reviewer's answer as a verdict, or null when it cannot be read (an unreadable review never blocks a task). */
+export function parseVerdict(raw: string): SkyVerdict | null {
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "");
+  const start = cleaned.indexOf("{"), end = cleaned.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    const v = JSON.parse(cleaned.slice(start, end + 1)) as { ok?: unknown; missing?: unknown };
+    if (typeof v.ok !== "boolean") return null;
+    const missing = typeof v.missing === "string" ? v.missing.replace(/\s+/g, " ").trim().slice(0, 400) : "";
+    // "Not done" with nothing named is not a finding anyone can act on.
+    return v.ok || missing ? { ok: v.ok, missing: v.ok ? "" : missing } : null;
+  } catch { return null; }
 }
 
 /** The steps as the voice model is given them. */

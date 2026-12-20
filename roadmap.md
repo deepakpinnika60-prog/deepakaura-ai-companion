@@ -68,3 +68,14 @@
 - [ ] Not run with a real AI session: this workspace has no AI keys, so the quality of plans, searches and written code is unseen until tried on the published app.
 - [ ] Waits on the owner: publish, then install the new Aura-Setup.exe (app version 6). Thinking, search and code writing work after publishing alone; files, commands, clipboard and window layout need the new app.
 - [ ] Not built: reading PDF/Word files as text without opening them; acting on Mac.
+
+## Sky Cloud (20 Dec): platform upgrade (safety in the app, checked steps, agents, Cloud mode)
+- [x] Asks on the screen before a message, email or post is sent (owner's new choice, replaces "send without asking").
+- [x] The desktop app itself judges every step, shows its own approval card (one exact step, used once, expires), limits steps a minute and keeps a record. Run for real with stand-ins for Electron and the Windows helper.
+- [x] Each step reported as asked, accepted, done or checked; reviewer before "done" on longer tasks; pause and resume on the dock; task history with every step on the Sky Cloud page.
+- [x] Cloud mode on the Sky Cloud page: real status of what is set up, start, pause, resume, stop. Two real cloud tasks run on the owner's account on 20 Dec (one ran Python on the E2B machine and saved dice.csv and a chart); the real reviewer answered correctly on a finished and an unfinished record.
+- [x] A cloud task that needs code still runs it on the cloud machine when planning fails (the first real run had written the answer without running anything).
+- [x] 1470+ checks pass.
+- [ ] Not run on a real Windows laptop with a real voice session: the new approval card, pause button and step checks there. Waits on the owner: publish, then install the new Aura-Setup.exe (app version 7). Publish first: with the old site the new app refuses risky steps instead of asking.
+- [ ] Not built: a full cloud desktop you can watch (no connected provider has one), background tasks that click on websites by themselves (that stays in Web Operator, watched), acting on Mac/Linux, the Windows permission prompt (UAC).
+- [ ] The dock's new pause button, agent label and "answer on the card" note were not looked at in a running dock, only through the session checks.

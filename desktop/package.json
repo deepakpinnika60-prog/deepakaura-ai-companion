@@ -1,7 +1,7 @@
 {
   "name": "aura-desktop",
   "productName": "AURA",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "AURA Desktop — AI assistant that chats, and Sky Cloud, the co-pilot that sees your screen and works on it with you",
   "author": "Deepak",
   "main": "main.cjs",
@@ -20,6 +20,7 @@
       "main.cjs",
       "preload.cjs",
       "sky-act.cjs",
+      "sky-policy.cjs",
       "overlay.html",
       "overlay-preload.cjs",
       "aura-companion.mjs",

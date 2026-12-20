@@ -17,6 +17,8 @@ const ruinous = (cmd) => RUIN.test(String(cmd).replace(/\^(.)/g, "$1"));
 // Links that only ever open an app at a place: a chat, a new email, a settings page. Never a file or a command.
 const APP_LINK = /^(mailto|tel|sms|whatsapp|tg|msteams|zoommtg|spotify|bingmaps|ms-settings|ms-clock|ms-photos|ms-calculator|onenote):[^\s"<>|\u0000-\u001f]{1,580}$/i;
 const POINTER = ["click", "double_click", "right_click", "drag"];
+// What the model said a step is: the app's own rules (sky-policy.cjs) can only be made stricter by it.
+const RISKS = ["delete", "pay", "install", "account", "credential", "send", "submit"];
 const frac = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1 ? v : undefined);
 const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 const whole = (v, min, max, fallback) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback);
@@ -32,6 +34,10 @@ function cleanAction(raw) {
   // Typing may name its field too: with a position, the field is clicked before the text goes in.
   const aimed = POINTER.includes(a.type) || (a.type === "type" && a.nx !== undefined && a.ny !== undefined);
   if (aimed) { const target = str(o.target, 160).replace(/[\u0000-\u001f]/g, " ").trim(); if (target) a.target = target; }
+  // What the step is about, for the app's own rules only: the helper never aims by it.
+  const about = str(o.about, 160).replace(/[\u0000-\u001f]/g, " ").trim();
+  if (about) a.about = about;
+  if (RISKS.includes(o.risk)) a.risk = o.risk;
   // How long the real pointer takes to travel there, in milliseconds.
   if (aimed && typeof o.glide === "number") { const glide = whole(o.glide, 0, 800, 0); if (glide > 0) a.glide = glide; }
   if (a.type === "type") { a.text = str(o.text, TEXT_MAX); if (!a.text) return null; const keys = str(o.keys, 60); if (keys) a.keys = keys; if (o.clear === true) a.clear = true; }
@@ -86,4 +92,4 @@ function hits(a, rect, screen) {
   return inside(a.nx, a.ny) || inside(a.nx2, a.ny2);
 }
 
-module.exports = { cleanAction, pressesEsc, hits, ruinous, OPS };
+module.exports = { cleanAction, pressesEsc, hits, ruinous, OPS, TYPES };

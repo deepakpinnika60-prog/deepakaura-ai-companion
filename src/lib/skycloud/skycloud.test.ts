@@ -107,14 +107,14 @@ describe("Sky Cloud safety gate", () => {
   it("lets ordinary text through", () => {
     expect(judgeAction({ action: "type", text: "best wireless mouse", target: "Search box", risk: "none" }, ctx()).decision).toBe("run");
   });
-  it("pauses for the user's review only before paying, deleting for good, installing or changing an account", () => {
-    for (const target of ["Pay now", "Confirm payment", "Delete file", "Place order", "Install", "Uninstall", "Empty Recycle Bin", "చెల్లించండి"]) expect(judgeAction(click(target), ctx()).decision, target).toBe("review");
-    for (const risk of ["pay", "delete", "install", "account"] as const) expect(judgeAction(click("Continue", { risk }), ctx()).decision, risk).toBe("review");
+  it("pauses for the user's review only before sending, paying, deleting for good, installing or changing an account", () => {
+    for (const target of ["Send", "Post", "Send message", "పంపు", "भेजें", "Pay now", "Confirm payment", "Delete file", "Place order", "Install", "Uninstall", "Empty Recycle Bin", "చెల్లించండి"]) expect(judgeAction(click(target), ctx()).decision, target).toBe("review");
+    for (const risk of ["send", "pay", "delete", "install", "account"] as const) expect(judgeAction(click("Continue", { risk }), ctx()).decision, risk).toBe("review");
     expect(judgeAction({ action: "key", keys: "+{DEL}", target: "file", risk: "none" }, ctx()).decision).toBe("review");
   });
-  it("does not stop the task for small things, or for sending what the user asked to send", () => {
-    for (const target of ["Sign in", "Confirm", "Accept all", "Remove filter", "Close", "Send", "Post", "పంపు", "Reset zoom", "Submit", "Allow", "Search results"]) expect(judgeAction(click(target), ctx()).decision, target).toBe("run");
-    for (const risk of ["submit", "send"] as const) expect(judgeAction(click("Continue", { risk }), ctx()).decision, risk).toBe("run");
+  it("does not stop the task for small things", () => {
+    for (const target of ["Sign in", "Confirm", "Accept all", "Remove filter", "Close", "Message", "New message", "Compose", "Reset zoom", "Submit", "Allow", "Search results", "Postpone"]) expect(judgeAction(click(target), ctx()).decision, target).toBe("run");
+    expect(judgeAction(click("Continue", { risk: "submit" }), ctx()).decision).toBe("run");
     for (const keys of ["%{F4}", "^w", "{DEL}", "{ENTER}", "^s"]) expect(judgeAction({ action: "key", keys, target: "window", risk: "none" }, ctx()).decision, keys).toBe("run");
   });
   it("reads the screen's control names without touching anything, as often as needed", () => {
@@ -259,13 +259,13 @@ describe("Sky Cloud acting through the desktop app itself", () => {
     const sent = stubApp({ ok: true });
     expect(await runAction({ action: "click", x: 0.25, y: 0.5, target: "OK", risk: "none" }, direct)).toBe("clicked");
     await runAction({ action: "open_app", app: "notepad", target: "Notepad", risk: "none" }, direct);
-    expect(sent).toEqual([{ type: "click", ms: 900, target: "OK", nx: 0.25, ny: 0.5 }, { type: "open_app", ms: 900, app: "notepad" }]);
+    expect(sent.map((a) => { const { about: _about, ...rest } = a as Record<string, unknown>; return rest; })).toEqual([{ type: "click", ms: 900, target: "OK", nx: 0.25, ny: 0.5 }, { type: "open_app", ms: 900, app: "notepad" }]);
   });
   it("passes on where a click really landed and sends keys along with typed text", async () => {
     const sent = stubApp({ ok: true }, () => ({ ok: true, result: 'clicked "Save" (button), found by its name', at: { x: 0.4, y: 0.6 } }));
     expect(await runStep({ action: "click", x: 0.25, y: 0.5, target: "Save", risk: "none" }, direct)).toEqual({ detail: 'clicked "Save" (button), found by its name', at: { x: 0.4, y: 0.6 } });
     await runStep({ action: "type", text: "notepad", keys: "{ENTER}", target: "Search", risk: "none" }, direct);
-    expect(sent[1]).toEqual({ type: "type", ms: 900, text: "notepad", keys: "{ENTER}" });
+    expect(sent[1]).toEqual({ type: "type", ms: 900, text: "notepad", keys: "{ENTER}", about: "Search" });
   });
   it("lets the real pointer travel to a click, and passes on the controls the app read off the screen", async () => {
     const sent = stubApp({ ok: true }, () => ({ ok: true, result: "clicked", seen: '"File" 99,154; "Edit" 130,154', settled: true } as Reply));
@@ -461,7 +461,7 @@ describe("typing goes where it was meant to", () => {
     const c = (await linkCompanion()).companion!;
     expect(c.version).toBe(5);
     await runStep(box, c, 200);
-    expect(sent).toEqual([{ type: "type", ms: 900, target: "Email", glide: 200, clear: true, nx: 0.3, ny: 0.4, text: "deepak@example.com" }]);
+    expect(sent).toEqual([{ type: "type", ms: 900, target: "Email", about: "Email", glide: 200, clear: true, nx: 0.3, ny: 0.4, text: "deepak@example.com" }]);
   });
   it("clicks the box as a step of its own on an app from before typing-in-place", async () => {
     const sent = stubApp(4);

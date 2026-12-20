@@ -22,6 +22,7 @@ const LOOKS: Record<SkyBarState, Look> = {
   speaking: { energy: 0.9, spin: 0.5, bars: 0, rings: 1, arcs: 0, tone: "warm" },
   working: { energy: 1.25, spin: 5, bars: 0, rings: 0, arcs: 1, tone: "warm" },
   held: { energy: 0.08, spin: 0, bars: 0, rings: 0, arcs: 0, tone: "calm" },
+  paused: { energy: 0.12, spin: 0, bars: 0, rings: 0.3, arcs: 0, tone: "calm" },
   review: { energy: 0.4, spin: 0.5, bars: 0, rings: 0.7, arcs: 0, tone: "gold" },
   error: { energy: 0.15, spin: 0, bars: 0, rings: 0, arcs: 0, tone: "red" },
 };

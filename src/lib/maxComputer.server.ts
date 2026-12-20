@@ -3,7 +3,8 @@
  * Plain HTTPS (no SDK) so it runs on Workers; the API key only ever goes to api.e2b.app,
  * and sandbox traffic only to hosts built from E2B's own sandbox id.
  */
-const API = "https://api.e2b.app";
+import { computerProvider, type CloudBox, type CloudComputerProvider } from "./skycloud/skyCloudProviders.server";
+
 const TEMPLATE = "code-interpreter-v1";
 const OUT_DIR = "/home/user/output";
 export const IN_DIR = "/home/user/input";
@@ -13,9 +14,9 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 export type RunFile = { name: string; mime: string; bytes: Uint8Array };
 export type RunResult = { stdout: string; stderr: string; error: string | null; charts: Uint8Array[]; files: RunFile[] };
-type Box = { id: string; host: (port: number) => string; headers: Record<string, string> };
+type Box = CloudBox & { provider: CloudComputerProvider };
 
-export const computerAvailable = () => !!process.env.E2B_API_KEY;
+export const computerAvailable = () => !!computerProvider();
 
 const MIME: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", svg: "image/svg+xml", csv: "text/csv", txt: "text/plain", md: "text/markdown",
@@ -37,26 +38,15 @@ import json as _j, os as _o
 print(${JSON.stringify(MARK)} + _j.dumps([f for f in sorted(_o.listdir(${JSON.stringify(OUT_DIR)})) if _o.path.isfile(_o.path.join(${JSON.stringify(OUT_DIR)}, f))]))`;
 }
 
+// The machine itself comes from whichever cloud computer provider is set up (src/lib/skycloud/skyCloudProviders.server.ts).
 async function start(): Promise<Box> {
-  const key = process.env.E2B_API_KEY;
-  if (!key) throw new Error("MAX's computer isn't set up yet.");
-  const r = await fetch(`${API}/sandboxes`, {
-    method: "POST", headers: { "X-API-KEY": key, "Content-Type": "application/json" },
-    body: JSON.stringify({ templateID: TEMPLATE, timeout: 240 }),
-  });
-  if (!r.ok) throw new Error(`Cloud computer didn't start [${r.status}]: ${(await r.text()).slice(0, 160)}`);
-  const j = (await r.json()) as { sandboxID?: string; envdAccessToken?: string; trafficAccessToken?: string };
-  const id = String(j.sandboxID ?? "");
-  if (!/^[a-z0-9]{6,64}$/.test(id)) throw new Error("Cloud computer returned an unexpected id.");
-  const headers: Record<string, string> = {};
-  if (j.envdAccessToken) headers["X-Access-Token"] = j.envdAccessToken;
-  if (j.trafficAccessToken) headers["E2B-Traffic-Access-Token"] = j.trafficAccessToken;
-  return { id, host: (port) => `https://${port}-${id}.e2b.app`, headers };
+  const provider = computerProvider();
+  if (!provider) throw new Error("MAX's computer isn't set up yet.");
+  return { ...(await provider.create({ timeoutSecs: 240, template: TEMPLATE })), provider };
 }
 
 async function stop(box: Box) {
-  const key = process.env.E2B_API_KEY;
-  if (key) await fetch(`${API}/sandboxes/${box.id}`, { method: "DELETE", headers: { "X-API-KEY": key } }).catch(() => undefined);
+  await box.provider.destroy(box.id);
 }
 
 const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));

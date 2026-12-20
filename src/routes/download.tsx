@@ -120,7 +120,7 @@ function DownloadPage() {
           <article className="sp-card" data-rise style={at(1)} onPointerMove={spot}>
             <span className="sp-ico"><Timer className="h-5 w-5" aria-hidden="true" /></span>
             <h3>No waiting on you</h3>
-            <p>It asks first only before it pays, deletes for good, installs or changes an account.</p>
+            <p>It asks first only before it sends a message, pays, deletes for good, installs or changes an account.</p>
             <div className="sp-art"><span className="sp-eq" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => <i key={n} style={at(n)} />)}</span></div>
           </article>
           <article className="sp-card" data-rise style={at(2)} onPointerMove={spot}>

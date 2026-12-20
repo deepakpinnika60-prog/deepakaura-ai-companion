@@ -4,10 +4,10 @@
  * thing in words. Pure view; the session lives in the hook.
  */
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { AudioLines, ArrowUp, Hand, Mic, ShieldAlert, Square, TriangleAlert, X } from "lucide-react";
+import { AudioLines, ArrowUp, Hand, Mic, Pause, Play, ShieldAlert, Square, TriangleAlert, X } from "lucide-react";
 import { SkyOrb } from "./SkyOrb";
 
-export type SkyBarState = "idle" | "connecting" | "listening" | "hearing" | "thinking" | "speaking" | "working" | "held" | "review" | "error";
+export type SkyBarState = "idle" | "connecting" | "listening" | "hearing" | "thinking" | "speaking" | "working" | "held" | "paused" | "review" | "error";
 export type SkyBarView = {
   state: SkyBarState;
   /** One short line: Listening, Thinking, or what it is doing right now. */
@@ -19,7 +19,12 @@ export type SkyBarView = {
   steps?: number;
   reply: string;
   error: string | null;
-  review: { text: string; reason: string } | null;
+  /** `onScreen`: the AURA app shows its own card for the step; only a click on that card approves it. */
+  review: { text: string; reason: string; onScreen?: boolean } | null;
+  /** Which of Sky Cloud's agents is at work, in a word. */
+  agent?: string;
+  /** The user paused the task: Resume is shown. */
+  paused?: boolean;
 };
 type Props = {
   view: SkyBarView;
@@ -29,6 +34,8 @@ type Props = {
   onSend: (text: string) => void;
   onVoice: () => void;
   onStop: () => void;
+  onPause?: () => void;
+  onResume?: () => void;
   onMinimize: () => void;
   onReview: (ok: boolean) => void;
   /** The demo on the Sky Cloud and download pages shows the same dock with nothing behind it. */
@@ -46,7 +53,7 @@ function Signal({ state }: { state: SkyBarState }) {
   return null;
 }
 
-export function SkyBar({ view, typing, onTyping, onSend, onVoice, onStop, onMinimize, onReview, preview }: Props) {
+export function SkyBar({ view, typing, onTyping, onSend, onVoice, onStop, onPause, onResume, onMinimize, onReview, preview }: Props) {
   const [draft, setDraft] = useState("");
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (typing && !preview) input.current?.focus(); }, [typing, preview]);
@@ -79,10 +86,15 @@ export function SkyBar({ view, typing, onTyping, onSend, onVoice, onStop, onMini
           </form>
         ) : (
           <button type="button" className="sc-body sc-line" data-state={view.state} onClick={() => onTyping(true)} style={still} aria-label={`${view.status}. Open the text field`}>
-            <span key={view.status} className="sc-now" role="status">{view.status}</span>
+            <span key={view.status} className="sc-now" role="status">{view.agent && view.working ? <i className="sc-who">{view.agent}</i> : null}{view.status}</span>
           </button>
         )}
         <Signal state={view.state} />
+        {view.working && (view.paused ? onResume : onPause) && (
+          <button type="button" className="sc-hold" onClick={view.paused ? onResume : onPause} style={still} aria-label={view.paused ? "Resume the task" : "Pause the task"} title={view.paused ? "Resume" : "Pause"}>
+            {view.paused ? <Play className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true" /> : <Pause className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true" />}
+          </button>
+        )}
         {view.working && (
           <button type="button" className="sc-stop" onClick={onStop} style={still}><Square className="h-2.5 w-2.5" fill="currentColor" aria-hidden="true" />Stop</button>
         )}
@@ -98,10 +110,17 @@ export function SkyBar({ view, typing, onTyping, onSend, onVoice, onStop, onMini
           <div>
             <p><b>Approve this step?</b> {view.review.text}</p>
             <p className="sc-soft">{view.review.reason}</p>
-            <div className="sc-pair">
-              <button type="button" className="sc-yes" onClick={() => onReview(true)}>Do it<kbd>Enter</kbd></button>
-              <button type="button" className="sc-no" onClick={() => onReview(false)}>Skip<kbd>Esc</kbd></button>
-            </div>
+            {view.review.onScreen ? (
+              <div className="sc-pair">
+                <span className="sc-where">Answer on the card on your screen.</span>
+                <button type="button" className="sc-no" onClick={() => onReview(false)}>Skip<kbd>Esc</kbd></button>
+              </div>
+            ) : (
+              <div className="sc-pair">
+                <button type="button" className="sc-yes" onClick={() => onReview(true)}>Do it<kbd>Enter</kbd></button>
+                <button type="button" className="sc-no" onClick={() => onReview(false)}>Skip<kbd>Esc</kbd></button>
+              </div>
+            )}
           </div>
         </div>
       ) : view.error ? (

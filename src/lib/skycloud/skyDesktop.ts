@@ -12,11 +12,15 @@ export const SKY_DEFAULT_SHORTCUT = "Control+Space";
 export type SkyDesktopInfo = { version: number; platform: string; consent: boolean; shortcut: string; shortcutOk: boolean; canAct: boolean };
 /** The app version from which Sky Cloud clicks and types through the app itself. */
 export const SKY_APP_VERSION = 3;
-/** The newest app: it works on files directly, runs commands, reads and writes the clipboard and arranges windows. */
-export const SKY_APP_LATEST = 6;
+/** From this app version on, the app itself judges every step, shows its own approval card and keeps a record. */
+export const SKY_APP_GATED = 7;
+/** The newest app. */
+export const SKY_APP_LATEST = 7;
 /** One action for the laptop: positions are 0-1 of the main screen. */
-export type SkyDeskAction = { type: string; target?: string; nx?: number; ny?: number; nx2?: number; ny2?: number; text?: string; keys?: string; amount?: number; url?: string; app?: string; ms?: number; glide?: number; clear?: boolean; op?: string; path?: string; to?: string; cmd?: string; cwd?: string };
-export type SkyDeskReply = { ok: boolean; result?: string; error?: string; paused?: boolean; /** Where a click really landed, 0-1 of the main screen. */ at?: { x: number; y: number }; /** The controls on the screen after the step. */ seen?: string; /** The app already waited for the screen to react. */ settled?: boolean };
+export type SkyDeskAction = { type: string; target?: string; nx?: number; ny?: number; nx2?: number; ny2?: number; text?: string; keys?: string; amount?: number; url?: string; app?: string; ms?: number; glide?: number; clear?: boolean; op?: string; path?: string; to?: string; cmd?: string; cwd?: string; /** What the step is about and what the model said it is, for the app's own rules. */ about?: string; risk?: string };
+export type SkyDeskReply = { ok: boolean; result?: string; error?: string; paused?: boolean; /** Where a click really landed, 0-1 of the main screen. */ at?: { x: number; y: number }; /** The controls on the screen after the step. */ seen?: string; /** The app already waited for the screen to react. */ settled?: boolean; /** Why the app said no. */ detail?: string; /** The screen's controls differ from before the step. */ changed?: boolean; /** The app looked for the file afterwards. */ verified?: boolean; check?: string };
+/** One line of the laptop's own record of what Sky Cloud did. */
+export type SkyAuditLine = { at: string; type: string; level: string; outcome: string; op?: string; on?: string; cmd?: string; path?: string; to?: string; app?: string; site?: string; keys?: string; chars?: number; note?: string };
 export type SkyDesktopEvent =
   | { type: "shown" | "hidden" | "escape" | "user-input" }
   | { type: "removed"; id: string }
@@ -52,6 +56,10 @@ export type SkyDesktop = {
   control?(): Promise<SkyDeskReply>;
   /** Does one action on this laptop, through the app's own helper (current app versions). */
   act?(a: SkyDeskAction): Promise<SkyDeskReply>;
+  /** Shows the app's own approval card for this exact action; resolves ok only after the user clicked Do it on that card. */
+  review?(a: SkyDeskAction): Promise<SkyDeskReply>;
+  cancelReview?(): void;
+  audit?(): Promise<SkyAuditLine[]>;
   onEvent(cb: (e: SkyDesktopEvent) => void): () => void;
 };
 

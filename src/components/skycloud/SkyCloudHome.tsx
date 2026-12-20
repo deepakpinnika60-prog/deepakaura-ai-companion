@@ -1,9 +1,10 @@
 /** The Sky Cloud page: what it is, turning it on in the AURA desktop app, its settings, and a demo of it at work. */
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowUpRight, CreditCard, Download, Eye, Hand, KeyRound, Keyboard, Mic, MousePointerClick, PackagePlus, Power, Trash2, UserCog } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CreditCard, Download, Eye, Hand, KeyRound, Keyboard, Mic, MousePointerClick, PackagePlus, Power, Send, Trash2, UserCog } from "lucide-react";
 import { SkyOrb } from "./SkyOrb";
 import { SkyStage } from "./SkyStage";
+import { SkyControl } from "./SkyControl";
 import { SkyAurora, SkyPointer, Words, at, spot, useReveal } from "./skyFx";
 import { SKY_APP_LATEST, SKY_APP_VERSION, SKY_SHORTCUTS, shortcutLabel, skyDesktop, type SkyDesktop, type SkyDesktopInfo } from "@/lib/skycloud/skyDesktop";
 import { skySpeed, type SkySpeed } from "@/lib/skycloud/skyProtocol";
@@ -17,6 +18,7 @@ const CHARGE = [
   { icon: Eye, t: "Sees only when open", d: "Minimize the dock and nothing is seen or heard." },
 ];
 const ASKS_FIRST = [
+  { icon: Send, t: "Sending a message, email or post" },
   { icon: CreditCard, t: "Paying or ordering" },
   { icon: Trash2, t: "Deleting for good" },
   { icon: PackagePlus, t: "Installing or removing apps" },
@@ -118,14 +120,14 @@ export function SkyCloudHome({ signedIn }: { signedIn: boolean | null }) {
             <div className="sp-start">
               <p><b>Sky Cloud is on.</b> Press <kbd>{shortcutLabel(info.shortcut)}</kbd> in any app, or open it here.</p>
               <button type="button" className="sp-btn" onClick={() => void desk.open()}>Open Sky Cloud<ArrowUpRight className="h-4 w-4" aria-hidden="true" /></button>
-              {older && <p className="sp-soft">A newer AURA app is out: it works on your files directly, writes and runs code, copies between apps and arranges windows side by side. <Link to="/download">Get it</Link>.</p>}
+              {older && <p className="sp-soft">A newer AURA app is out: the app itself now checks every step, shows its own approval card and keeps a record of what was done. <Link to="/download">Get it</Link>.</p>}
             </div>
           ) : (
             <div className="sp-start">
               <p><b>Before you turn it on</b></p>
               <ul className="sp-grants">
                 <li style={at(0)}><Eye className="h-4 w-4" aria-hidden="true" /><span><b>It sees your main screen</b> while the dock is open, so it can help. Minimize the dock and it sees nothing.</span></li>
-                <li style={at(1)}><MousePointerClick className="h-4 w-4" aria-hidden="true" /><span><b>It clicks and types for you.</b> {info.canAct ? "Only when you ask, on AURA Ultra. It asks first before it pays, deletes for good, installs or changes an account." : "Not on this computer yet: that works on Windows. Here it points and explains."}</span></li>
+                <li style={at(1)}><MousePointerClick className="h-4 w-4" aria-hidden="true" /><span><b>It clicks and types for you.</b> {info.canAct ? "Only when you ask, on AURA Ultra. It asks first before it sends a message, pays, deletes for good, installs or changes an account." : "Not on this computer yet: that works on Windows. Here it points and explains."}</span></li>
                 <li style={at(2)}><KeyRound className="h-4 w-4" aria-hidden="true" /><span><b>It never types passwords or codes.</b> You enter those yourself.</span></li>
                 <li style={at(3)}><Keyboard className="h-4 w-4" aria-hidden="true" /><span><b><kbd>{shortcutLabel(info.shortcut)}</kbd></b> opens and closes it from any app.</span></li>
               </ul>
@@ -135,6 +137,8 @@ export function SkyCloudHome({ signedIn }: { signedIn: boolean | null }) {
         </div>
         <div className="sp-fade" style={at(0.7, "--d")}><SkyStage /></div>
       </section>
+
+      <SkyControl signedIn={signedIn} desk={desk} info={info} />
 
       <section className="sp-sect sp-in" aria-labelledby="sk-how">
         <p className="sp-over">How it works</p>

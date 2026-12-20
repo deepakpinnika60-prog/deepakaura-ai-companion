@@ -1,6 +1,6 @@
 /** Sky Cloud executor: turns an approved action into a call to the AURA app on the user's own laptop. */
 import { autoPairDesktop, desktopCall, desktopStatus, desktopToken, setDesktopToken } from "../auraDesktop";
-import { skyDesktop } from "./skyDesktop";
+import { skyDesktop, type SkyDeskAction } from "./skyDesktop";
 import { isAimed, isSkyTool, linkKind, type SkyAction } from "./skyProtocol";
 
 /** `direct` means the desktop app carries the actions itself: no pairing, and the screen it sees is the screen it clicks. */
@@ -14,6 +14,8 @@ const NEEDS_NEWER = "needs the newer AURA app; the user can get it from auramax.
 const kept = (a: SkyAction) => (isSkyTool(a.action) ? 60_000 : a.action === "read" ? 3200 : a.action === "look" ? 1800 : 900);
 /** The laptop's controls dropped out mid-task; they are looked up again before the next action. */
 export class SkyLinkLost extends Error {}
+/** The desktop app wants the user's yes on its own card before it does this step. */
+export class SkyNeedsApproval extends Error {}
 
 export const SKY_OUTDATED = "This AURA app is too old to click and type. Install the new one from auramax.space/download, then open Sky Cloud again.";
 const HELPER_DOWN = "The AURA app's helper is not running. Quit AURA from its tray icon and open it again.";
@@ -83,7 +85,26 @@ export function sameScreen(frameW: number, frameH: number, c: { width: number; h
 }
 
 /** `seen` is the list of controls on the screen after the step; `settled` means the app already waited for the screen to react. */
-export type SkyStep = { detail: string; at?: { x: number; y: number }; seen?: string; settled?: boolean };
+export type SkyStep = { detail: string; at?: { x: number; y: number }; seen?: string; settled?: boolean; changed?: boolean; verified?: boolean; check?: string };
+
+/**
+ * One action as the desktop app is asked for it. The app rebuilds it from scratch and judges it by its own rules;
+ * `about` and `risk` only ever make that judgement stricter.
+ */
+export function deskAction(a: SkyAction, o: { glide?: number | undefined; aimed?: boolean } = {}): SkyDeskAction {
+  const aimed = o.aimed ?? isAimed(a);
+  return {
+    type: a.action, ms: 900, ...(a.target && aimed ? { target: a.target } : {}),
+    // The real pointer travels to the spot in this time, alongside Sky Cloud's own.
+    ...(o.glide && aimed ? { glide: o.glide } : {}), ...(a.clear ? { clear: true } : {}),
+    ...(a.x !== undefined && (aimed || a.action !== "type") ? { nx: a.x } : {}), ...(a.y !== undefined && (aimed || a.action !== "type") ? { ny: a.y } : {}),
+    ...(a.x2 !== undefined ? { nx2: a.x2 } : {}), ...(a.y2 !== undefined ? { ny2: a.y2 } : {}),
+    ...(a.text !== undefined ? { text: a.text } : {}), ...(a.keys ? { keys: a.keys } : {}),
+    ...(a.amount !== undefined ? { amount: a.amount } : {}), ...(a.url ? { url: a.url } : {}), ...(a.app ? { app: a.app } : {}),
+    ...(a.op ? { op: a.op } : {}), ...(a.path ? { path: a.path } : {}), ...(a.to ? { to: a.to } : {}), ...(a.cmd ? { cmd: a.cmd } : {}), ...(a.cwd ? { cwd: a.cwd } : {}),
+    ...(a.target ? { about: a.target } : {}), ...(a.risk !== "none" ? { risk: a.risk } : {}),
+  };
+}
 
 /** Does one action and says what happened; for a click, also where it really landed. */
 export async function runStep(a: SkyAction, c: SkyCompanion, glide?: number): Promise<SkyStep> {
@@ -102,17 +123,15 @@ export async function runStep(a: SkyAction, c: SkyCompanion, glide?: number): Pr
       const r = await act({ type: "click", ms: 900, nx: a.x!, ny: a.y!, ...(a.target ? { target: a.target } : {}), ...(glide ? { glide } : {}) });
       if (!r.ok) throw new Error(String(r.error ?? "The box could not be clicked.").slice(0, 300));
     }
-    const r = await act({
-      type: a.action, ms: 900, ...(a.target && aimed ? { target: a.target } : {}),
-      // The real pointer travels to the spot in this time, alongside Sky Cloud's own.
-      ...(glide && aimed ? { glide } : {}), ...(a.clear ? { clear: true } : {}),
-      ...(a.x !== undefined && (aimed || a.action !== "type") ? { nx: a.x } : {}), ...(a.y !== undefined && (aimed || a.action !== "type") ? { ny: a.y } : {}),
-      ...(a.x2 !== undefined ? { nx2: a.x2 } : {}), ...(a.y2 !== undefined ? { ny2: a.y2 } : {}),
-      ...(a.text !== undefined ? { text: a.text } : {}), ...(a.keys ? { keys: a.keys } : {}),
-      ...(a.amount !== undefined ? { amount: a.amount } : {}), ...(a.url ? { url: a.url } : {}), ...(a.app ? { app: a.app } : {}),
-      ...(a.op ? { op: a.op } : {}), ...(a.path ? { path: a.path } : {}), ...(a.to ? { to: a.to } : {}), ...(a.cmd ? { cmd: a.cmd } : {}), ...(a.cwd ? { cwd: a.cwd } : {}),
-    });
-    if (r.ok) return { detail: String(r.result ?? "done").slice(0, kept(a)), ...(r.at ? { at: r.at } : {}), ...(r.seen ? { seen: String(r.seen).slice(0, 1800) } : {}), ...(r.settled ? { settled: true } : {}) };
+    const r = await act(deskAction(a, { glide, aimed }));
+    if (r.ok) return {
+      detail: String(r.result ?? "done").slice(0, kept(a)), ...(r.at ? { at: r.at } : {}), ...(r.seen ? { seen: String(r.seen).slice(0, 1800) } : {}), ...(r.settled ? { settled: true } : {}),
+      ...(typeof r.changed === "boolean" ? { changed: r.changed } : {}), ...(typeof r.verified === "boolean" ? { verified: r.verified } : {}), ...(r.check ? { check: String(r.check).slice(0, 200) } : {}),
+    };
+    // The app's own gate said no. Its word is final: "approval" means the user must say yes on the app's card first.
+    if (r.error === "approval") throw new SkyNeedsApproval(String(r.detail ?? "This step needs your approval."));
+    if (r.error === "policy") throw new Error(`The AURA app refused this step. ${String(r.detail ?? "").slice(0, 200)} Do not try another way to the same effect.`);
+    if (r.error === "rate") throw new Error("Too many steps in a minute. Pause, look at the screen, then go on more slowly.");
     if (r.error === "helper" || r.error === "timeout") throw new SkyLinkLost("The laptop's controls stopped answering. Check the screen, then try once more.");
     throw new Error(r.error === "invalid" ? "That action was not understood." : String(r.error ?? "The step failed.").slice(0, 300));
   }

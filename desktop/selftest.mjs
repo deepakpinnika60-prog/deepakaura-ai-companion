@@ -3,6 +3,7 @@
 import { fork, execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 
 const lines = [];
 const note = (name, ok, detail = "") => { lines.push(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${String(detail).replace(/\s+/g, " ").slice(0, 300)})` : ""}`); console.log(lines[lines.length - 1]); };
@@ -121,6 +122,15 @@ try {
   const t2 = Date.now();
   await act({ type: "wait", ms: 0 }); await act({ type: "key", keys: "{F15}" });
   note("a warm action is quick", Date.now() - t2 < 1500, `${Date.now() - t2} ms`);
+  // The app's own rules, as packed into this build: what runs, what waits for the user, what never runs.
+  const policy = createRequire(import.meta.url)("./sky-policy.cjs"), { cleanAction } = createRequire(import.meta.url)("./sky-act.cjs");
+  const level = (raw) => { const a = cleanAction(raw); return a ? policy.judge(a).level : "refuse"; };
+  note("the app runs everyday steps without asking", level({ type: "run", op: "run", cmd: "python app.py" }) === "run" && level({ type: "click", nx: 0.5, ny: 0.5, target: "Save" }) === "run");
+  note("the app wants the user's yes before sending, paying, deleting, installing", ["Send", "Pay now", "Delete", "Install"].every((t) => level({ type: "click", nx: 0.5, ny: 0.5, target: t }) === "review") && level({ type: "run", op: "run", cmd: "pip install x" }) === "review");
+  note("the app never runs ruinous commands or touches key files", level({ type: "run", op: "run", cmd: "format c:" }) === "refuse" && level({ type: "files", op: "read", path: "Home/.ssh/id_rsa" }) === "refuse" && level({ type: "shell", cmd: "dir" }) === "refuse");
+  const grants = new policy.Grants(), risky = cleanAction({ type: "run", op: "run", cmd: "del a.txt" });
+  grants.issue(risky, 1000);
+  note("an approval is for one exact step, works once and expires", !grants.take(cleanAction({ type: "run", op: "run", cmd: "del b.txt" }), 1100) && grants.take(risky, 1200) && !grants.take(risky, 1300) && (grants.issue(risky, 2000), !grants.take(risky, 2000 + policy.GRANT_MS + 1)));
 } catch (e) {
   note("self test ran to the end", false, e.message);
 }
