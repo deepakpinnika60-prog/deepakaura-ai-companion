@@ -104,11 +104,15 @@ describe("the list the model is shown", () => {
   it("marks what is in an open menu, puts it first, and keeps every control for finding by description", () => {
     const m = new SkyMarks();
     const many = Array.from({ length: 70 }, (_, i) => `"Row ${i + 1}" item 125,${100 + i * 12}`).join("; ");
-    const shown = m.read(`${many}; "Copy" menu 400,300 top`);
-    expect(shown.startsWith('71 "Copy" menu 400,300 (in open menu); 1 "Row 1" item 125,100')).toBe(true);
+    const words = Array.from({ length: 25 }, (_, i) => `"Word ${i + 1}" text 600,${100 + i * 20}`).join("; ");
+    const shown = m.read(`${many}; ${words}; "Copy" menu 400,300 top`);
+    expect(shown.startsWith('96 "Copy" menu 400,300 (in open menu); 1 "Row 1" item 125,100')).toBe(true);
+    // Plain words on the page give way to controls: none of them is shown while controls are still waiting.
+    expect(shown).not.toContain('" text ');
     expect(shown.split("; ").filter((r) => /^\d+ "/.test(r))).toHaveLength(SKY_LIST_SHOWN);
-    expect(shown).toMatch(/; and 26 more on the screen: describe one in target to reach it$/);
-    expect(m.all()).toHaveLength(71);
+    expect(shown).toMatch(/; and 26 more on the screen \(25 of them plain words on the page that can still be pressed\): describe one in target to reach it$/);
+    expect(m.all()).toHaveLength(96);
+    expect(name(findControl("Word 7", m.all()))).toBe("Word 7");
     // A control that was not shown is still reachable by what it is called or where it comes.
     expect(name(findControl("Row 68", m.all()))).toBe("Row 68");
     expect(name(findControl("last item", m.all()))).toBe("Row 70");
@@ -131,5 +135,91 @@ describe("a spoken stop", () => {
     for (const said of ["stop the music", "stop the timer and open notes", "don't stop", "wait for the page to load then click", "cancel my meeting at five", "bus stop timings", "chalu cheyyi", "vaddu ani cheppu", "aapu chesi malli start chey", "enough space on the disk?", "", "   ", "stop stop go", "open whatsapp", "bas itna likh do", "ok", "please"]) {
       expect(isStop(said), said).toBe(false);
     }
+  });
+});
+
+// ── Things that share a name: a Remove under every product, a Join beside every meeting ──
+const at = (r: SkyFind) => (r && "found" in r ? `${r.found.name} ${Math.round(r.found.x * 1000)},${Math.round(r.found.y * 1000)}` : r ? `ambiguous ${r.ambiguous.length}` : "nothing");
+/** A shopping cart as a browser gives it: products are links, "Remove" is plain words under each. */
+const CART_RAW = [
+  '"Shopping Cart" text 200,150', '"Proceed to Buy" button 838,205',
+  '"Blue cotton shirt, size M" link 286,199', '"Rs 799" text 179,233', '"Remove" text 174,298', '"Save for later" text 239,298',
+  '"Wireless mouse, black" link 286,402', '"Rs 1,299" text 179,437', '"Remove" text 174,501', '"Save for later" text 239,501',
+  '"Steel water bottle 1 litre" link 286,606', '"Rs 450" text 179,640', '"Remove" text 174,705', '"Save for later" text 239,705',
+].join("; ");
+const CART = screen(CART_RAW);
+/** A shop's results as a grid of cards, each with the same button under it. */
+const GRID = screen(['"Running shoes" link 200,400', '"Add to cart" button 200,480', '"Leather wallet" link 500,400', '"Add to cart" button 500,480', '"Desk lamp" link 800,400', '"Add to cart" button 800,480', '"Cart" link 950,40'].join("; "));
+/** A day's meetings: the name, the time and the button all on one line, lines close together. */
+const MEETINGS = screen(Array.from({ length: 5 }, (_, i) => `"${["Design review", "Budget call", "Team lunch", "Client demo", "Budget follow-up"][i]}" text 200,${300 + i * 19}; "${["10:00", "11:30", "13:00", "15:00", "16:30"][i]}" text 500,${300 + i * 19}; "Join" button 880,${300 + i * 19}; "Delete" button 940,${300 + i * 19}`).join("; "));
+/** The chat app again, with the same small button on every row. */
+const ROWS = screen(['"Amma, see you at six" item 125,200', '"More options" button 236,199', '"Ravi, ok" item 125,266', '"More options" button 236,265', '"Office group, 3 unread" item 125,333', '"More options" button 236,332', '"Ravi, second account" item 125,400', '"More options" button 236,399'].join("; "));
+/** A form whose boxes have no names of their own: only the words beside them say what they are for. */
+const FORM = screen(['"Create your account" text 500,200', '"Full name" text 300,300', '"" box 560,300', '"Email" text 300,360', '"" box 560,360', '"Phone" text 300,420', '"" box 560,420', '"Sign up" button 560,500'].join("; "));
+
+describe("telling apart things that share a name", () => {
+  it("does not choose between them by itself, and says what each one sits with", () => {
+    const r = findControl("Remove", CART);
+    expect(at(r)).toBe("ambiguous 3");
+    expect(r && "ambiguous" in r ? r.ambiguous.map((c) => c.with?.[0]) : []).toEqual(["Blue cotton shirt, size M", "Wireless mouse, black", "Steel water bottle 1 litre"]);
+    expect(at(findControl("Add to cart", GRID))).toBe("ambiguous 3");
+    expect(at(findControl("Join", MEETINGS))).toBe("ambiguous 5");
+    expect(at(findControl("More options", ROWS))).toBe("ambiguous 4");
+  });
+  it("takes the one that belongs to what was named, however that was said", () => {
+    for (const by of ["wireless mouse", "Wireless mouse, black", "the mouse", "mouse", "Rs 1,299", "black wireless mouse"]) expect(at(findControl("Remove", CART, { by })), by).toBe("Remove 174,501");
+    expect(at(findControl("remove button", CART, { by: "blue shirt" }))).toBe("Remove 174,298");
+    expect(at(findControl("Save for later", CART, { by: "water bottle" }))).toBe("Save for later 239,705");
+    expect(at(findControl("Add to cart", GRID, { by: "leather wallet" }))).toBe("Add to cart 500,480");
+    expect(at(findControl("Add to cart", GRID, { by: "Desk lamp" }))).toBe("Add to cart 800,480");
+    expect(at(findControl("More options", ROWS, { by: "Amma" }))).toBe("More options 236,199");
+    expect(at(findControl("More options", ROWS, { by: "office group" }))).toBe("More options 236,332");
+    expect(at(findControl("More options", ROWS, { by: "Ravi second account" }))).toBe("More options 236,399");
+    // Lines 19 thousandths apart: the button on the meeting's own line, not the line above or below.
+    expect(at(findControl("Join", MEETINGS, { by: "team lunch" }))).toBe("Join 880,338");
+    expect(at(findControl("Join", MEETINGS, { by: "15:00" }))).toBe("Join 880,357");
+    expect(at(findControl("Delete", MEETINGS, { by: "Design review" }))).toBe("Delete 940,300");
+  });
+  it("reads words left over after the thing's own name the same way", () => {
+    for (const said of ["remove wireless mouse", "Remove the wireless mouse", "wireless mouse remove", "remove for wireless mouse", "Remove button of the wireless mouse", "remove mouse"]) expect(at(findControl(said, CART)), said).toBe("Remove 174,501");
+    expect(at(findControl("remove steel water bottle", CART))).toBe("Remove 174,705");
+    expect(at(findControl("add desk lamp to cart", GRID))).toBe("Add to cart 800,480");
+    expect(at(findControl("join the budget call", MEETINGS))).toBe("Join 880,319");
+    expect(at(findControl("more options amma", ROWS))).toBe("More options 236,199");
+    // The product itself is still found by its own name.
+    expect(at(findControl("wireless mouse", CART))).toBe("Wireless mouse, black 286,402");
+    expect(at(findControl("desk lamp", GRID))).toBe("Desk lamp 800,400");
+  });
+  it("stays a question when the label does not settle it, and finds nothing that is not there", () => {
+    expect(at(findControl("Remove", CART, { by: "laptop" }))).toBe("ambiguous 3");
+    // Two chats called Ravi: "Ravi" does not say which row's button is meant.
+    expect(at(findControl("More options", ROWS, { by: "Ravi" }))).toBe("ambiguous 4");
+    // Two meetings begin with Budget.
+    expect(at(findControl("Join", MEETINGS, { by: "budget" }))).toBe("ambiguous 5");
+    expect(at(findControl("delete wireless mouse", CART))).toBe("nothing");
+    // A word that is nowhere on the screen is not skipped over: no Remove here belongs to headphones.
+    expect(at(findControl("remove headphones", CART))).toBe("nothing");
+    expect(at(findControl("blue wireless mouse", CART))).toBe("nothing");
+    // A label never reaches up to something above it: the cart link at the top is nobody's button.
+    expect(at(findControl("Add to cart", GRID, { by: "Cart" }))).toBe("ambiguous 3");
+  });
+  it("finds a box with no name by the word beside it", () => {
+    expect(at(findControl("box", FORM, { by: "Phone", kinds: ["box"] }))).toBe(" 560,420");
+    expect(at(findControl("email box", FORM, { kinds: ["box"] }))).toBe(" 560,360");
+    expect(at(findControl("full name field", FORM, { kinds: ["box"] }))).toBe(" 560,300");
+    expect(at(findControl("box", FORM, { kinds: ["box"] }))).toBe("ambiguous 3");
+  });
+  it("shows the model what each repeat sits with, and nothing extra on names that are not repeated", () => {
+    const m = new SkyMarks(), shown = m.read(CART_RAW);
+    expect(shown).toContain('"Remove" text 174,501 (with "Wireless mouse, black", "Rs 1,299")');
+    expect(shown).toContain('"Remove" text 174,298 (with "Blue cotton shirt, size M", "Rs 799")');
+    expect(shown).toMatch(/"Proceed to Buy" button 838,205;/);
+    expect(shown).toMatch(/"Wireless mouse, black" link 286,402;/);
+    const form = new SkyMarks().read('"Full name" text 300,300; "" box 560,300; "Email" text 300,360; "" box 560,360');
+    expect(form).toContain('"" box 560,360 (with "Email")');
+    // Another row of the same list is a neighbour, not a label.
+    const chats = new SkyMarks().read('"Amma" item 130,160; "Ravi" item 130,220; "Ravi" item 130,280');
+    expect(chats).not.toContain("(with");
+    expect(describeFound({ found: CART[8]!, score: 1, by: "Wireless mouse, black" }, 9)).toMatch(/the one that sits with "Wireless mouse, black"$/);
   });
 });

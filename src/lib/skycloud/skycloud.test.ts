@@ -604,3 +604,18 @@ describe("what Sky Cloud is told about working alone", () => {
     expect(guided).toMatch(/never type, read aloud or ask for passwords/);
   });
 });
+
+describe("saying which of several like-named things is meant", () => {
+  it("keeps by on steps that are aimed, and nowhere else", () => {
+    expect(parseAction({ action: "click", target: "Remove", by: "  wireless mouse ", risk: "none" })).toMatchObject({ action: "click", target: "Remove", by: "wireless mouse" });
+    expect(parseAction({ action: "type", target: "box", by: "Phone", text: "98765", risk: "none" })).toMatchObject({ by: "Phone" });
+    expect(parseAction({ action: "key", target: "", by: "x", keys: "enter", risk: "none" })).not.toHaveProperty("by");
+    expect(parsePlan({ action: "click", target: "Remove", by: "mouse", risk: "none", then: [{ action: "click", target: "Remove", by: "shirt", risk: "none" }] }).map((a) => a.by)).toEqual(["mouse", "shirt"]);
+  });
+  it("tells the model how repeats are shown and how to choose one", () => {
+    const text = buildSkyInstruction({ userName: "Deepak", memories: [], customInstructions: "", drive: true });
+    expect(text).toContain('(with "...")');
+    expect(text).toMatch(/add by: what the one you mean sits with/);
+    expect(JSON.stringify(skyTools(true))).toMatch(/"by":\{"type":"STRING"\}/);
+  });
+});

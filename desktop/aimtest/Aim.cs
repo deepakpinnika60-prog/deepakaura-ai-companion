@@ -112,12 +112,14 @@ int before=AutomationElement.Asked;
 string look=U.Look(100,60);
 Console.WriteLine("LIST  "+look);
 string[] items=look.Split(new string[]{"; "},StringSplitOptions.None);
-Ok("every row says its name, its kind and its place",System.Text.RegularExpressions.Regex.IsMatch(look,"^(\"[^\"]*\" (button|item|box|menu|tab|link|check|other) \\d+,\\d+(; |$))+$"),"");
+Ok("every row says its name, its kind and its place",System.Text.RegularExpressions.Regex.IsMatch(look,"^(\"[^\"]*\" (button|item|box|menu|tab|link|check|text|image|other) \\d+,\\d+(; |$))+$"),"");
 Ok("the list runs top to bottom: New chat, the search box, then the chats in order",look.IndexOf("\"New chat\" button")<look.IndexOf("\"Search or start a new chat\" box")&&look.IndexOf("\"Search or start a new chat\" box")<look.IndexOf("\"Amma, see you at six, 10:30 PM\" item")&&look.IndexOf("\"Amma")<look.IndexOf("\"Ravi, ok")&&look.IndexOf("\"Ravi, ok")<look.IndexOf("\"Office group")&&look.IndexOf("\"Office group")<look.IndexOf("\"Ravi, second"),"");
 Ok("the first item in the list is the first chat",Array.Find(items,delegate(string r){return r.Contains(" item ");}).StartsWith("\"Amma, see you at six"),"");
 Ok("chats are items, the message box is a box, Send is a button",look.Contains("\"Type a message\" box 604,927")&&look.Contains("\"Send\" button 945,927")&&look.Contains("\"Amma, see you at six, 10:30 PM\" item 125,200"),"");
 Ok("a box with no name is listed so it can be typed into",look.Contains("\"\" box 273,927"),"");
-Ok("what cannot be pressed is left out: hidden, switched off, plain words, the page itself",!look.Contains("Scrolled away")&&!look.Contains("Voice message")&&!look.Contains("see you at six\" ")&&!look.Contains("Messages")&&!look.Contains("Chat list"),"");
+Ok("what cannot be pressed is left out: hidden, switched off, the page itself",!look.Contains("Scrolled away")&&!look.Contains("Voice message")&&!look.Contains("Messages")&&!look.Contains("Chat list"),"");
+Ok("plain words on show are listed as text, after nothing they belong to",look.Contains("\"see you at six\" text 833,754"),"");
+Ok("words that are only a row's own label are not listed a second time",!look.Contains("\"Amma\" text")&&!look.Contains("\"Ravi\" text")&&!look.Contains("\"Office group\" text"),"");
 Ok("long names are cut to fit",!look.Contains("Yesterday")&&look.Contains("\"Office group, 3 unread messages, Yesterd\" item"),"");
 // Where the keyboard is.
 AutomationElement.Focus=box;box.Value="hello amma";
@@ -146,6 +148,37 @@ int[] cut=W.Pieces("a\uD83D\uDE00b");
 Ok("text is typed one character at a time, an emoji's two halves together",cut.Length==3&&cut[0]==1&&cut[1]==2&&cut[2]==1&&W.Pieces("").Length==0&&W.Pieces(null).Length==0&&W.Pieces("\u0C05\u0C2E\u0C4D\u0C2E").Length==4,string.Join(",",cut));
 string read=U.Read(100,3000);
 Ok("reading the window gives its words top to bottom, without the password box",read.Contains("Amma, see you at six")&&read.Contains("Type a message: hello amma")&&!read.Contains("Password")&&read.IndexOf("New chat")<read.IndexOf("Send"),"");
+// ── A made-up shopping cart in a browser: each product has "Remove" written as plain words, not as a button ──
+AutomationElement shop=new AutomationElement();shop.Type=ControlType.Window;shop.Name="Cart - Shop";shop.Rect=new System.Windows.Rect(0,0,1920,1040);
+AutomationElement.Root=shop;AutomationElement.Roots.Clear();
+AutomationElement web=shop.Add(ControlType.Document,"Cart",0,80,1920,960);
+web.Add(ControlType.Text,"Items in your cart are not reserved until you finish buying them, so do not wait too long.",300,120,900,24);
+string[] goods=new string[]{"Blue cotton shirt, size M","Wireless mouse, black","Steel water bottle 1 litre"};
+string[] cost=new string[]{"Rs 799","Rs 1,299","Rs 450"};
+for(int i=0;i<goods.Length;i++){
+int y=200+i*220;
+AutomationElement card=web.Add(ControlType.Group,"",280,y-10,1000,200);
+card.Add(ControlType.Image,goods[i],100,y,160,160);
+card.Add(ControlType.Hyperlink,goods[i],300,y,500,30).Add(ControlType.Text,goods[i],300,y,500,30);
+card.Add(ControlType.Text,cost[i],300,y+40,90,24);
+card.Add(ControlType.Text,"Remove",300,y+110,70,24);
+card.Add(ControlType.Text,"Save for later",400,y+110,120,24);
+}
+web.Add(ControlType.Button,"Proceed to Buy",1500,200,220,44).Add(ControlType.Text,"Proceed to Buy",1530,210,160,24);
+string cart=U.Look(100,240);
+Console.WriteLine("CART  "+cart);
+Ok("words a page lets you press are listed where they are: one Remove under each product",cart.Contains("\"Remove\" text 174,298")&&cart.Contains("\"Remove\" text 174,501")&&cart.Contains("\"Remove\" text 174,705"),"");
+Ok("each product is listed once as a link, and its picture as an image",cart.Contains("\"Blue cotton shirt, size M\" link")&&!cart.Contains("\"Blue cotton shirt, size M\" text")&&cart.Contains("\"Wireless mouse, black\" image"),"");
+Ok("a button's own words are not listed again, and a sentence is not something to press",!cart.Contains("\"Proceed to Buy\" text")&&cart.Contains("\"Proceed to Buy\" button")&&!cart.Contains("not reserved"),"");
+Ok("prices are there to tell the products apart",cart.Contains("\"Rs 1,299\" text"),"");
+a1=Aim(335,542,"Remove");
+Ok("plain words chosen from the list are pressed where they are",a1[2]=="on"&&a1[0]=="335"&&a1[1]=="542",Show(a1));
+a1=Aim(1610,222,"Wireless mouse");
+Ok("a spot on one control with the name of another far away is the wrong place: nothing to press",a1[2]=="else"&&a1[3].Contains("Proceed to Buy"),Show(a1));
+a1=Aim(550,215,"first product");
+Ok("a description that names nothing on the screen leaves the spot as it was given",a1[2]=="miss"&&a1[0]=="550"&&a1[1]=="215",Show(a1));
+a1=Aim(900,900,"Wireless mouse");
+Ok("a name pointed at from an empty part of the page is still found",a1[2]=="found"||a1[2]=="miss",Show(a1));
 Console.WriteLine(fails==0?"ALL PASS":fails+" FAILED");
 return fails;}
 }

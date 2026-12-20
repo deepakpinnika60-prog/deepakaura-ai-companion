@@ -1,8 +1,10 @@
 // Runs on the Windows build machine before the installer is published: starts the helper the way the
 // app does and makes it really move the mouse, open Notepad and type. Writes what happened to a report.
-import { fork, execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fork, execFileSync, spawn } from "node:child_process";
+import { existsSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 
 const lines = [];
@@ -164,6 +166,39 @@ try {
   grants.issue(risky, 1000);
   note("the app reads keys however they are said", cleanAction({ type: "key", keys: "Ctrl + C" }).keys === "^c" && level({ type: "key", keys: "shift+delete" }) === "review" && level({ type: "key", keys: "win+r" }) === "review" && level({ type: "key", keys: "win+d" }) === "run");
   note("an approval is for one exact step, works once and expires", !grants.take(cleanAction({ type: "run", op: "run", cmd: "del b.txt" }), 1100) && grants.take(risky, 1200) && !grants.take(risky, 1300) && (grants.issue(risky, 2000), !grants.take(risky, 2000 + policy.GRANT_MS + 1)));
+  // A real web page in a real browser. Its products are links and each has "Remove" written as plain words
+  // (a div the page reacts to, not a button): the list must show them, and pressing one must remove that product only.
+  const edge = ["C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"].find((f) => existsSync(f));
+  if (!edge) note("a browser is there to try a web page in", false, "msedge.exe was not found");
+  else {
+    const stamp = Date.now(), page = path.join(tmpdir(), `sky-cart-${stamp}.html`), profile = path.join(tmpdir(), `sky-edge-${stamp}`);
+    const card = (n) => `<div style="margin:24px 0;padding:18px;border:1px solid #bbb"><a href="#">${n}</a><p>Rs 500</p><div onclick="this.parentNode.remove()" style="cursor:pointer;color:#06c;display:inline-block;margin-right:30px">Remove</div><span onclick="void 0" style="cursor:pointer">Save for later</span></div>`;
+    writeFileSync(page, `<!doctype html><meta charset="utf-8"><title>Sky cart test</title><body style="font:20px sans-serif;margin:40px"><h1>Your cart</h1>${["Blue cotton shirt", "Wireless mouse", "Steel water bottle"].map(card).join("")}</body>`);
+    spawn(edge, ["--no-first-run", "--no-default-browser-check", "--disable-sync", `--user-data-dir=${profile}`, "--new-window", pathToFileURL(page).href], { detached: true, stdio: "ignore" }).unref();
+    await sleep(7000);
+    await act({ type: "window", op: "maximize", app: "Sky cart test" });
+    await act({ type: "window", op: "focus", app: "Sky cart test" });
+    const count = (r, re) => (String(r.result || "").match(re) || []).length;
+    let web = await act({ type: "look" });
+    // A browser tells Windows about its page only once something has asked: the first answers can be thin.
+    for (let i = 0; i < 5 && count(web, /"Remove" text \d+,\d+/g) < 3; i++) { await sleep(1500); web = await act({ type: "look" }); }
+    note("a web page's plain words are listed so they can be pressed", web.ok && count(web, /"Remove" text \d+,\d+/g) === 3, web.result || web.error);
+    note("the page's products are listed as links", web.ok && /"Wireless mouse" link \d+,\d+/.test(web.result || "") && /"Blue cotton shirt" link/.test(web.result || ""), "");
+    const spots = [...String(web.result || "").matchAll(/"Remove" text (\d+),(\d+)/g)].map((m) => ({ nx: Number(m[1]) / 1000, ny: Number(m[2]) / 1000 }));
+    if (spots[1]) {
+      const press = await step("press the second product's Remove, chosen from the list", { type: "click", ...spots[1], target: "Remove", strict: true, glide: 90 });
+      await sleep(800);
+      const after = await act({ type: "look" });
+      note("that product, and only that one, left the page", press.ok && after.ok && !/"Wireless mouse" link/.test(after.result || "") && /"Blue cotton shirt" link/.test(after.result || "") && /"Steel water bottle" link/.test(after.result || "") && count(after, /"Remove" text/g) === 2, after.result || after.error);
+      // The model's own guess at a spot, with the name of something that is elsewhere: nothing may be pressed.
+      const link = /"Blue cotton shirt" link (\d+),(\d+)/.exec(after.result || "");
+      if (link) {
+        const wrong = await act({ type: "click", nx: Number(link[1]) / 1000, ny: Number(link[2]) / 1000, target: "Steel water bottle" });
+        note("a spot on one link with another link's name is pressed only where that name is", wrong.ok ? /"Steel water bottle/.test(wrong.result || "") : /Nothing was pressed/.test(wrong.error || ""), wrong.result || wrong.error);
+      }
+    }
+    ps(`Get-CimInstance Win32_Process -Filter "name='msedge.exe'" | Where-Object { $_.CommandLine -like '*sky-edge-${stamp}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`);
+  }
 } catch (e) {
   note("self test ran to the end", false, e.message);
 }

@@ -65,7 +65,7 @@ const fromSite = (e) => { try { return new URL(e.senderFrame.url).origin === ORI
 const fromBar = (e) => alive(bar) && e.sender === bar.webContents && fromSite(e);
 const fromOverlay = (e) => alive(overlay) && e.sender === overlay.webContents;
 const tellBar = (event) => { if (alive(bar)) bar.webContents.send("sky:event", event); };
-const info = () => ({ version: 9, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
+const info = () => ({ version: 10, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
 
 // The helper that moves the mouse and types. The app owns it and talks to it directly, so there is
 // no pairing to lose; if it ever stops, it is started again.
@@ -286,7 +286,7 @@ async function carryOut(a) {
     const own = [handle(bar), handle(overlay)].filter((h) => h > 0);
     // What can be pressed on the screen right now, read from Windows by name. Nothing is touched.
     // Also which window is in front and whether it is a dialog box, so a popup that appeared is named, not guessed.
-    const scan = async (ms) => { const r = await askCompanion({ op: "act", action: { type: "scan" }, own }, ms); return r.ok ? { seen: text(r.result, 5400), front: text(r.front, 160), dialog: r.dialog === true } : { seen: "", front: "", dialog: false }; };
+    const scan = async (ms) => { const r = await askCompanion({ op: "act", action: { type: "scan" }, own }, ms); return r.ok ? { seen: text(r.result, 12000), front: text(r.front, 160), dialog: r.dialog === true } : { seen: "", front: "", dialog: false }; };
     // Did the screen's controls change since they were last read? That is the evidence a step did something.
     const sawChange = (s) => { const changed = !!s.seen && s.seen !== lastSeen; if (s.seen) lastSeen = s.seen; return changed; };
     if (a.type === "look") { const s = await scan(9000); if (s.front) lastFront = s.front; sawChange(s); return { ok: true, result: s.seen, settled: true }; }
@@ -340,8 +340,13 @@ async function carryOut(a) {
     if (a.type === "wait") return done;
     // Give the screen a moment to react, then read what is on it now: the next step is aimed from
     // those names and positions rather than from a guess at the picture.
-    await pause(a.type === "open_url" ? 420 : 220);
-    const s = await scan(4000);
+    const slow = a.type === "open_url" || a.type === "open_app";
+    await pause(slow ? 260 : 110);
+    let s = await scan(4000);
+    // Nothing has changed yet: the app may still be reacting. Look once more before saying that it did nothing.
+    // Text typed into a box changes no control, so that is not waited for.
+    const textOnly = a.type === "type" && !a.keys;
+    if (!textOnly && s.seen === lastSeen && (!s.front || s.front === lastFront)) { await pause(slow ? 420 : 200); const again = await scan(4000); if (again.seen) s = again; }
     const opened = a.type === "open_app" || a.type === "open_url";
     // A window nobody asked for (a prompt, a popup, an error box) is said in words, so the next step deals with it.
     if (s.front && lastFront && s.front !== lastFront && !opened) done.result = text(`${done.result}; ${s.dialog ? "a dialog box" : "a different window"} is now in front: "${s.front}" (before: "${lastFront}")`, 900);

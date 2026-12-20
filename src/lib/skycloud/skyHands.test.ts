@@ -204,6 +204,7 @@ rl.on("line", (line) => {
   else if (/SKY-GONE/.test(body) && /'Gone'/.test(body)) { ok = "0"; out = ["SKY-GONE", '"Ravi" (listitem)', "Ravi, Send"].join(T); }
   else if (/\\[U\\]::Aim/.test(body) && /Set-Clipboard/.test(body)) out = [/'Odd'/.test(body) ? "unknown" : /'Btn'/.test(body) ? "other" : "text", '"Type a message" (edit)', /'Btn'/.test(body) || /'Odd'/.test(body) ? "?" : "hello amma", "Chats"].join(T);
   else if (/Set-Clipboard/.test(body) && /Tap/.test(body)) out = ["text", '"Type a message" (edit)', "?", "Chats"].join(T);
+  else if (/\\[U\\]::Aim/.test(body) && /'Elsewhere'/.test(body)) out = ["1610", "222", "else", '"Proceed to Buy" (button)', "Remove, Save for later", "Cart", "1920", "1080"].join(T);
   else if (/\\[U\\]::Aim/.test(body)) out = /'Gone'/.test(body) ? ["240", "216", "miss", '"Ravi" (listitem)', "Ravi, Send", "Chats", "1920", "1080"].join(T) : ["440", "80", "found", '"New chat" (button)', "", "Chats", "1920", "1080"].join(T);
   else if (/\\[W\\]::Info/.test(body)) out = ["Chats", "", LIST].join(T);
   else if (/\\[U\\]::Look/.test(body)) out = LIST;
@@ -251,10 +252,17 @@ describe("the laptop helper, run as the app runs it (PowerShell is a stand-in)",
     const r = await act({ type: "click", nx: 0.1, ny: 0.2, target: "New chat", glide: 200 });
     expect(r).toMatchObject({ ok: true, result: 'clicked "New chat" (button), found by its name; window in front: "Chats"', at: { nx: 440 / 1920, ny: 80 / 1080 } });
     expect(last()).toMatch(/\[U\]::Aim\(0\.1,0\.2,'New chat',\[long\[\]\]@\(7,8\)\)/);
-    expect(last()).toMatch(/\[W\]::Glide\(\[int\]\$t\[0\],\[int\]\$t\[1\],200\);Start-Sleep -m 30;\[W\]::Press\(2,4,1\)/);
+    expect(last()).toMatch(/\[W\]::Glide\(\[int\]\$t\[0\],\[int\]\$t\[1\],200\);Start-Sleep -m 20;\[W\]::Press\(2,4,1\)/);
     expect((await act({ type: "double_click", nx: 0.1, ny: 0.2 })).result).toMatch(/^double-clicked/);
     expect(last()).toMatch(/\[W\]::Press\(2,4,2\)/);
     expect(last()).toMatch(/\[W\]::Press\(8,16,1\)|Press\(2,4,2\)/);
+  });
+  it("presses nothing when the spot is on one control and the name given belongs to another", async () => {
+    const r = await act({ type: "click", nx: 0.84, ny: 0.2, target: "Elsewhere" });
+    expect(r).toMatchObject({ ok: false });
+    expect(String(r["error"])).toMatch(/^Nothing was pressed: that spot is on "Proceed to Buy" \(button\), and "Elsewhere" is somewhere else on the screen\. Act on the one you mean by its number/);
+    // The press sits behind the check: Windows' answer decides, not the script's order.
+    expect(last()).toMatch(/if\(\$t\[2\] -ne 'else'\)\{\[W\]::Glide/);
   });
   it("presses nothing when a control chosen from the list is no longer there", async () => {
     // Not strict: the spot is pressed anyway and the miss is said. Strict: nothing is pressed.
@@ -265,7 +273,7 @@ describe("the laptop helper, run as the app runs it (PowerShell is a stand-in)",
     const strict = await act({ type: "click", nx: 0.1, ny: 0.2, target: "Gone", strict: true });
     expect(strict).toMatchObject({ ok: false });
     expect(String(strict["error"])).toMatch(/"Gone" is not at that place any more, so nothing was pressed \("Ravi" \(listitem\) is there now\)\. Controls nearby: Ravi, Send\./);
-    expect(last()).toMatch(/if\(\$t\[2\] -ne 'miss'\)\{\[W\]::Glide/);
+    expect(last()).toMatch(/if\(\$t\[2\] -ne 'miss' -and \$t\[2\] -ne 'else'\)\{\[W\]::Glide/);
     const typed = await act({ type: "type", text: "hi", nx: 0.1, ny: 0.2, target: "Gone", strict: true });
     expect(typed).toMatchObject({ ok: false });
     expect(String(typed["error"])).toMatch(/so nothing was typed \("Ravi" \(listitem\) is there now\)/);
@@ -359,7 +367,7 @@ describe("the laptop helper, run as the app runs it (PowerShell is a stand-in)",
     const scan = await act({ type: "scan" });
     expect(scan).toMatchObject({ ok: true, front: "Chats", dialog: false });
     expect(String(scan["result"])).toMatch(/^"New chat" button 229,74; "Search or start a new chat" box 125,129; "Amma, see you at six" item 125,200/);
-    expect(last()).toContain("[U]::Look($h,[W]::Pops($h,[long[]]@(7,8)),120)");
+    expect(last()).toContain("[U]::Look($h,[W]::Pops($h,[long[]]@(7,8)),240)");
   });
   it.skipIf(!pwsh)("produces only scripts that real PowerShell can parse", () => {
     const all = scripts();

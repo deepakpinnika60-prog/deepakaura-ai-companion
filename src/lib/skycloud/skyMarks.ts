@@ -5,10 +5,14 @@
  * its number for as long as it stays on the screen, and a number is never given to a different control,
  * so one remembered from an earlier list can only ever mean the same thing or nothing. Pure state.
  */
-export type SkyControl = { id: number; name: string; kind: string; /** 0-1 of the screen. */ x: number; y: number; /** In a menu or popup that is open on top of the window. */ top?: boolean };
+import { describeControl, labelRepeats } from "./skyFind";
+
+export type SkyControl = { id: number; name: string; kind: string; /** 0-1 of the screen. */ x: number; y: number; /** In a menu or popup that is open on top of the window. */ top?: boolean; /** For a name that is on the screen more than once: the labels this one sits with. */ with?: string[] };
 
 /** How many controls the model is shown at once. The app keeps the whole list and finds the rest by description. */
-export const SKY_LIST_SHOWN = 45;
+export const SKY_LIST_SHOWN = 70;
+/** Plain words and pictures on a page: listed so they can be found and pressed, shown only when there is room. */
+const WORDS = new Set(["text", "image"]);
 
 const ROW = /"([^"]*)"(?: ([a-z]+))? (\d{1,4}),(\d{1,4})( top)?/g;
 
@@ -32,10 +36,13 @@ export class SkyMarks {
       rows.push({ id, name, kind, x: gx / 1000, y: gy / 1000, ...(m[5] ? { top: true } : {}) });
     }
     this.shown = new Map(rows.map((r) => [r.id, r]));
-    // What is in an open menu or popup comes first: it is on top, and it is what the next step is about.
-    const order = [...rows.filter((r) => r.top), ...rows.filter((r) => !r.top)];
-    const text = order.slice(0, SKY_LIST_SHOWN).map((r) => `${r.id} "${r.name}"${r.kind ? ` ${r.kind}` : ""} ${Math.round(r.x * 1000)},${Math.round(r.y * 1000)}${r.top ? " (in open menu)" : ""}`).join("; ");
-    return order.length > SKY_LIST_SHOWN ? `${text}; and ${order.length - SKY_LIST_SHOWN} more on the screen: describe one in target to reach it` : text;
+    labelRepeats(rows);
+    // What is in an open menu or popup comes first: it is on top, and it is what the next step is about. Then the
+    // controls, then plain words on the page while there is room.
+    const order = [...rows.filter((r) => r.top), ...rows.filter((r) => !r.top && !WORDS.has(r.kind)), ...rows.filter((r) => !r.top && WORDS.has(r.kind))];
+    const text = order.slice(0, SKY_LIST_SHOWN).map(describeControl).join("; ");
+    const rest = order.slice(SKY_LIST_SHOWN), plain = rest.filter((r) => WORDS.has(r.kind)).length;
+    return rest.length ? `${text}; and ${rest.length} more on the screen${plain ? ` (${plain === rest.length ? "all" : plain} of them plain words on the page that can still be pressed)` : ""}: describe one in target to reach it` : text;
   }
 
   /** The control with this number in the newest list, if it is still on the screen. */

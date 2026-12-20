@@ -22,6 +22,8 @@ const KIND_WORDS: Record<string, string> = {
   checkbox: "check", toggle: "check", switch: "check", radio: "check",
   item: "item", row: "item", entry: "item", chat: "item", conversation: "item", contact: "item", thread: "item", result: "item",
   file: "item", folder: "item", email: "item", mail: "item", message: "item", song: "item", track: "item", video: "item", suggestion: "item", note: "item",
+  // Words and pictures on a page that are not controls to Windows but are still pressed (a "Remove" written as plain words).
+  text: "text", label: "text", word: "text", image: "image",
 };
 const STOP = new Set(["the", "a", "an", "on", "in", "of", "to", "at", "for", "please", "that", "this", "it", "one", "element", "named", "called", "labeled", "labelled", "with", "list", "page", "screen", "window", "click", "open", "press", "tap", "select", "from"]);
 const PRESSABLE = new Set(["button", "item", "box", "menu", "tab", "link", "check"]);
@@ -32,22 +34,98 @@ export function findWords(text: string): string[] {
 }
 
 type Scored = { c: SkyControl; s: number; fit: number };
+const alike = (x: string, w: string) => x === w || (x.length > 2 && w.length > 1 && (x.startsWith(w) || w.startsWith(x)));
+/** How many of the words are in the name, and how much of the name the words cover: "Search" is all of "Search" and little of "Search or start a new chat". */
+function cover(content: string[], name: string[]): { s: number; fit: number } {
+  if (!content.length || !name.length) return { s: 0, fit: 0 };
+  return { s: content.filter((w) => name.some((x) => alike(x, w))).length / content.length, fit: name.filter((x) => content.some((w) => alike(x, w))).length / name.length };
+}
 function score(content: string[], kind: string | undefined, c: SkyControl): Scored {
-  const name = findWords(c.name);
   let s = 0, fit = 0;
   if (!content.length) s = kind ? 0.6 : 0;
-  else {
-    const hit = (w: string) => name.some((x) => x === w || (x.length > 2 && w.length > 1 && (x.startsWith(w) || w.startsWith(x))));
-    s = content.filter(hit).length / content.length;
-    // How much of the control's own name the words cover: "Search" is all of "Search" and little of "Search or start a new chat".
-    fit = name.length ? name.filter((x) => content.some((w) => x === w || (x.length > 2 && w.length > 1 && (x.startsWith(w) || w.startsWith(x))))).length / name.length : 0;
-  }
+  else ({ s, fit } = cover(content, findWords(c.name)));
+  // Every word has to be in the name: a name that holds only some of them is a different thing ("delete wireless mouse" is not the link "Wireless mouse").
+  if (content.length && s < 1) s = 0;
   if (kind) s = c.kind === kind ? s + 0.3 : s * 0.5;
   if (!PRESSABLE.has(c.kind)) s *= 0.6;
   return { c, s: Math.min(1, s), fit };
 }
 
 const BAND = 0.012;
+/** Kinds that are words or pictures in their own right: one of these can be the label of another beside it. */
+const LABELS = new Set(["text", "link", "image"]);
+const keyOf = (c: SkyControl) => `${c.kind}|${c.name.toLowerCase()}`;
+
+/**
+ * Which of several like-named things a label belongs with. On a screen a thing belongs to what comes before
+ * it: a product's Delete sits under the product's name, a chat's More options is on the chat's own row. So a
+ * label's thing is the nearest one on its line or below it, counting distance down far more than across.
+ */
+export function ownerOf(label: { x: number; y: number }, members: SkyControl[], reach = 0.5): SkyControl | undefined {
+  let best: SkyControl | undefined, cost = reach;
+  for (const m of members) {
+    if (m.y < label.y - BAND) continue;
+    const c = Math.abs(m.y - label.y) + Math.abs(m.x - label.x) * 0.35;
+    if (c < cost) { best = m; cost = c; }
+  }
+  return best;
+}
+
+/** How far apart repeats are down the screen: a label further up than that belongs to something else. */
+function reachOf(members: SkyControl[]): number {
+  const ys = [...new Set(members.map((m) => Math.round(m.y / BAND)))].sort((a, b) => a - b).map((v) => v * BAND);
+  const gaps = ys.slice(1).map((y, i) => y - (ys[i] ?? y)).sort((a, b) => a - b);
+  return gaps.length ? Math.min(0.3, (gaps[Math.floor(gaps.length / 2)] ?? 0.3) * 1.15) : 0.3;
+}
+
+/**
+ * Things that share a name and kind (a Delete beside every product, a Join beside every meeting, boxes with
+ * no name) are told apart by what each sits with: the nearest label that is its own, and the longest one
+ * when that says more. Written onto each control as `with`.
+ */
+export function labelRepeats(rows: SkyControl[]): void {
+  const groups = new Map<string, SkyControl[]>();
+  for (const r of rows) { const k = keyOf(r), g = groups.get(k); if (g) g.push(r); else groups.set(k, [r]); }
+  const labels = rows.filter((r) => r.name.length >= 3 && groups.get(keyOf(r))?.length === 1);
+  for (const members of groups.values()) {
+    if (members.length < 2 || members.length > 40) continue;
+    const reach = reachOf(members);
+    const mine = new Map<SkyControl, { l: SkyControl; cost: number }[]>();
+    const kind = members[0]?.kind;
+    for (const l of labels) {
+      // Another thing of the same kind is a neighbour in the same list, not a label: the chat above is not what this chat is called.
+      if (l.kind === kind && !LABELS.has(l.kind)) continue;
+      const owner = ownerOf(l, members);
+      if (!owner || owner.y - l.y > reach) continue;
+      const cost = Math.abs(owner.y - l.y) + Math.abs(owner.x - l.x) * 0.35, list = mine.get(owner);
+      if (list) list.push({ l, cost }); else mine.set(owner, [{ l, cost }]);
+    }
+    for (const m of members) {
+      const list = (mine.get(m) ?? []).sort((a, b) => a.cost - b.cost), near = list[0]?.l;
+      if (!near) continue;
+      const long = [...list].sort((a, b) => b.l.name.length - a.l.name.length || a.cost - b.cost)[0]?.l;
+      m.with = long && long !== near && long.name.length >= near.name.length + 6 ? [long.name, near.name] : [near.name];
+    }
+  }
+}
+
+/** The one of several like-named things that sits with what these words name, when the words settle it. */
+function relate(members: SkyControl[], words: string[], controls: SkyControl[]): { found: SkyControl; by: SkyControl } | undefined {
+  if (!words.length || !members.length) return undefined;
+  const own = new Set(members);
+  const rated = controls.filter((c) => !own.has(c) && c.name).map((c) => ({ c, ...cover(words, findWords(c.name)) })).filter((x) => x.s >= 0.5);
+  if (!rated.length) return undefined;
+  const top = Math.max(...rated.map((x) => x.s)), reach = reachOf(members);
+  const pick = (list: typeof rated) => {
+    const owners = new Map<SkyControl, SkyControl>();
+    for (const x of list) { const o = ownerOf(x.c, members); if (o && o.y - x.c.y <= reach && !owners.has(o)) owners.set(o, x.c); }
+    const only = owners.size === 1 ? [...owners.entries()][0] : undefined;
+    return only ? { found: only[0], by: only[1] } : undefined;
+  };
+  const best = rated.filter((x) => x.s >= top - 0.01);
+  // Several labels fit: they settle it only when they all sit with the same thing, or one of them is named in full.
+  return pick(best) ?? pick(best.filter((x) => x.fit === 1));
+}
 /**
  * Things of one kind in the order a person counts them. One list is counted top to bottom; a grid row by
  * row; when there are several separate lists side by side (chats on the left, messages on the right), the
@@ -70,14 +148,16 @@ export function countingOrder(group: SkyControl[], near?: { x: number; y: number
   return { order: [...(pick ?? [])].sort((a, b) => a.y - b.y), lists: cols.length };
 }
 
-export type SkyFound = { found: SkyControl; score: number; /** Its place when it was chosen by counting (1 = first). */ nth?: number; of?: number; lists?: number };
+export type SkyFound = { found: SkyControl; score: number; /** Its place when it was chosen by counting (1 = first). */ nth?: number; of?: number; lists?: number; /** The label it was told apart by, when several things shared its name. */ by?: string };
 export type SkyFind = SkyFound | { ambiguous: SkyControl[] } | null;
 
 /**
  * The control these words mean, the few they could equally mean, or null when nothing on the screen fits.
- * `near` is where the model pointed, if it did; `kinds` limits the search (typing only goes into boxes).
+ * `near` is where the model pointed, if it did; `kinds` limits the search (typing only goes into boxes);
+ * `by` names what the thing sits with ("Delete" by "blue shirt"), for a name that is on the screen several times.
+ * Words left over after the thing's own name are read the same way: "delete blue shirt" is the Delete of the blue shirt.
  */
-export function findControl(target: string, controls: SkyControl[], o: { near?: { x: number; y: number }; kinds?: readonly string[] } = {}): SkyFind {
+export function findControl(target: string, controls: SkyControl[], o: { near?: { x: number; y: number }; kinds?: readonly string[]; by?: string } = {}): SkyFind {
   const toks = findWords(target);
   const pool = o.kinds ? controls.filter((c) => o.kinds!.includes(c.kind)) : controls;
   if (!toks.length || !pool.length) return null;
@@ -93,12 +173,31 @@ export function findControl(target: string, controls: SkyControl[], o: { near?: 
   const kind = kindAt >= 0 ? KIND_WORDS[toks[before >= 0 ? before : kindAt] ?? ""] : undefined;
   const words = (asKind: boolean) => toks.filter((t, i) => !STOP.has(t) && !(asKind && (i === kindAt || i === before)) && (literal || ORDINALS[t] === undefined));
   const rate = (asKind: boolean) => pool.map((c) => score(words(asKind), asKind ? kind : undefined, c)).filter((x) => x.s > 0);
-  let scored = rate(true);
+  let scored = rate(true), content = words(true);
   // A word like "message" or "file" names a kind of thing, but it may simply be in the name ("Type a message"):
   // when nothing of that kind fits and no place is being counted, it is read as a plain word.
-  if (kind && ordinal === undefined && !scored.some((x) => x.s >= 0.5)) scored = rate(false);
-  if (!scored.length) return null;
-  const best = Math.max(...scored.map((x) => x.s));
+  if (kind && ordinal === undefined && !scored.some((x) => x.s >= 0.5)) { scored = rate(false); content = words(false); }
+  const byWords = o.by ? findWords(o.by).filter((t) => !STOP.has(t)) : [];
+  const best = scored.length ? Math.max(...scored.map((x) => x.s)) : 0;
+  // No one name holds all the words. Then part of them may be a thing's whole name and the rest what it sits
+  // with: "remove wireless mouse" is the Remove that belongs to the wireless mouse, "the box" by "Phone" the
+  // nameless box beside the word Phone. Left-over words only settle between things that share a name.
+  const split = (): SkyFound | null => {
+    const groups = new Map<string, { n: string[]; members: SkyControl[] }>();
+    for (const c of pool) {
+      const n = findWords(c.name).filter((w) => !STOP.has(w));
+      if (n.length ? !n.every((w) => content.includes(w)) : !(kind && c.kind === kind)) continue;
+      const g = groups.get(keyOf(c));
+      if (g) g.members.push(c); else groups.set(keyOf(c), { n, members: [c] });
+    }
+    const order = [...groups.values()].filter((g) => byWords.length || g.members.length > 1).sort((x, y) => y.n.length - x.n.length || y.members.length - x.members.length);
+    for (const g of order) {
+      const rel = relate(g.members, byWords.length ? byWords : content.filter((w) => !g.n.includes(w)), controls);
+      if (rel) return { found: rel.found, score: Math.max(0.5, best), by: rel.by.name };
+    }
+    return null;
+  };
+  if (ordinal === undefined && best < 0.999) { const rel = split(); if (rel) return rel; }
   if (best < 0.5) return null;
   const dist = (c: SkyControl) => (o.near ? Math.hypot(c.x - o.near.x, c.y - o.near.y) : 0);
   if (ordinal === undefined) {
@@ -108,7 +207,13 @@ export function findControl(target: string, controls: SkyControl[], o: { near?: 
     // A name the words say in full stands out from longer names that merely contain them; otherwise equal matches are equals.
     const same = order.filter((x) => x.s >= first.s - 0.01 && !!x.c.top === !!first.c.top && (first.fit < 1 || x.fit === 1));
     // Words that fit several things equally, with nothing saying where: that is a question, not a guess.
-    if (same.length > 1 && !o.near) return { ambiguous: same.slice(0, 5).map((x) => x.c) };
+    if (same.length > 1) {
+      // What tells them apart: the label given in `by`, or the words left over after the name itself.
+      const named = findWords(first.c.name);
+      const rel = relate(same.map((x) => x.c), byWords.length ? byWords : content.filter((w) => !named.some((x) => alike(x, w))), controls);
+      if (rel) return { found: rel.found, score: first.s, by: rel.by.name };
+      if (!o.near) return { ambiguous: same.slice(0, 6).map((x) => x.c) };
+    }
     return { found: first.c, score: first.s };
   }
   // Counting: among the good matches, the commonest kind (rows of results rather than the heading that also says "results").
@@ -128,7 +233,12 @@ const NTH = ["", "first", "second", "third", "fourth", "fifth", "sixth", "sevent
 /** What was chosen, in words for the model. */
 export function describeFound(f: SkyFound, id: number): string {
   const what = `${id} "${f.found.name}"${f.found.kind ? ` ${f.found.kind}` : ""}`;
-  if (f.nth === undefined) return `${what}${f.found.top ? ", in the open menu" : ""}`;
+  if (f.nth === undefined) return `${what}${f.found.top ? ", in the open menu" : ""}${f.by ? `: the one that sits with "${f.by}"` : ""}`;
   const place = f.nth === f.of && f.nth > 1 ? "last" : NTH[f.nth] ?? `number ${f.nth}`;
   return `${what}: the ${place} of ${f.of} ${f.found.kind || "control"}s${(f.lists ?? 1) > 1 ? ` in one of ${f.lists} lists on the screen (give x and y near the other list to count there)` : ""}`;
+}
+
+/** One control as the model is shown it: number, name, kind, place, and what it sits with when its name is repeated. */
+export function describeControl(c: SkyControl): string {
+  return `${c.id} "${c.name}"${c.kind ? ` ${c.kind}` : ""} ${Math.round(c.x * 1000)},${Math.round(c.y * 1000)}${c.top ? " (in open menu)" : ""}${c.with?.length ? ` (with ${c.with.map((w) => `"${w}"`).join(", ")})` : ""}`;
 }

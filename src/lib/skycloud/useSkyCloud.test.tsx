@@ -426,3 +426,38 @@ describe("aiming by description, and a spoken stop", () => {
     expect(desk.acts.at(-1)!.nx).toBeUndefined();
   });
 });
+
+describe("a name that is on the screen several times", () => {
+  const CART = '"Proceed to Buy" button 838,205; "Blue cotton shirt, size M" link 286,199; "Remove" text 174,298; "Wireless mouse, black" link 286,402; "Remove" text 174,501; "Steel water bottle 1 litre" link 286,606; "Remove" text 174,705';
+  beforeEach(() => { onAct = (a) => (a.type === "look" ? { ok: true, result: CART, settled: true } : { ok: true, result: `did ${a.type}`, seen: CART, changed: true, settled: true }); });
+  it("is shown with what each one sits with, and is never chosen by guesswork", async () => {
+    const desk = makeDesk(10), { step } = await open(desk);
+    const look = await step({ action: "look" });
+    expect(String(look["controls"])).toContain('"Remove" text 174,501 (with "Wireless mouse, black")');
+    const n = desk.acts.length;
+    const r = await step({ action: "click", target: "Remove" });
+    expect(r).toMatchObject({ result: "refused", note: "Nothing was done." });
+    expect(String(r["reason"])).toMatch(/fits more than one thing on the screen: \d+ "Remove" text 174,298 \(with "Blue cotton shirt, size M"\); \d+ "Remove" text 174,501 \(with "Wireless mouse, black"\)[^]*say in by what the one meant sits with/);
+    expect(desk.acts.length).toBe(n);
+  });
+  it("goes to the one that belongs to what the model named, and tells the safety rules both", async () => {
+    const desk = makeDesk(10), { step } = await open(desk);
+    await step({ action: "look" });
+    const cases: [Record<string, unknown>, number, string][] = [
+      [{ target: "Remove", by: "wireless mouse" }, 0.501, "Wireless mouse, black"],
+      [{ target: "remove steel water bottle" }, 0.705, "Steel water bottle 1 litre"],
+      // A spot judged from the picture (here: the wrong product's) does not beat what the words settle.
+      [{ target: "Remove", by: "the blue shirt", x: 174, y: 705 }, 0.298, "Blue cotton shirt, size M"],
+    ];
+    for (const [args, ny, sits] of cases) {
+      const r = await step({ action: "click", ...args });
+      expect(r, JSON.stringify(args) + JSON.stringify(r)).toMatchObject({ result: "done" });
+      expect(String(r["aimed_at"])).toBe(`${desk.acts.at(-1) ? String(r["aimed_at"]).split(" ")[0] : ""} "Remove" text: the one that sits with "${sits}"`);
+      expect(desk.acts.at(-1)).toMatchObject({ type: "click", nx: 0.174, ny, target: "Remove", strict: true });
+      expect(String(desk.acts.at(-1)!.about)).toMatch(/mouse|bottle|shirt/);
+    }
+    const lost = await step({ action: "click", target: "Remove", by: "laptop" });
+    expect(lost).toMatchObject({ result: "refused" });
+    expect(String(lost["reason"])).toMatch(/Nothing on the screen called "laptop" settles which/);
+  });
+});

@@ -42,12 +42,14 @@ function fakeElectron() {
 
 // The stand-in helper: answers like the real one, remembers which files were "made", and counts what it was asked to do.
 const HELPER = `
-const made = new Set(); let scans = 0; const log = [];
+const made = new Set(); let scans = 0, late = 0; const log = [];
 process.on("message", (m) => {
   const reply = (o) => process.send({ id: m.id, ...o });
   if (m.op === "status") return reply({ ok: true });
   const a = m.action || {};
-  if (a.type === "scan") return reply({ ok: true, result: '"Save" 100,' + (a.type && log.length), front: "Notes", dialog: false });
+  // A screen that reacts late: the first look after the step still shows the old controls.
+  if (a.type === "scan") { scans++; const result = '"Save" 100,' + log.length; if (late && !--late) log.push("late"); return reply({ ok: true, result, front: "Notes", dialog: false }); }
+  if (a.type === "key" && a.keys === "{F5}") { late = 1; return reply({ ok: true, result: "pressed f5; looked " + scans }); }
   if (a.type === "log") return reply({ ok: true, result: JSON.stringify(log) });
   if (a.type === "files" && a.op === "info") return made.has(a.path) ? reply({ ok: true, result: a.path + ": a file of 9 B" }) : reply({ ok: false, error: a.path + " was not found" });
   // A wheel turned at the top of a list moves nothing: the list of controls stays as it was.
@@ -222,6 +224,17 @@ describe("the AURA app's own gate (Electron and the Windows helper are stand-ins
     const up = await actOnBar({ type: "scroll", amount: -300 });
     expect(up).toMatchObject({ ok: true, changed: false });
     expect(String(up["result"])).toMatch(/^scrolled up 3 notches, but the controls on the screen did not move[^]*already at the top/);
+  });
+  it("looks a second time before saying a step changed nothing: an app that reacts late is not reported as stuck", async () => {
+    const before = Number(/looked (\d+)/.exec(String((await actOnBar({ type: "key", keys: "f5" }))["result"]))?.[1]);
+    const again = await actOnBar({ type: "key", keys: "f5" });
+    expect(again).toMatchObject({ ok: true, changed: true });
+    // Two looks after the slow step; a step whose effect shows at once is looked at once.
+    expect(Number(/looked (\d+)/.exec(String(again["result"]))?.[1]) - before).toBe(2);
+    const quick = await actOnBar({ type: "click", nx: 0.5, ny: 0.5 });
+    expect(quick).toMatchObject({ ok: true, changed: true });
+    const after = Number(/looked (\d+)/.exec(String((await actOnBar({ type: "key", keys: "f5" }))["result"]))?.[1]);
+    expect(after - (before + 2)).toBe(2 + 1);
   });
   it("reads keys in one written form, so a risky press is caught however it was said", async () => {
     for (const keys of ["shift+delete", "Shift + Del", "+{DELETE}", "win+r", "Win + R", "#r", "win+x"]) expect(await actOnBar({ type: "key", keys }), keys).toMatchObject({ ok: false, error: "approval" });

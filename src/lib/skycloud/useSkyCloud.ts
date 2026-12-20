@@ -14,7 +14,7 @@ import { deskAction, linkCompanion, runStep, sameScreen, SkyLinkLost, SkyNeedsAp
 import { injectionSigns, judgeAction, SKY_CONTENT_RULE, SKY_LIMITS, actionKey, type SkyHistory } from "./skyGuard";
 import { saveSkyTask } from "./skyHistory";
 import { verifyStep, type SkyEvidence } from "./skyLedger";
-import { describeFound, findControl } from "./skyFind";
+import { describeControl, describeFound, findControl } from "./skyFind";
 import { SkyMarks } from "./skyMarks";
 import { isStop } from "./skyStop";
 import { describeAction, describeThink, isAimed, isPointerAction, isSkyTool, onlyLooks, parsePlan, parseMark, parseNote, parseThink, skyContinue, skyNote, skyOutcome, SKY_SPEEDS, type SkyAction, type SkyMark, type SkyNote, type SkySpeed } from "./skyProtocol";
@@ -527,8 +527,9 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       /** What the app chose for a step that was described rather than numbered, told back with the result. */
       const chosen = new Map<SkyAction, string>();
       const onControl = (step: SkyAction, c: { x: number; y: number; name: string }): SkyAction => {
-        const { mark: _mark, ...rest } = step;
-        const said = step.target.trim();
+        const { mark: _mark, by: _by, ...rest } = step;
+        // The safety rules read the model's own words too, with what it said the thing belongs to.
+        const said = [step.target.trim(), step.by?.trim() ?? ""].filter(Boolean).join(", ");
         return { ...rest, x: c.x, y: c.y, ...(c.name ? { target: c.name, strict: true, ...(said && said.toLowerCase() !== c.name.toLowerCase() ? { about: said.slice(0, 120) } : {}) } : {}) };
       };
       for (const step of asked) {
@@ -548,11 +549,11 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
         const pointer = isPointerAction(step.action) && step.action !== "drag";
         if (!said || !(pointer || step.action === "type" || step.action === "scroll") || !numbered.current.size) { plan.push(step); continue; }
         const spot = step.x !== undefined && step.y !== undefined ? { x: step.x, y: step.y } : undefined;
-        const hit = findControl(said, numbered.current.all(), { ...(spot ? { near: spot } : {}), ...(step.action === "type" ? { kinds: ["box"] } : {}) });
+        const hit = findControl(said, numbered.current.all(), { ...(spot ? { near: spot } : {}), ...(step.action === "type" ? { kinds: ["box"] } : {}), ...(step.by ? { by: step.by } : {}) });
         if (hit && "found" in hit) {
           // With a spot given, the words win when they count a place ("second result") or name something close to the spot;
           // otherwise the spot stands: it may be something Windows does not list.
-          if (!spot || hit.nth !== undefined || Math.hypot(hit.found.x - spot.x, hit.found.y - spot.y) <= 0.12) {
+          if (!spot || hit.nth !== undefined || hit.by !== undefined || Math.hypot(hit.found.x - spot.x, hit.found.y - spot.y) <= 0.12) {
             const to = onControl(step, hit.found);
             chosen.set(to, describeFound(hit, hit.found.id));
             plan.push(to);
@@ -563,8 +564,9 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
           const first = hit.ambiguous[0];
           if (first && !spot) { plan.push(onControl(step, { x: first.x, y: first.y, name: "" })); continue; }
         } else if (hit && pointer && !spot) {
-          const options = hit.ambiguous.map((c) => `${c.id} "${c.name}"${c.kind ? ` ${c.kind}` : ""} ${Math.round(c.x * 1000)},${Math.round(c.y * 1000)}`).join("; ");
-          return { response: { result: "refused", reason: `"${said.slice(0, 80)}" fits more than one thing on the screen: ${options}. Give the number of the one meant in mark. If the user's words do not settle which, ask them in a few words instead of choosing.`, note: "Nothing was done." } };
+          const options = hit.ambiguous.map(describeControl).join("; ");
+          const lost = step.by ? ` Nothing on the screen called "${step.by.slice(0, 60)}" settles which.` : "";
+          return { response: { result: "refused", reason: `"${said.slice(0, 80)}" fits more than one thing on the screen: ${options}.${lost} Give the number of the one meant in mark, or say in by what the one meant sits with. If the user's words do not settle which, ask them in a few words instead of choosing.`, note: "Nothing was done." } };
         }
         if (pointer && !spot) {
           return { response: { result: "refused", reason: `Nothing on the screen is called "${said.slice(0, 80)}". Choose from the controls list, describe it differently, or scroll, look or zoom to find it. Do not guess a spot.`, ...(listNow.current ? { controls: listNow.current } : {}), note: "Nothing was done." } };

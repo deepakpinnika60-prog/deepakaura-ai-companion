@@ -317,9 +317,12 @@ static void All(IntPtr h,List<AutomationElement> into,int ms){All(h,into,ms,fals
 // deep also reads what each control holds (its value), for reading a window's text.
 static void All(IntPtr h,List<AutomationElement> into,int ms,bool deep){All(h,into,ms,deep,null);}
 // only: ask the window for just these controls, which is much quicker in apps that hold thousands (a web page, a chat app).
-static void All(IntPtr h,List<AutomationElement> into,int ms,bool deep,Condition only){
-List<AutomationElement> got=new List<AutomationElement>();
-Thread t=new Thread(delegate(){
+static void All(IntPtr h,List<AutomationElement> into,int ms,bool deep,Condition only){End(Begin(h,deep,only),into,ms);}
+class Job{public List<AutomationElement> got=new List<AutomationElement>();public Thread t;}
+// Starts reading a window on a thread of its own, so two readings of it can run side by side.
+static Job Begin(IntPtr h,bool deep,Condition only){
+Job j=new Job();
+j.t=new Thread(delegate(){
 try{
 AutomationElement root=AutomationElement.FromHandle(h);
 CacheRequest cr=new CacheRequest();
@@ -327,16 +330,21 @@ cr.Add(AutomationElement.NameProperty);cr.Add(AutomationElement.ControlTypePrope
 if(deep){cr.Add(AutomationElement.IsPasswordProperty);cr.Add(ValuePattern.ValueProperty);}
 using(cr.Activate()){
 AutomationElementCollection c=root.FindAll(TreeScope.Descendants,only!=null?only:new PropertyCondition(AutomationElement.IsOffscreenProperty,false));
-lock(got){foreach(AutomationElement e in c)got.Add(e);}
+lock(j.got){foreach(AutomationElement e in c)j.got.Add(e);}
 }
 }catch(Exception){}
 });
-t.IsBackground=true;t.Start();
-if(t.Join(ms)){lock(got){into.AddRange(got);}}
-}
+j.t.IsBackground=true;j.t.Start();
+return j;}
+// What a reading found, when it finished within the time left for it.
+static void End(Job j,List<AutomationElement> into,int ms){if(j.t.Join(ms<1?1:ms)){lock(j.got){into.AddRange(j.got);}}}
+// Plain words and pictures on show: a web page often makes these pressable without telling Windows they are controls.
+static Condition Words(){
+return new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Image)));}
 // What can be acted on in a window right now: each control's name, what kind of thing it is and its middle on a
 // 0-1000 grid of the screen, top to bottom, left to right. The model reads this instead of guessing positions
-// from a picture. A box with no name is listed too: it can still be typed into.
+// from a picture. A box with no name is listed too: it can still be typed into. Short plain words and named
+// pictures are listed after the controls as "text" and "image", unless they are only a control's own label.
 public static string Look(long h,int max){return Look(h,null,max);}
 // pops: menus and popups open on top of the window. What is in them is listed first and marked "top".
 public static string Look(long h,long[] pops,int max){
@@ -351,31 +359,47 @@ Dictionary<string,bool> seen=new Dictionary<string,bool>();
 string q=((char)34).ToString();
 foreach(long win in wins){
 bool top=win!=h;
+// The controls and the plain words are read side by side; the words get what time is left.
+System.Diagnostics.Stopwatch clock=System.Diagnostics.Stopwatch.StartNew();
+Job controls=Begin(new IntPtr(win),false,Actionable()),plain=Begin(new IntPtr(win),false,Words());
 List<AutomationElement> all=new List<AutomationElement>();
-All(new IntPtr(win),all,top?500:1500,false,Actionable());
+End(controls,all,top?500:2500);
+int made=all.Count;
+End(plain,all,(int)Math.Max(120,(top?600:1300)-clock.ElapsedMilliseconds));
+List<System.Windows.Rect> rects=new List<System.Windows.Rect>();List<string> names=new List<string>();
+int at=0,words=0;
 foreach(AutomationElement c in all){
+bool word=at++>=made;
 string name;ControlType t;System.Windows.Rect r;
 try{name=c.Cached.Name;t=c.Cached.ControlType;r=c.Cached.BoundingRectangle;}catch(Exception){continue;}
 if(r.IsEmpty||r.Width<4||r.Height<4)continue;
-string kind=Kind(t);
+string kind=word?(t==ControlType.Image?"image":"text"):Kind(t);
 // The page of a browser or the body of a document is not something to press; a small text area is.
 if(t==ControlType.Document&&(r.Width>sw*0.6&&r.Height>sh*0.5))continue;
 if(name==null)name="";
 name=name.Replace((char)9,' ').Replace((char)10,' ').Replace((char)13,' ').Replace((char)34,(char)39).Trim();
 if(name.Length==0&&kind!="box")continue;
-if(name.Length>40)name=name.Substring(0,40).Trim();
 double cx=r.X+r.Width/2,cy=r.Y+r.Height/2;
 if(cx<0||cy<0||cx>=sw||cy>=sh)continue;
+if(word){
+// A sentence is not something to press, and a control's own label is already listed as that control.
+if(name.Length<2||name.Length>48||r.Height>sh*(kind=="image"?0.45:0.12)||words>=110)continue;
+string nm=" "+Norm(name)+" ";bool label=nm.Length<3;
+for(int i=0;i<rects.Count&&!label;i++){if(rects[i].Contains(cx,cy)&&names[i].IndexOf(nm)>=0)label=true;}
+if(label)continue;
+}else{rects.Add(r);names.Add(" "+Norm(name)+" ");}
+if(name.Length>40)name=name.Substring(0,40).Trim();
 int gx=(int)(cx*1000/sw),gy=(int)(cy*1000/sh);
 string key=Norm(name)+"/"+(gx/20)+"/"+(gy/20);
 if(seen.ContainsKey(key))continue;
 seen[key]=true;
+if(word)words++;
 rows.Add(new KeyValuePair<long,string>((top?0L:100000000L)+(long)(gy/12)*10000+gx,q+name+q+" "+kind+" "+gx+","+gy+(top?" top":"")));
 }
 }
 rows.Sort(delegate(KeyValuePair<long,string> a,KeyValuePair<long,string> b){return a.Key.CompareTo(b.Key);});
 StringBuilder o=new StringBuilder();int n=0;
-foreach(KeyValuePair<long,string> k in rows){if(n++>=max||o.Length>5200)break;if(o.Length>0)o.Append("; ");o.Append(k.Value);}
+foreach(KeyValuePair<long,string> k in rows){if(n++>=max||o.Length>12000)break;if(o.Length>0)o.Append("; ");o.Append(k.Value);}
 return o.ToString();
 }catch(Exception){return "";}}
 static string Flat(string s,int max){
@@ -493,7 +517,9 @@ if(best!=null&&!(bestFar&&(onHot||far>1)))return Middle(best,bestRect,"found",be
 near.Sort(delegate(KeyValuePair<double,string> a,KeyValuePair<double,string> b){return a.Key.CompareTo(b.Key);});
 StringBuilder names=new StringBuilder();int n=0;
 foreach(KeyValuePair<double,string> k in near){if(n++>=10)break;if(names.Length>0)names.Append(", ");names.Append(k.Value.Replace((char)9,' ').Replace((char)10,' ').Replace((char)13,' '));}
-return Out(x,y,"miss",under,names.ToString());
+// A control of that name is somewhere else, and the spot is on a different one: that is the wrong place ("else"),
+// not a place to press. With no such name anywhere, the words were a description and the spot stands ("miss").
+return Out(x,y,best!=null&&onHot?"else":"miss",under,names.ToString());
 }catch(Exception){}
 return Out(x,y,"point",under,"");}
 }
@@ -843,7 +869,8 @@ function pressKeys(keys) {
 function aimed(verb, want, out, strict) {
   const [x, y, how = "point", label = "", more = "", title = "", sw, sh] = String(out).split("\t");
   const named = label && !label.startsWith('""');
-  if (strict && how === "miss") throw new Error(`"${want}" is not at that place any more, so nothing was pressed${named ? ` (${label} is there now)` : ""}.${more ? ` Controls nearby: ${more}.` : ""} Use the newest controls list.`);
+  if (how === "else" && !strict) throw new Error(`Nothing was pressed: that spot is on ${label || "another control"}, and "${want}" is somewhere else on the screen. Act on the one you mean by its number in the controls list, or by its name in target with no x and y.`);
+  if (strict && (how === "miss" || how === "else")) throw new Error(`"${want}" is not at that place any more, so nothing was pressed${named ? ` (${label} is there now)` : ""}.${more ? ` Controls nearby: ${more}.` : ""} Use the newest controls list.`);
   const text = how === "found" ? `${verb} ${label}, found by its name`
     : how === "on" ? (named ? `${verb} ${label}` : verb)
     : how === "miss" ? `${verb} at the spot given, but nothing called "${want}" is there${named ? `; the pointer was on ${label}` : ""}.${more ? ` Controls nearby: ${more}.` : ""} Check the screen: if this was the wrong place, aim again using one of these names`
@@ -892,8 +919,8 @@ async function act(a) {
   const mouse = async (down, up, n, verb) => {
     if (frac(a.nx) === null || frac(a.ny) === null) { await hands(`${here};Start-Sleep -m 60;[W]::Press(${down},${up},${n})`); return verb; }
     const want = String(a.target ?? "").slice(0, 160), strict = a.strict === true && !!want;
-    const go = `[W]::Glide([int]$t[0],[int]$t[1],${glide});Start-Sleep -m 30;[W]::Press(${down},${up},${n})`;
-    const out = await hands(`$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};${strict ? `if($t[2] -ne 'miss'){${go}}` : go};(@($t)+[W]::Title()+[W]::GetSystemMetrics(0)+[W]::GetSystemMetrics(1)) -join [char]9`);
+    const go = `[W]::Glide([int]$t[0],[int]$t[1],${glide});Start-Sleep -m 20;[W]::Press(${down},${up},${n})`;
+    const out = await hands(`$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};${strict ? `if($t[2] -ne 'miss' -and $t[2] -ne 'else'){${go}}` : `if($t[2] -ne 'else'){${go}}`};(@($t)+[W]::Title()+[W]::GetSystemMetrics(0)+[W]::GetSystemMetrics(1)) -join [char]9`);
     return aimed(verb, want, out, strict);
   };
   switch (a.type) {
@@ -906,7 +933,7 @@ async function act(a) {
       const text = String(a.text ?? ""), want = String(a.target ?? "").slice(0, 160);
       const spot = frac(a.nx) !== null && frac(a.ny) !== null, strict = spot && a.strict === true && !!want;
       const focus = spot
-        ? `$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};${strict ? "if($t[2] -eq 'miss'){throw ('SKY-GONE'+[char]9+$t[3]+[char]9+$t[4])};" : ""}[W]::Glide([int]$t[0],[int]$t[1],${glide});Start-Sleep -m 30;[W]::Press(2,4,1);Start-Sleep -m 150;`
+        ? `$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};${strict ? "if($t[2] -eq 'miss' -or $t[2] -eq 'else'){throw ('SKY-GONE'+[char]9+$t[3]+[char]9+$t[4])};" : ""}[W]::Glide([int]$t[0],[int]$t[1],${glide});Start-Sleep -m 20;[W]::Press(2,4,1);Start-Sleep -m 110;`
         : `[W]::Away(${own});`;
       const field = "$(if($global:skyU -eq 'ok'){[U]::Field()}else{@('unknown','','?')})";
       // Select what the box holds so the paste replaces it. Not when the keyboard is plainly somewhere that is no text box.
@@ -983,12 +1010,12 @@ async function act(a) {
     case "read_text": return (await fs.readFile(inside(a.path), "utf8")).slice(0, 20000);
     case "write_text": await fs.writeFile(inside(a.path), String(a.text ?? "")); return `wrote ${a.path}`;
     // The controls on the screen right now, by name and position. Nothing is touched.
-    case "look": return ps(`$h=[W]::Front(${own});if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,[W]::Pops($h,${own}),120)}else{''}`, 8000);
+    case "look": return ps(`$h=[W]::Front(${own});if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,[W]::Pops($h,${own}),240)}else{''}`, 8000);
     // The words in the window in front, read from Windows. Nothing is touched.
     case "read": return ps(`$h=[W]::Front(${own});if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Read($h,3000)}else{''}`, 12000);
     // For the app itself after each step: which window is in front, whether it is a dialog box, and its controls.
     case "scan": {
-      const out = await ps(`$h=[W]::Front(${own});[W]::Info($h)+[char]9+$(if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,[W]::Pops($h,${own}),120)}else{''})`, 8000);
+      const out = await ps(`$h=[W]::Front(${own});[W]::Info($h)+[char]9+$(if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,[W]::Pops($h,${own}),240)}else{''})`, 8000);
       const [title = "", kind = "", controls = ""] = String(out).split("\t");
       return { result: controls, front: title, dialog: kind === "dialog" };
     }

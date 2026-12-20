@@ -102,3 +102,15 @@
 - [ ] Not ported: pressing a control through Windows without the pointer, and low-level input hooks. Neither can be run here; a wrong hook would slow the user's mouse.
 - [ ] Not run on a real Windows laptop or with a real voice session. The Windows build's self-test now also checks typing without the clipboard and the open-menu list: read Aura-selftest.txt after the build.
 - [ ] Waits on the owner: publish, then install the new Aura-Setup.exe (app version 9).
+
+## Sky Cloud (20 Dec, evening): repeated names, words on web pages, speed, the pointer
+- [x] Owner's report: it added a product to a cart but could not remove it after a long try, clicks land on whatever, wants more speed, and the orange pointer looks like an ordinary arrow.
+- [x] Names that repeat (a Remove under every product, a Join beside every meeting): the list says what each one sits with, and a step can say which with `by` or with the left-over words ("remove wireless mouse").
+- [x] Plain words and pictures on a web page that can be pressed without being buttons are listed (kind text, image).
+- [x] Every word of a description must be accounted for; a name that holds only some of the words is no longer taken.
+- [x] A spot on one named control with the name of another elsewhere presses nothing.
+- [x] Faster: shorter pointer travel and pauses; the app looks once after a step and a second time only when nothing changed. The model is shown up to 70 controls.
+- [x] New pointer: a glowing drop that flies tip-first, with a ring of light while working. Same on the site.
+- [x] Windows self-test now opens a real cart page in Edge, reads it and presses one Remove.
+- [ ] Not run on a real Windows laptop or with a real voice session. Read Aura-selftest.txt from the release after the next build (the Edge cart checks are new and have never run).
+- [ ] Waits on the owner: publish, then install the new Aura-Setup.exe (app version 10).
