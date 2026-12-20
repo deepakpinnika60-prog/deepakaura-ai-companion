@@ -100,6 +100,8 @@ export class AuraLiveSession {
   private pendingLen = 0;
   private ready = false;
   private closed = false;
+  /** Answers to product tool calls by id; null while one is still running. */
+  private answered = new Map<string, LiveToolResult | null>();
   private micOn = true;
   private handle: string | undefined;
   private sessionTicket: string | undefined;
@@ -418,7 +420,12 @@ export class AuraLiveSession {
       if (c.name === "start_guidance") this.setGuide(true, typeof task === "string" ? task : "");
       else if (c.name === "end_guidance") this.setGuide(false);
       else if (c.name === "stay_quiet") this.guidance.complete();
-      else if (c.name && this.cb.onTool) { void this.runTool(c.id, c.name, c.args ?? {}); continue; }
+      else if (c.name && this.cb.onTool) {
+        // The same call again (a reconnect that resends it) is never a second click: it gets the answer it already had.
+        if (c.id && this.answered.has(c.id)) { const r = this.answered.get(c.id); if (r) this.answer(c.id, c.name, r); continue; }
+        void this.runTool(c.id, c.name, c.args ?? {});
+        continue;
+      }
       own.push(c);
     }
     if (!own.length) return;
@@ -433,10 +440,20 @@ export class AuraLiveSession {
   /** A product tool: the handler may take seconds (an approval, a click), so each call is answered on its own. */
   private async runTool(id: string | undefined, name: string, args: Record<string, unknown>) {
     const ws = this.ws;
+    if (id) this.answered.set(id, null);
     let result: LiveToolResult;
     try { result = await this.cb.onTool!(name, args); } catch { result = { response: { result: "failed" } }; }
-    // A reply for a connection that is gone would answer a call the new session never made.
+    if (id) {
+      this.answered.set(id, result);
+      // The newest 64 are enough: a resent call is one that was just made.
+      for (const old of this.answered.keys()) { if (this.answered.size <= 64) break; this.answered.delete(old); }
+    }
+    // A reply for a connection that is gone would answer a call the new session never made; if it asks again, it is answered then.
     if (this.closed || this.ws !== ws) return;
+    this.answer(id, name, result);
+  }
+
+  private answer(id: string | undefined, name: string, result: LiveToolResult) {
     this.send({ toolResponse: { functionResponses: [{ id, name, ...(result.silent ? { scheduling: "SILENT" } : {}), response: result.response }] } });
   }
 

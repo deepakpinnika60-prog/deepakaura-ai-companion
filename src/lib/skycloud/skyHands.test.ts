@@ -199,6 +199,8 @@ rl.on("line", (line) => {
   const body = cut >= 0 ? script.slice(cut + end.length) : script;
   let ok = "1", out = "Chats";
   if (/'NoSuchApp'/.test(body)) { ok = "0"; out = "No app called NoSuchApp was found on this computer."; }
+  else if (/'HeldKey'/.test(body)) { ok = "0"; out = ["SKY-HELD", "Ctrl+Shift"].join(T); }
+  else if (/'CutShort'/.test(body)) { ok = "0"; out = ["SKY-CUT", "3"].join(T); }
   else if (/SKY-GONE/.test(body) && /'Gone'/.test(body)) { ok = "0"; out = ["SKY-GONE", '"Ravi" (listitem)', "Ravi, Send"].join(T); }
   else if (/\\[U\\]::Aim/.test(body) && /Set-Clipboard/.test(body)) out = [/'Odd'/.test(body) ? "unknown" : /'Btn'/.test(body) ? "other" : "text", '"Type a message" (edit)', /'Btn'/.test(body) || /'Odd'/.test(body) ? "?" : "hello amma", "Chats"].join(T);
   else if (/Set-Clipboard/.test(body) && /Tap/.test(body)) out = ["text", '"Type a message" (edit)', "?", "Chats"].join(T);
@@ -212,6 +214,7 @@ rl.on("line", (line) => {
 });
 `;
 
+const FREE = "$k=[W]::Clear(1500);if($k){throw ('SKY-HELD'+[char]9+$k)};";
 describe("the laptop helper, run as the app runs it (PowerShell is a stand-in)", () => {
   let dir = "", child: ChildProcess, seq = 0;
   const waits = new Map<number, (m: Record<string, unknown>) => void>();
@@ -267,15 +270,47 @@ describe("the laptop helper, run as the app runs it (PowerShell is a stand-in)",
     expect(typed).toMatchObject({ ok: false });
     expect(String(typed["error"])).toMatch(/so nothing was typed \("Ravi" \(listitem\) is there now\)/);
   });
-  it("types by pasting, into the box it clicked first, and says what Windows showed afterwards", async () => {
+  it("types a short line as its own characters, into the box it clicked first, and leaves the clipboard alone", async () => {
     const r = await act({ type: "type", text: "hello amma", nx: 0.3, ny: 0.9, target: "Type a message", keys: "{ENTER}", clear: true, glide: 90 });
     expect(r["result"]).toBe('typed 10 chars into "Type a message" (edit), then pressed {ENTER}; the field shows the text; window in front: "Chats"');
     const s = last();
     // In order: aim and click the box, check it is no password box, select what it holds, paste, read the box, press Enter.
-    const order = ["[U]::Aim(0.3,0.9,'Type a message'", "[W]::Press(2,4,1)", "$f=", "throw 'SKY-SECRET'", "[W]::Tap([int[]]@(17),65,1)", "Set-Clipboard -Value 'hello amma'", "[W]::Tap([int[]]@(17),86,1)", "$g=", "[W]::Tap([int[]]@(),13,1)"];
+    const order = ["[U]::Aim(0.3,0.9,'Type a message'", "[W]::Press(2,4,1)", "$f=", "throw 'SKY-SECRET'", "[W]::Tap([int[]]@(17),65,1)", "$n=[W]::Text('hello amma',15)", "if($n -lt 0){", "Set-Clipboard -Value 'hello amma'", "[W]::Tap([int[]]@(17),86,1)", "throw ('SKY-CUT'", "$g=", "[W]::Tap([int[]]@(),13,1)", "if($put -and $old)"];
     let at = -1;
     for (const piece of order) { const i = s.indexOf(piece, at + 1); expect(i, piece).toBeGreaterThan(at); at = i; }
     expect(s).not.toContain("SendKeys");
+    // The paste is only the way out when Windows takes no typed character; then what the clipboard held is put back.
+    expect(s.startsWith(FREE + "$old=$null;$put=$false;")).toBe(true);
+    expect(s).toMatch(/if\(\$put -and \$old\)\{Start-Sleep -m 350;try\{Set-Clipboard -Value \$old\}catch\{\}\};\$r$/);
+  });
+  it("says plainly when the user was holding a key or typing was cut short, and presses nothing more", async () => {
+    const held = await act({ type: "type", text: "HeldKey" });
+    expect(held).toMatchObject({ ok: false });
+    expect(String(held["error"])).toMatch(/^The user is holding Ctrl\+Shift, so nothing was pressed/);
+    const cut = await act({ type: "type", text: "CutShort" });
+    expect(String(cut["error"])).toMatch(/^Typing stopped after 3 of 8 characters/);
+  });
+  it("pastes long or many-lined text, and puts back what the clipboard held", async () => {
+    const long = "x".repeat(121);
+    await act({ type: "type", text: long });
+    expect(last()).not.toContain("[W]::Text(");
+    expect(last()).toContain(`try{$old=Get-Clipboard -Raw}catch{};Set-Clipboard -Value '${long}'`);
+    await act({ type: "type", text: "one\ntwo" });
+    expect(last()).not.toContain("[W]::Text(");
+    await act({ type: "type", text: "x".repeat(120) });
+    expect(last()).toContain("[W]::Text(");
+  });
+  it("waits for the user to let go of Ctrl, Shift, Alt or the Windows key before anything is pressed", async () => {
+    for (const a of [{ type: "click", nx: 0.5, ny: 0.5 }, { type: "type", text: "hi" }, { type: "key", keys: "^c" }, { type: "scroll", amount: 2 }, { type: "drag", nx: 0.1, ny: 0.1, nx2: 0.2, ny2: 0.2 }]) {
+      await act(a);
+      expect(last().startsWith(FREE), a.type).toBe(true);
+    }
+    // Looking and reading press nothing, so they never wait.
+    await act({ type: "look" });
+    expect(last()).not.toContain("[W]::Clear");
+    // A drag never leaves the button down.
+    await act({ type: "drag", nx: 0.1, ny: 0.1, nx2: 0.2, ny2: 0.2 });
+    expect(last()).toMatch(/\$dn=\$false;try\{.*\[W\]::Hold\(2\);\$dn=\$true;.*\[W\]::Hold\(4\);\$dn=\$false\}finally\{if\(\$dn\)\{\[W\]::Hold\(4\)\}\}$/);
   });
   it("does not call a paste a failure because Windows was slow to say where the keyboard is", async () => {
     const unknown = String((await act({ type: "type", text: "hi", nx: 0.3, ny: 0.9, target: "Odd" }))["result"]);
@@ -298,7 +333,7 @@ describe("the laptop helper, run as the app runs it (PowerShell is a stand-in)",
   });
   it("presses keys by key code, the Windows key included", async () => {
     expect((await act({ type: "key", keys: "^c" }))["result"]).toBe('pressed ^c; window in front: "Chats"');
-    expect(last()).toBe("[W]::Away([long[]]@(7,8));[W]::Tap([int[]]@(17),67,1);Start-Sleep -m 60;[W]::Title()");
+    expect(last()).toBe(FREE + "[W]::Away([long[]]@(7,8));[W]::Tap([int[]]@(17),67,1);Start-Sleep -m 60;[W]::Title()");
     await act({ type: "key", keys: "#d" });
     expect(last()).toContain("[W]::Tap([int[]]@(91),68,1);");
     await act({ type: "key", keys: "^a^c" });
@@ -308,9 +343,9 @@ describe("the laptop helper, run as the app runs it (PowerShell is a stand-in)",
   });
   it("scrolls where it was told, or over the window in front, a few notches at a time", async () => {
     expect((await act({ type: "scroll", nx: 0.2, ny: 0.4, amount: 7 }))["result"]).toBe("scrolled down 7 notches");
-    expect(last()).toBe("[W]::GlideTo(0.2,0.4,120);Start-Sleep -m 40;[W]::Wheel(3);Start-Sleep -m 35;[W]::Wheel(3);Start-Sleep -m 35;[W]::Wheel(1)");
+    expect(last()).toBe(FREE + "[W]::GlideTo(0.2,0.4,120);Start-Sleep -m 40;[W]::Wheel(3);Start-Sleep -m 35;[W]::Wheel(3);Start-Sleep -m 35;[W]::Wheel(1)");
     expect((await act({ type: "scroll", amount: -1 }))["result"]).toBe("scrolled up 1 notch");
-    expect(last()).toBe("$m=[W]::Mid([W]::Front([long[]]@(7,8)));[W]::Glide($m[0],$m[1],120);Start-Sleep -m 40;[W]::Wheel(-1)");
+    expect(last()).toBe(FREE + "$m=[W]::Mid([W]::Front([long[]]@(7,8)));[W]::Glide($m[0],$m[1],120);Start-Sleep -m 40;[W]::Wheel(-1)");
   });
   it("says whether an app opened a new window, was already open, or showed nothing", async () => {
     expect((await act({ type: "open_app", app: "notepad" }))["result"]).toBe('opened notepad; its window is in front: "Chats"');
@@ -324,7 +359,7 @@ describe("the laptop helper, run as the app runs it (PowerShell is a stand-in)",
     const scan = await act({ type: "scan" });
     expect(scan).toMatchObject({ ok: true, front: "Chats", dialog: false });
     expect(String(scan["result"])).toMatch(/^"New chat" button 229,74; "Search or start a new chat" box 125,129; "Amma, see you at six" item 125,200/);
-    expect(last()).toContain("[U]::Look($h,60)");
+    expect(last()).toContain("[U]::Look($h,[W]::Pops($h,[long[]]@(7,8)),120)");
   });
   it.skipIf(!pwsh)("produces only scripts that real PowerShell can parse", () => {
     const all = scripts();

@@ -5,9 +5,12 @@
  * its number for as long as it stays on the screen, and a number is never given to a different control,
  * so one remembered from an earlier list can only ever mean the same thing or nothing. Pure state.
  */
-export type SkyControl = { id: number; name: string; kind: string; /** 0-1 of the screen. */ x: number; y: number };
+export type SkyControl = { id: number; name: string; kind: string; /** 0-1 of the screen. */ x: number; y: number; /** In a menu or popup that is open on top of the window. */ top?: boolean };
 
-const ROW = /"([^"]*)"(?: ([a-z]+))? (\d{1,4}),(\d{1,4})/g;
+/** How many controls the model is shown at once. The app keeps the whole list and finds the rest by description. */
+export const SKY_LIST_SHOWN = 45;
+
+const ROW = /"([^"]*)"(?: ([a-z]+))? (\d{1,4}),(\d{1,4})( top)?/g;
 
 export class SkyMarks {
   private ids = new Map<string, number>();
@@ -26,16 +29,21 @@ export class SkyMarks {
       const key = `${base}|${nth}`;
       let id = this.ids.get(key);
       if (id === undefined) { id = ++this.seq; this.ids.set(key, id); }
-      rows.push({ id, name, kind, x: gx / 1000, y: gy / 1000 });
+      rows.push({ id, name, kind, x: gx / 1000, y: gy / 1000, ...(m[5] ? { top: true } : {}) });
     }
     this.shown = new Map(rows.map((r) => [r.id, r]));
-    return rows.map((r) => `${r.id} "${r.name}"${r.kind ? ` ${r.kind}` : ""} ${Math.round(r.x * 1000)},${Math.round(r.y * 1000)}`).join("; ");
+    // What is in an open menu or popup comes first: it is on top, and it is what the next step is about.
+    const order = [...rows.filter((r) => r.top), ...rows.filter((r) => !r.top)];
+    const text = order.slice(0, SKY_LIST_SHOWN).map((r) => `${r.id} "${r.name}"${r.kind ? ` ${r.kind}` : ""} ${Math.round(r.x * 1000)},${Math.round(r.y * 1000)}${r.top ? " (in open menu)" : ""}`).join("; ");
+    return order.length > SKY_LIST_SHOWN ? `${text}; and ${order.length - SKY_LIST_SHOWN} more on the screen: describe one in target to reach it` : text;
   }
 
   /** The control with this number in the newest list, if it is still on the screen. */
   get(id: number | undefined): SkyControl | undefined { return id === undefined ? undefined : this.shown.get(id); }
   /** Whether this number was ever given out: a known control that has gone, rather than a number made up. */
   known(id: number): boolean { return id >= 1 && id <= this.seq; }
+  /** Every control on the screen, shown to the model or not. */
+  all(): SkyControl[] { return [...this.shown.values()]; }
   get size() { return this.shown.size; }
   reset() { this.ids.clear(); this.shown.clear(); this.seq = 0; }
 }

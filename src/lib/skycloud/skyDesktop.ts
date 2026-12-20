@@ -17,7 +17,7 @@ export const SKY_APP_GATED = 7;
 /** The newest app. */
 /** From this app version on, clicks go to numbered controls and are checked first, keys are pressed by name (the Windows key included) and the pointer on the screen rides on the real one. */
 export const SKY_APP_MARKS = 8;
-export const SKY_APP_LATEST = 8;
+export const SKY_APP_LATEST = 9;
 /** One action for the laptop: positions are 0-1 of the main screen. */
 export type SkyDeskAction = { type: string; target?: string; nx?: number; ny?: number; nx2?: number; ny2?: number; text?: string; keys?: string; amount?: number; url?: string; app?: string; ms?: number; glide?: number; clear?: boolean; /** Aimed at one listed control: if it is gone, nothing is pressed. */ strict?: boolean; op?: string; path?: string; to?: string; cmd?: string; cwd?: string; /** What the step is about and what the model said it is, for the app's own rules. */ about?: string; risk?: string };
 export type SkyDeskReply = { ok: boolean; result?: string; error?: string; paused?: boolean; /** Where a click really landed, 0-1 of the main screen. */ at?: { x: number; y: number }; /** The controls on the screen after the step. */ seen?: string; /** The app already waited for the screen to react. */ settled?: boolean; /** Why the app said no. */ detail?: string; /** The screen's controls differ from before the step. */ changed?: boolean; /** The app looked for the file afterwards. */ verified?: boolean; check?: string };

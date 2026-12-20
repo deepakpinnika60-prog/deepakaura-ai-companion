@@ -29,7 +29,8 @@ public string Name="";public ControlType Type=ControlType.Pane;public System.Win
 public static AutomationElement Root,Focus;public static int Asked=0;
 public Info Current{get{return new Info(this);}}public Info Cached{get{return new Info(this);}}
 public AutomationElement Add(ControlType t,string name,double x,double y,double w,double h){AutomationElement k=new AutomationElement();k.Type=t;k.Name=name;k.Rect=new System.Windows.Rect(x,y,w,h);k.Parent=this;Kids.Add(k);return k;}
-public static AutomationElement FromHandle(IntPtr h){return Root;}
+public static Dictionary<long,AutomationElement> Roots=new Dictionary<long,AutomationElement>();
+public static AutomationElement FromHandle(IntPtr h){AutomationElement r;return Roots.TryGetValue(h.ToInt64(),out r)?r:Root;}
 public static AutomationElement FocusedElement{get{return Focus;}}
 static AutomationElement Deepest(AutomationElement e,System.Windows.Point p){for(int i=e.Kids.Count-1;i>=0;i--){AutomationElement k=e.Kids[i];if(!k.Off&&k.Rect.Contains(p))return Deepest(k,p);}return e;}
 public static AutomationElement FromPoint(System.Windows.Point p){return Deepest(Root,p);}

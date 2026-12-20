@@ -65,7 +65,7 @@ const fromSite = (e) => { try { return new URL(e.senderFrame.url).origin === ORI
 const fromBar = (e) => alive(bar) && e.sender === bar.webContents && fromSite(e);
 const fromOverlay = (e) => alive(overlay) && e.sender === overlay.webContents;
 const tellBar = (event) => { if (alive(bar)) bar.webContents.send("sky:event", event); };
-const info = () => ({ version: 8, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
+const info = () => ({ version: 9, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
 
 // The helper that moves the mouse and types. The app owns it and talks to it directly, so there is
 // no pairing to lose; if it ever stops, it is started again.
@@ -286,7 +286,7 @@ async function carryOut(a) {
     const own = [handle(bar), handle(overlay)].filter((h) => h > 0);
     // What can be pressed on the screen right now, read from Windows by name. Nothing is touched.
     // Also which window is in front and whether it is a dialog box, so a popup that appeared is named, not guessed.
-    const scan = async (ms) => { const r = await askCompanion({ op: "act", action: { type: "scan" }, own }, ms); return r.ok ? { seen: text(r.result, 2600), front: text(r.front, 160), dialog: r.dialog === true } : { seen: "", front: "", dialog: false }; };
+    const scan = async (ms) => { const r = await askCompanion({ op: "act", action: { type: "scan" }, own }, ms); return r.ok ? { seen: text(r.result, 5400), front: text(r.front, 160), dialog: r.dialog === true } : { seen: "", front: "", dialog: false }; };
     // Did the screen's controls change since they were last read? That is the evidence a step did something.
     const sawChange = (s) => { const changed = !!s.seen && s.seen !== lastSeen; if (s.seen) lastSeen = s.seen; return changed; };
     if (a.type === "look") { const s = await scan(9000); if (s.front) lastFront = s.front; sawChange(s); return { ok: true, result: s.seen, settled: true }; }

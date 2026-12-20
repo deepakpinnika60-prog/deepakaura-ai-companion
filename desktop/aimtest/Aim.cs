@@ -129,6 +129,21 @@ AutomationElement.Focus=chat.Kids[0];
 Ok("a button with the keyboard on it is not a text box",U.Field()[0]=="other","");
 AutomationElement.Focus=null;
 Ok("nothing focused is not a text box",U.Field()[0]=="other","");
+// A menu open on top of the window is a window of its own: what is in it is listed first and marked.
+AutomationElement menu=new AutomationElement();menu.Type=ControlType.Window;menu.Name="";menu.Rect=new System.Windows.Rect(600,300,220,160);
+menu.Add(ControlType.MenuItem,"Reply",600,300,220,40);menu.Add(ControlType.MenuItem,"Copy",600,340,220,40);menu.Add(ControlType.MenuItem,"Forward",600,380,220,40);menu.Add(ControlType.MenuItem,"Delete",600,420,220,40);
+AutomationElement.Roots[200]=menu;
+string layered=U.Look(100,new long[]{200},120);
+Console.WriteLine("MENU  "+layered.Substring(0,Math.Min(160,layered.Length)));
+Ok("an open menu's choices are listed before the window's own controls, marked as on top",layered.StartsWith("\"Reply\" menu 369,296 top; \"Copy\" menu 369,333 top; \"Forward\" menu 369,370 top; \"Delete\" menu 369,407 top; \"Search\" button 937,37; "),"");
+Ok("the window's own controls are not marked",!layered.Substring(layered.IndexOf("New chat")).Contains(" top"),"");
+Ok("with no menu open the list is as before",U.Look(100,new long[0],120)==U.Look(100,120)&&U.Look(100,null,120)==U.Look(100,120)&&!U.Look(100,120).Contains(" top"),"");
+Ok("the window is not read twice when it is passed as its own popup",U.Look(100,new long[]{100},120)==U.Look(100,120),"");
+// Which windows count as a menu or popup, and how typed text is cut up.
+Ok("a classic menu counts whoever owns it; another window only when it is the same app's",W.Pop("#32768",false)&&W.Pop("Chrome_WidgetWin_2",true)&&!W.Pop("Chrome_WidgetWin_2",false),"");
+Ok("tooltips, the taskbar and the desktop are never read as popups",!W.Pop("tooltips_class32",true)&&!W.Pop("Shell_TrayWnd",true)&&!W.Pop("Progman",true)&&!W.Pop("WorkerW",true),"");
+int[] cut=W.Pieces("a\uD83D\uDE00b");
+Ok("text is typed one character at a time, an emoji's two halves together",cut.Length==3&&cut[0]==1&&cut[1]==2&&cut[2]==1&&W.Pieces("").Length==0&&W.Pieces(null).Length==0&&W.Pieces("\u0C05\u0C2E\u0C4D\u0C2E").Length==4,string.Join(",",cut));
 string read=U.Read(100,3000);
 Ok("reading the window gives its words top to bottom, without the password box",read.Contains("Amma, see you at six")&&read.Contains("Type a message: hello amma")&&!read.Contains("Password")&&read.IndexOf("New chat")<read.IndexOf("Send"),"");
 Console.WriteLine(fails==0?"ALL PASS":fails+" FAILED");

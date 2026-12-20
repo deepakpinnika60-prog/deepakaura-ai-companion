@@ -89,4 +89,16 @@
 - [x] Speed: the helper's setup is sent to Windows once, not with every step; an app that is already open is noticed at once.
 - [x] Working rules rewritten without the two that contradicted each other; 1505 checks pass, the helper's Windows code compiles with the old compiler laptops use and its scripts parse in real PowerShell.
 - [ ] Not run on a real Windows laptop or with a real voice session here. The Windows build runs the click, type, curly-quote and aiming checks and publishes the report (Aura-selftest.txt) next to the installer: read it after the build.
-- [ ] Waits on the owner: publish, then install the new Aura-Setup.exe (app version 8).
+- [x] Superseded by app version 9 (below).
+
+## Sky Cloud (20 Dec, later): compared with the open Skydive project (Freefall), its mechanisms brought over
+- [x] Compared against github.com/walidboulanouar/freefall at commit 67d3757 (MIT). Its Windows client is a preview that does not click or type yet, so its mechanisms were ported, not its lines.
+- [x] Say what you mean: a step can name the thing ("Send", "Search button", "first chat", "last file"); the app finds it in the full list and counts places itself; words that fit several things or nothing press nothing and say so.
+- [x] Menus and popups open on top of a window (right-click menu, dropdown) are read and listed first.
+- [x] Nothing is pressed while the user still holds Ctrl, Shift, Alt or the Windows key; a drag never leaves the button down.
+- [x] Short text is typed as characters and leaves the clipboard alone; long text is pasted and the clipboard put back.
+- [x] "Stop" said aloud (English, Telugu, Hindi) stops the task in the app itself; a tool call delivered twice is done once.
+- [x] The model is shown 45 controls instead of 60 (fewer words per step); the app keeps up to 120 for finding by description.
+- [ ] Not ported: pressing a control through Windows without the pointer, and low-level input hooks. Neither can be run here; a wrong hook would slow the user's mouse.
+- [ ] Not run on a real Windows laptop or with a real voice session. The Windows build's self-test now also checks typing without the clipboard and the open-menu list: read Aura-selftest.txt after the build.
+- [ ] Waits on the owner: publish, then install the new Aura-Setup.exe (app version 9).

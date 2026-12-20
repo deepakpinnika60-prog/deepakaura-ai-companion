@@ -14,8 +14,10 @@ import { deskAction, linkCompanion, runStep, sameScreen, SkyLinkLost, SkyNeedsAp
 import { injectionSigns, judgeAction, SKY_CONTENT_RULE, SKY_LIMITS, actionKey, type SkyHistory } from "./skyGuard";
 import { saveSkyTask } from "./skyHistory";
 import { verifyStep, type SkyEvidence } from "./skyLedger";
+import { describeFound, findControl } from "./skyFind";
 import { SkyMarks } from "./skyMarks";
-import { describeAction, describeThink, isAimed, isSkyTool, onlyLooks, parsePlan, parseMark, parseNote, parseThink, skyContinue, skyNote, skyOutcome, SKY_SPEEDS, type SkyAction, type SkyMark, type SkyNote, type SkySpeed } from "./skyProtocol";
+import { isStop } from "./skyStop";
+import { describeAction, describeThink, isAimed, isPointerAction, isSkyTool, onlyLooks, parsePlan, parseMark, parseNote, parseThink, skyContinue, skyNote, skyOutcome, SKY_SPEEDS, type SkyAction, type SkyMark, type SkyNote, type SkySpeed } from "./skyProtocol";
 import { runPlan, shorten, SkyDrafts, SkyTask, SKY_TASK } from "./skyTask";
 
 export type SkyConn = "off" | "connecting" | "on";
@@ -78,6 +80,10 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
   /** The numbers the controls on the screen go by, and the list as the model last saw it. */
   const numbered = useRef(new SkyMarks());
   const listNow = useRef("");
+  /** The user's words as last heard, and the short wait before a spoken "stop" is acted on. */
+  const lastHeard = useRef("");
+  const stopTimer = useRef(0);
+  const stopRef = useRef<() => void>(() => {});
   const live = useRef({ canAct, profile, voice });
   live.current = { canAct, profile, voice };
 
@@ -518,22 +524,60 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       // A step aimed by number goes to that control's own place and name, as Windows gave them. Every number in
       // the call is settled now, against the list the model chose from, before any step changes the screen.
       const plan: SkyAction[] = [];
-      for (const step of asked) {
-        if (step.mark === undefined) { plan.push(step); continue; }
-        const c = numbered.current.get(step.mark);
-        if (!c) {
-          const why = !listNow.current ? "There is no controls list yet. Call act with action look first, then use a number from it."
-            : numbered.current.known(step.mark) ? `Control ${step.mark} is no longer on the screen. Choose from the list as it is now.`
-            : `There is no control ${step.mark}. Choose a number from the list as it is now.`;
-          return { response: { result: "refused", reason: why, ...(listNow.current ? { controls: listNow.current } : {}), note: "Nothing was done." } };
-        }
+      /** What the app chose for a step that was described rather than numbered, told back with the result. */
+      const chosen = new Map<SkyAction, string>();
+      const onControl = (step: SkyAction, c: { x: number; y: number; name: string }): SkyAction => {
         const { mark: _mark, ...rest } = step;
         const said = step.target.trim();
-        plan.push({ ...rest, x: c.x, y: c.y, ...(c.name ? { target: c.name, strict: true, ...(said && said.toLowerCase() !== c.name.toLowerCase() ? { about: said.slice(0, 120) } : {}) } : {}) });
+        return { ...rest, x: c.x, y: c.y, ...(c.name ? { target: c.name, strict: true, ...(said && said.toLowerCase() !== c.name.toLowerCase() ? { about: said.slice(0, 120) } : {}) } : {}) };
+      };
+      for (const step of asked) {
+        if (step.mark !== undefined) {
+          const c = numbered.current.get(step.mark);
+          if (!c) {
+            const why = !listNow.current ? "There is no controls list yet. Call act with action look first, then use a number from it."
+              : numbered.current.known(step.mark) ? `Control ${step.mark} is no longer on the screen. Choose from the list as it is now.`
+              : `There is no control ${step.mark}. Choose a number from the list as it is now.`;
+            return { response: { result: "refused", reason: why, ...(listNow.current ? { controls: listNow.current } : {}), note: "Nothing was done." } };
+          }
+          plan.push(onControl(step, c));
+          continue;
+        }
+        // Described, not numbered: the app looks the thing up in the whole list and counts places itself.
+        const said = step.target.trim();
+        const pointer = isPointerAction(step.action) && step.action !== "drag";
+        if (!said || !(pointer || step.action === "type" || step.action === "scroll") || !numbered.current.size) { plan.push(step); continue; }
+        const spot = step.x !== undefined && step.y !== undefined ? { x: step.x, y: step.y } : undefined;
+        const hit = findControl(said, numbered.current.all(), { ...(spot ? { near: spot } : {}), ...(step.action === "type" ? { kinds: ["box"] } : {}) });
+        if (hit && "found" in hit) {
+          // With a spot given, the words win when they count a place ("second result") or name something close to the spot;
+          // otherwise the spot stands: it may be something Windows does not list.
+          if (!spot || hit.nth !== undefined || Math.hypot(hit.found.x - spot.x, hit.found.y - spot.y) <= 0.12) {
+            const to = onControl(step, hit.found);
+            chosen.set(to, describeFound(hit, hit.found.id));
+            plan.push(to);
+            continue;
+          }
+        } else if (hit && step.action === "scroll") {
+          // Any one of the things in a list will do to turn the wheel over it.
+          const first = hit.ambiguous[0];
+          if (first && !spot) { plan.push(onControl(step, { x: first.x, y: first.y, name: "" })); continue; }
+        } else if (hit && pointer && !spot) {
+          const options = hit.ambiguous.map((c) => `${c.id} "${c.name}"${c.kind ? ` ${c.kind}` : ""} ${Math.round(c.x * 1000)},${Math.round(c.y * 1000)}`).join("; ");
+          return { response: { result: "refused", reason: `"${said.slice(0, 80)}" fits more than one thing on the screen: ${options}. Give the number of the one meant in mark. If the user's words do not settle which, ask them in a few words instead of choosing.`, note: "Nothing was done." } };
+        }
+        if (pointer && !spot) {
+          return { response: { result: "refused", reason: `Nothing on the screen is called "${said.slice(0, 80)}". Choose from the controls list, describe it differently, or scroll, look or zoom to find it. Do not guess a spot.`, ...(listNow.current ? { controls: listNow.current } : {}), note: "Nothing was done." } };
+        }
+        plan.push(step);
       }
       // Steps sent together are done one after another here, with no trip back to the model in between.
       const gen = generation.current;
-      return runPlan(plan, act, describeAction, () => gen === generation.current);
+      const told = async (a: SkyAction): Promise<LiveToolResult> => {
+        const r = await act(a), how = chosen.get(a);
+        return how && r.response["result"] === "done" ? { ...r, response: { ...r.response, aimed_at: how } } : r;
+      };
+      return runPlan(plan, told, describeAction, () => gen === generation.current);
     }
     return { response: { result: "unknown tool" }, silent: true };
   }, [act, endTask, paint, runReview, think, watch]);
@@ -548,6 +592,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     task.current.end();
     window.clearTimeout(idleTimer.current);
     window.clearTimeout(taskTimer.current);
+    window.clearTimeout(stopTimer.current);
     session.current?.close();
     session.current = null;
     feed.current?.stop();
@@ -590,7 +635,13 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
         if (st === "listening" && !greeted) { greeted = true; if (first) s.sendText(first); }
         if (st === "error") { feed.current?.stop(); session.current = null; closeRecord("interrupted", { summary: "The connection dropped before the task finished." }); task.current.end(); window.clearTimeout(taskTimer.current); setConn("off"); setVoice(false); setWorking(false); setSteps(0); }
       },
-      onUserText: (t, fresh) => { task.current.activity(); task.current.heard(t); if (fresh) { setReply(""); if (!task.current.active) { thinks.current = 0; task.current.fresh(); if (coord.current.active) closeRecord("stopped"); } } setHeard(t); },
+      onUserText: (t, fresh) => {
+        // "Stop" said aloud stops the work here and now, without waiting for the model to hear it and decide. It is
+        // acted on only when nothing more follows it: "stop the music" is a request, not a stop.
+        lastHeard.current = t;
+        window.clearTimeout(stopTimer.current);
+        if ((task.current.active || flying.current > 0) && isStop(t)) stopTimer.current = window.setTimeout(() => { if ((task.current.active || flying.current > 0) && isStop(lastHeard.current)) stopRef.current(); }, 600);
+        task.current.activity(); task.current.heard(t); if (fresh) { setReply(""); if (!task.current.active) { thinks.current = 0; task.current.fresh(); if (coord.current.active) closeRecord("stopped"); } } setHeard(t); },
       onAuraText: (t) => { task.current.activity(); setReply(t); },
       onTurn: () => {},
       onError: (m) => setError(m.replace(/AURA Live/g, "Sky Cloud")),
@@ -644,6 +695,8 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     ink.current.cursor = null; ink.current.review = null; ink.current.glow = false;
     paint();
   }, [cancelPending, endTask, paint]);
+
+  stopRef.current = stopTask;
 
   /** Pause: the task keeps its place and nothing is done until Resume. */
   const pauseTask = useCallback(() => {

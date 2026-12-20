@@ -71,14 +71,49 @@ public delegate bool EnumProc(IntPtr h,IntPtr l);
 [DllImport("user32.dll")]public static extern uint MapVirtualKey(uint c,uint t);
 [DllImport("winmm.dll")]public static extern uint timeBeginPeriod(uint p);
 [DllImport("winmm.dll")]public static extern uint timeEndPeriod(uint p);
+[DllImport("user32.dll")]public static extern short GetAsyncKeyState(int k);
+[StructLayout(LayoutKind.Sequential)]public struct MI{public int dx;public int dy;public uint data;public uint flags;public uint time;public UIntPtr extra;}
+[StructLayout(LayoutKind.Sequential)]public struct KI{public ushort vk;public ushort scan;public uint flags;public uint time;public UIntPtr extra;}
+[StructLayout(LayoutKind.Explicit)]public struct IU{[FieldOffset(0)]public MI mi;[FieldOffset(0)]public KI ki;}
+[StructLayout(LayoutKind.Sequential)]public struct IN{public uint type;public IU u;}
+[DllImport("user32.dll")]public static extern uint SendInput(uint n,IN[] p,int size);
+// Every key and button Sky Cloud presses carries this mark, so its own input can be told from the user's.
+public static readonly UIntPtr Mine=new UIntPtr(0x05C7D1FEu);
+// The modifier keys held down right now (Shift, Ctrl, Alt, Windows), by name.
+public static string Held(){StringBuilder s=new StringBuilder();int[] k=new int[]{0x10,0x11,0x12,0x5B,0x5C};string[] n=new string[]{"Shift","Ctrl","Alt","Windows","Windows"};
+for(int i=0;i<k.Length;i++){if((GetAsyncKeyState(k[i])&0x8000)!=0&&s.ToString().IndexOf(n[i])<0){if(s.Length>0)s.Append('+');s.Append(n[i]);}}
+return s.ToString();}
+// Waits for the user to let go of them: a click or a key pressed while one is held becomes a different shortcut.
+// Gives back what is still held when the time is up ("" when nothing is).
+public static string Clear(int ms){string h=Held();for(int t=0;h.Length>0&&t<ms;t+=30){Thread.Sleep(30);h=Held();}return h;}
+// How typed text is cut up: one character to a piece, the two halves of an emoji kept together.
+public static int[] Pieces(string s){List<int> r=new List<int>();if(s==null)return r.ToArray();for(int i=0;i<s.Length;i++){int n=char.IsHighSurrogate(s[i])&&i+1<s.Length&&char.IsLowSurrogate(s[i+1])?2:1;r.Add(n);i+=n-1;}return r.ToArray();}
+// Types text as the characters themselves, one at a time, without touching the clipboard. It stops when another
+// window comes to the front or the user holds a modifier key. Gives back how many characters went out; -1 when
+// Windows took none at all (the caller then pastes instead).
+public static int Text(string s,int gap){
+if(s==null||s.Length==0)return 0;
+IntPtr fg=GetForegroundWindow();int size=Marshal.SizeOf(typeof(IN));int at=0;
+foreach(int n in Pieces(s)){
+if(at>0){Thread.Sleep(gap);if(GetForegroundWindow()!=fg||Held().Length>0)return at;}
+IN[] p=new IN[n*2];
+for(int j=0;j<n;j++){char ch=s[at+j];bool tab=ch==(char)9;
+p[j*2].type=1;p[j*2].u.ki.vk=(ushort)(tab?9:0);p[j*2].u.ki.scan=(ushort)(tab?0:ch);p[j*2].u.ki.flags=(uint)(tab?0:4);p[j*2].u.ki.extra=Mine;
+p[j*2+1]=p[j*2];p[j*2+1].u.ki.flags=(uint)(tab?2:6);}
+uint sent=SendInput((uint)p.Length,p,size);
+if(sent<p.Length)return at==0?-1:at;
+at+=n;}
+return at;}
 public static long Fg(){return GetForegroundWindow().ToInt64();}
 // One key press with its modifiers held (Ctrl 17, Shift 16, Alt 18, Windows 91), then let go in reverse.
-static void Key(int vk,bool up){bool ext=vk==91||vk==92||vk==93||(vk>=33&&vk<=40)||vk==45||vk==46||vk==44;keybd_event((byte)vk,(byte)MapVirtualKey((uint)vk,0),(ext?1:0)|(up?2:0),UIntPtr.Zero);}
+static void Key(int vk,bool up){bool ext=vk==91||vk==92||vk==93||(vk>=33&&vk<=40)||vk==45||vk==46||vk==44;keybd_event((byte)vk,(byte)MapVirtualKey((uint)vk,0),(ext?1:0)|(up?2:0),Mine);}
 public static void Tap(int[] mods,int vk,int times){
-if(mods==null)mods=new int[0];if(times<1)times=1;
-foreach(int m in mods){Key(m,false);Thread.Sleep(12);}
+if(mods==null)mods=new int[0];if(times<1)times=1;int down=0;
+// Whatever happens in between, every modifier that went down comes up again: a key left held would ruin every later step.
+try{
+foreach(int m in mods){Key(m,false);down++;Thread.Sleep(12);}
 for(int i=0;i<times;i++){Key(vk,false);Thread.Sleep(18);Key(vk,true);Thread.Sleep(22);}
-for(int i=mods.Length-1;i>=0;i--){Key(mods[i],true);Thread.Sleep(8);}
+}finally{for(int i=down-1;i>=0;i--){Key(mods[i],true);Thread.Sleep(8);}}
 Thread.Sleep(25);}
 // The middle of a window, in screen pixels; the middle of the screen when there is none.
 public static int[] Mid(long h){R r;if(h!=0&&GetWindowRect(new IntPtr(h),out r)&&r.r>r.l&&r.b>r.t){int sw=GetSystemMetrics(0),sh=GetSystemMetrics(1);int x=(r.l+r.r)/2,y=(r.t+r.b)/2;return new int[]{x<0?0:x>=sw?sw-1:x,y<0?0:y>=sh?sh-1:y};}return new int[]{GetSystemMetrics(0)/2,GetSystemMetrics(1)/2};}
@@ -106,9 +141,9 @@ while(w.ElapsedMilliseconds<total){double e=Ease((double)w.ElapsedMilliseconds/t
 }finally{if(fine){try{timeEndPeriod(1);}catch(Exception){}}}
 SetCursorPos(x,y);}
 public static void GlideTo(double nx,double ny,int ms){Glide((int)(nx*GetSystemMetrics(0)),(int)(ny*GetSystemMetrics(1)),ms);}
-public static void Press(int down,int up,int n){for(int i=0;i<n;i++){mouse_event(down,0,0,0,UIntPtr.Zero);Thread.Sleep(28);mouse_event(up,0,0,0,UIntPtr.Zero);if(i<n-1)Thread.Sleep(70);}}
-public static void Hold(int f){mouse_event(f,0,0,0,UIntPtr.Zero);}
-public static void Wheel(int notches){mouse_event(0x0800,0,0,-120*notches,UIntPtr.Zero);}
+public static void Press(int down,int up,int n){for(int i=0;i<n;i++){mouse_event(down,0,0,0,Mine);Thread.Sleep(28);mouse_event(up,0,0,0,Mine);if(i<n-1)Thread.Sleep(70);}}
+public static void Hold(int f){mouse_event(f,0,0,0,Mine);}
+public static void Wheel(int notches){mouse_event(0x0800,0,0,-120*notches,Mine);}
 static bool Top(IntPtr h){return (GetWindowLong(h,-20)&0x8)!=0;}
 // A window a person would call "an app": visible, titled, not a tool strip, not hidden by Windows.
 static bool App(IntPtr h){return !IsIconic(h)&&Shown(h);}
@@ -120,6 +155,23 @@ int cloaked=0;try{DwmGetWindowAttribute(h,14,out cloaked,4);}catch(Exception){}
 if(cloaked!=0)return false;
 StringBuilder c=new StringBuilder(64);GetClassName(h,c,64);string n=c.ToString();
 return n!="Progman"&&n!="WorkerW"&&n!="Shell_TrayWnd";}
+// Menus and popups open on top of a window: a right-click menu, a dropdown, a flyout. Each is a window of its own
+// that sits above the app's, so what is in it is read as well. Nearest the front first, three at most.
+public static bool Pop(string cls,bool sameApp){return cls!="tooltips_class32"&&cls!="Shell_TrayWnd"&&cls!="Progman"&&cls!="WorkerW"&&(cls=="#32768"||sameApp);}
+public static long[] Pops(long h,long[] own){
+List<long> r=new List<long>();if(h==0)return r.ToArray();if(own==null)own=new long[0];
+uint pid;GetWindowThreadProcessId(new IntPtr(h),out pid);
+EnumWindows(delegate(IntPtr w,IntPtr l){
+long v=w.ToInt64();if(v==h)return false;
+if(!IsWindowVisible(w)||Array.IndexOf(own,v)>=0)return true;
+int cloaked=0;try{DwmGetWindowAttribute(w,14,out cloaked,4);}catch(Exception){}
+if(cloaked!=0)return true;
+R b;if(!GetWindowRect(w,out b)||b.r-b.l<8||b.b-b.t<8)return true;
+StringBuilder c=new StringBuilder(64);GetClassName(w,c,64);
+uint p;GetWindowThreadProcessId(w,out p);
+if(Pop(c.ToString(),p==pid)){r.Add(v);if(r.Count>=3)return false;}
+return true;},IntPtr.Zero);
+return r.ToArray();}
 // Front to back.
 public static long[] Wins(){List<long> r=new List<long>();EnumWindows(delegate(IntPtr h,IntPtr l){if(App(h))r.Add(h.ToInt64());return true;},IntPtr.Zero);return r.ToArray();}
 public static bool Focus(IntPtr h){
@@ -285,15 +337,22 @@ if(t.Join(ms)){lock(got){into.AddRange(got);}}
 // What can be acted on in a window right now: each control's name, what kind of thing it is and its middle on a
 // 0-1000 grid of the screen, top to bottom, left to right. The model reads this instead of guessing positions
 // from a picture. A box with no name is listed too: it can still be typed into.
-public static string Look(long h,int max){
+public static string Look(long h,int max){return Look(h,null,max);}
+// pops: menus and popups open on top of the window. What is in them is listed first and marked "top".
+public static string Look(long h,long[] pops,int max){
 try{
 if(h==0)return "";
 int sw=GetSystemMetrics(0),sh=GetSystemMetrics(1);
-List<AutomationElement> all=new List<AutomationElement>();
-All(new IntPtr(h),all,1500,false,Actionable());
+List<long> wins=new List<long>();
+if(pops!=null)foreach(long p in pops){if(p!=0&&p!=h)wins.Add(p);}
+wins.Add(h);
 List<KeyValuePair<long,string>> rows=new List<KeyValuePair<long,string>>();
 Dictionary<string,bool> seen=new Dictionary<string,bool>();
 string q=((char)34).ToString();
+foreach(long win in wins){
+bool top=win!=h;
+List<AutomationElement> all=new List<AutomationElement>();
+All(new IntPtr(win),all,top?500:1500,false,Actionable());
 foreach(AutomationElement c in all){
 string name;ControlType t;System.Windows.Rect r;
 try{name=c.Cached.Name;t=c.Cached.ControlType;r=c.Cached.BoundingRectangle;}catch(Exception){continue;}
@@ -311,11 +370,12 @@ int gx=(int)(cx*1000/sw),gy=(int)(cy*1000/sh);
 string key=Norm(name)+"/"+(gx/20)+"/"+(gy/20);
 if(seen.ContainsKey(key))continue;
 seen[key]=true;
-rows.Add(new KeyValuePair<long,string>((long)(gy/12)*10000+gx,q+name+q+" "+kind+" "+gx+","+gy));
+rows.Add(new KeyValuePair<long,string>((top?0L:100000000L)+(long)(gy/12)*10000+gx,q+name+q+" "+kind+" "+gx+","+gy+(top?" top":"")));
+}
 }
 rows.Sort(delegate(KeyValuePair<long,string> a,KeyValuePair<long,string> b){return a.Key.CompareTo(b.Key);});
 StringBuilder o=new StringBuilder();int n=0;
-foreach(KeyValuePair<long,string> k in rows){if(n++>=max||o.Length>2300)break;if(o.Length>0)o.Append("; ");o.Append(k.Value);}
+foreach(KeyValuePair<long,string> k in rows){if(n++>=max||o.Length>5200)break;if(o.Length>0)o.Append("; ");o.Append(k.Value);}
 return o.ToString();
 }catch(Exception){return "";}}
 static string Flat(string s,int max){
@@ -819,11 +879,21 @@ async function act(a) {
   const front = (text, title) => (title ? `${text}; window in front: "${String(title).slice(0, 120)}"` : text);
   // How long the real pointer takes to travel to the spot (0 jumps there).
   const glide = Math.max(0, Math.min(800, Math.round(Number(a.glide) || 0)));
+  // The user may still be holding Ctrl, Shift, Alt or the Windows key (the shortcut that opened Sky Cloud, for one):
+  // a click or a key pressed then becomes another shortcut. It waits for them to let go, and presses nothing if they do not.
+  const FREE = "$k=[W]::Clear(1500);if($k){throw ('SKY-HELD'+[char]9+$k)};";
+  const hands = async (script, ms) => {
+    try { return await ps(FREE + script, ms); } catch (e) {
+      const held = /SKY-HELD\s*([A-Za-z+]*)/.exec(e.message);
+      if (held) throw new Error(`The user is holding ${held[1] || "a modifier key"}, so nothing was pressed: it would have become a different shortcut. Wait a moment, then do this step once more.`);
+      throw e;
+    }
+  };
   const mouse = async (down, up, n, verb) => {
-    if (frac(a.nx) === null || frac(a.ny) === null) { await ps(`${here};Start-Sleep -m 60;[W]::Press(${down},${up},${n})`); return verb; }
+    if (frac(a.nx) === null || frac(a.ny) === null) { await hands(`${here};Start-Sleep -m 60;[W]::Press(${down},${up},${n})`); return verb; }
     const want = String(a.target ?? "").slice(0, 160), strict = a.strict === true && !!want;
     const go = `[W]::Glide([int]$t[0],[int]$t[1],${glide});Start-Sleep -m 30;[W]::Press(${down},${up},${n})`;
-    const out = await ps(`$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};${strict ? `if($t[2] -ne 'miss'){${go}}` : go};(@($t)+[W]::Title()+[W]::GetSystemMetrics(0)+[W]::GetSystemMetrics(1)) -join [char]9`);
+    const out = await hands(`$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};${strict ? `if($t[2] -ne 'miss'){${go}}` : go};(@($t)+[W]::Title()+[W]::GetSystemMetrics(0)+[W]::GetSystemMetrics(1)) -join [char]9`);
     return aimed(verb, want, out, strict);
   };
   switch (a.type) {
@@ -842,24 +912,34 @@ async function act(a) {
       // Select what the box holds so the paste replaces it. Not when the keyboard is plainly somewhere that is no text box.
       const clear = a.clear === true ? "if($f[0] -ne 'other'){[W]::Tap([int[]]@(17),65,1);Start-Sleep -m 40};" : "";
       const then = a.keys ? `Start-Sleep -m 60;${pressKeys(a.keys)}Start-Sleep -m 60;` : "";
+      // A short line is typed as its own characters, the way a hand types: the clipboard is left alone, so something
+      // the user (or an earlier step) copied is still there to paste. Long or many-lined text is pasted, and what the
+      // clipboard held before is put back afterwards. If Windows takes no typed character at all, it is pasted too.
+      const paste = `try{$old=Get-Clipboard -Raw}catch{};Set-Clipboard -Value ${q(text)};Start-Sleep -m 40;[W]::Tap([int[]]@(17),86,1);$put=$true;`;
+      const line = text.length <= 120 && !/[\r\n]/.test(text);
+      const write = line ? `$n=[W]::Text(${q(text)},15);if($n -lt 0){${paste}}elseif($n -lt ${text.length}){throw ('SKY-CUT'+[char]9+$n)};` : paste;
+      const restore = "if($put -and $old){Start-Sleep -m 350;try{Set-Clipboard -Value $old}catch{}};";
       let out;
       try {
-        out = await ps(`${focus}$f=${field};if($f[0] -eq 'secret'){throw 'SKY-SECRET'};${clear}Set-Clipboard -Value ${q(text)};Start-Sleep -m 40;[W]::Tap([int[]]@(17),86,1);Start-Sleep -m 110;$g=${field};${then}(@($g)+[W]::Title()) -join [char]9`);
+        out = await hands(`$old=$null;$put=$false;${focus}$f=${field};if($f[0] -eq 'secret'){throw 'SKY-SECRET'};${clear}${write}Start-Sleep -m 110;$g=${field};${then}$r=(@($g)+[W]::Title()) -join [char]9;${restore}$r`);
       } catch (e) {
+        const cut = /SKY-CUT\s*(\d+)/.exec(e.message);
+        if (cut) throw new Error(`Typing stopped after ${cut[1]} of ${text.length} characters: another window came to the front or a key was being held. Look at the box before going on; to start over, type again with clear true.`);
         if (/SKY-SECRET/.test(e.message)) throw new Error("The keyboard is in a password box, so nothing was typed. Passwords and codes are typed by the user: ask them to type it, then carry on.");
         if (/SKY-GONE/.test(e.message)) { const [, label = "", more = ""] = e.message.split("\t"); throw new Error(`"${want}" is not at that place any more, so nothing was typed${label && !label.startsWith('""') ? ` (${label} is there now)` : ""}.${more ? ` Controls nearby: ${more}.` : ""} Use the newest controls list.`); }
         throw e;
       }
       return front(typed(text, a.keys, out), String(out).split("\t")[3]);
     }
-    case "key": return front(`pressed ${a.keys}`, await ps(`[W]::Away(${own});${pressKeys(String(a.keys ?? ""))}Start-Sleep -m 60;[W]::Title()`));
+    case "key": return front(`pressed ${a.keys}`, await hands(`[W]::Away(${own});${pressKeys(String(a.keys ?? ""))}Start-Sleep -m 60;[W]::Title()`));
     case "move": await ps(here); return "moved";
     case "drag": {
       const X2 = Math.round((a.x2 ?? 0) * scale), Y2 = Math.round((a.y2 ?? 0) * scale);
       // Dragging is a held press that travels: both ends are reached by moving, never by jumping.
       const to = frac(a.nx2) !== null && frac(a.ny2) !== null ? `[W]::GlideTo(${frac(a.nx2)},${frac(a.ny2)},${Math.max(glide, 220)})` : at(a.nx2, a.ny2, X2, Y2);
       const from = frac(a.nx) !== null && frac(a.ny) !== null ? `[W]::GlideTo(${frac(a.nx)},${frac(a.ny)},${glide})` : here;
-      await ps(`${from};Start-Sleep -m 80;[W]::Hold(2);Start-Sleep -m 140;${to};Start-Sleep -m 180;[W]::Hold(4)`);
+      // The button never stays down: if anything goes wrong on the way, it is let go.
+      await hands(`$dn=$false;try{${from};Start-Sleep -m 80;[W]::Hold(2);$dn=$true;Start-Sleep -m 140;${to};Start-Sleep -m 180;[W]::Hold(4);$dn=$false}finally{if($dn){[W]::Hold(4)}}`);
       return "dragged";
     }
     case "scroll": {
@@ -870,7 +950,7 @@ async function act(a) {
         : a.x || a.y ? `[void][W]::SetCursorPos(${X},${Y})` : `$m=[W]::Mid([W]::Front(${own}));[W]::Glide($m[0],$m[1],120)`;
       // A long way is turned a few notches at a time, the way a hand turns a wheel: apps that scroll smoothly drop one huge turn.
       const turns = []; for (let left = Math.abs(n); left > 0; left -= 3) turns.push(`[W]::Wheel(${Math.sign(n) * Math.min(3, left)})`);
-      await ps(`${spot};Start-Sleep -m 40;${turns.join(";Start-Sleep -m 35;")}`);
+      await hands(`${spot};Start-Sleep -m 40;${turns.join(";Start-Sleep -m 35;")}`);
       return `scrolled ${n > 0 ? "down" : "up"} ${Math.abs(n)} notch${Math.abs(n) === 1 ? "" : "es"}`;
     }
     case "open_url": {
@@ -903,12 +983,12 @@ async function act(a) {
     case "read_text": return (await fs.readFile(inside(a.path), "utf8")).slice(0, 20000);
     case "write_text": await fs.writeFile(inside(a.path), String(a.text ?? "")); return `wrote ${a.path}`;
     // The controls on the screen right now, by name and position. Nothing is touched.
-    case "look": return ps(`$h=[W]::Front(${own});if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,60)}else{''}`, 8000);
+    case "look": return ps(`$h=[W]::Front(${own});if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,[W]::Pops($h,${own}),120)}else{''}`, 8000);
     // The words in the window in front, read from Windows. Nothing is touched.
     case "read": return ps(`$h=[W]::Front(${own});if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Read($h,3000)}else{''}`, 12000);
     // For the app itself after each step: which window is in front, whether it is a dialog box, and its controls.
     case "scan": {
-      const out = await ps(`$h=[W]::Front(${own});[W]::Info($h)+[char]9+$(if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,60)}else{''})`, 8000);
+      const out = await ps(`$h=[W]::Front(${own});[W]::Info($h)+[char]9+$(if($global:skyU -eq 'ok' -and $h -ne 0){[U]::Look($h,[W]::Pops($h,${own}),120)}else{''})`, 8000);
       const [title = "", kind = "", controls = ""] = String(out).split("\t");
       return { result: controls, front: title, dialog: kind === "dialog" };
     }

@@ -11,7 +11,7 @@ const SKY_APP_TYPES_IN_PLACE = 5;
 const SKY_APP_TOOLS = 6;
 const NEEDS_NEWER = "needs the newer AURA app; the user can get it from auramax.space/download.";
 /** How much of a step's answer is kept: a file, a command's output and the clipboard can be long. */
-const kept = (a: SkyAction) => (isSkyTool(a.action) ? 60_000 : a.action === "read" ? 3200 : a.action === "look" ? 2600 : 900);
+const kept = (a: SkyAction) => (isSkyTool(a.action) ? 60_000 : a.action === "read" ? 3200 : a.action === "look" ? 5400 : 900);
 /** The laptop's controls dropped out mid-task; they are looked up again before the next action. */
 export class SkyLinkLost extends Error {}
 /** The desktop app wants the user's yes on its own card before it does this step. */
@@ -131,7 +131,7 @@ export async function runStep(asked: SkyAction, c: SkyCompanion, glide?: number)
     }
     const r = await act(deskAction(a, { glide, aimed }));
     if (r.ok) return {
-      detail: String(r.result ?? "done").slice(0, kept(a)), ...(r.at ? { at: r.at } : {}), ...(r.seen ? { seen: String(r.seen).slice(0, 2600) } : {}), ...(r.settled ? { settled: true } : {}),
+      detail: String(r.result ?? "done").slice(0, kept(a)), ...(r.at ? { at: r.at } : {}), ...(r.seen ? { seen: String(r.seen).slice(0, 5400) } : {}), ...(r.settled ? { settled: true } : {}),
       ...(typeof r.changed === "boolean" ? { changed: r.changed } : {}), ...(typeof r.verified === "boolean" ? { verified: r.verified } : {}), ...(r.check ? { check: String(r.check).slice(0, 200) } : {}),
     };
     // The app's own gate said no. Its word is final: "approval" means the user must say yes on the app's card first.

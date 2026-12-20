@@ -375,3 +375,54 @@ describe("an older AURA app keeps working the way it did", () => {
     expect(desk.reviews).toHaveLength(0);
   });
 });
+
+describe("aiming by description, and a spoken stop", () => {
+  const LIST = '"New chat" button 229,74; "Search or start a new chat" box 125,129; "Amma, see you at six" item 125,200; "Ravi, ok" item 125,266; "Ravi, second account" item 125,333; "Type a message" box 604,927; "Send" button 945,927';
+  beforeEach(() => { onAct = (a) => ({ ok: true, result: a.type === "look" ? LIST : `did ${a.type}`, seen: LIST, changed: true, settled: true }); });
+
+  it("goes to the control the words mean, counted by the app, and says which it chose", async () => {
+    const desk = makeDesk(9), { step } = await open(desk);
+    await step({ action: "look" });
+    const r = await step({ action: "click", target: "first chat" });
+    expect(r).toMatchObject({ result: "done" });
+    expect(String(r["aimed_at"])).toMatch(/^3 "Amma, see you at six" item: the first of 3 items/);
+    expect(desk.acts.at(-1)).toMatchObject({ type: "click", nx: 0.125, ny: 0.2, target: "Amma, see you at six", strict: true });
+    // The model's own words still reach the safety rules.
+    expect(desk.acts.at(-1)!.about).toContain("first chat");
+    await step({ action: "click", target: "Search button", x: 900, y: 40 });
+    expect(desk.acts.at(-1)).toMatchObject({ type: "click", nx: 0.9, ny: 0.04 });
+    await step({ action: "type", text: "hello", target: "message box" });
+    expect(desk.acts.at(-1)).toMatchObject({ type: "type", nx: 0.604, ny: 0.927, target: "Type a message", strict: true });
+  });
+  it("a wrong spot does not beat a place that was counted, and a far-off name does not beat the spot", async () => {
+    const desk = makeDesk(9), { step } = await open(desk);
+    await step({ action: "look" });
+    // The model pointed at the search box but asked for the second chat: the count wins.
+    await step({ action: "click", target: "second chat", x: 125, y: 129 });
+    expect(desk.acts.at(-1)).toMatchObject({ nx: 0.125, ny: 0.266, target: "Ravi, ok" });
+    // A name that is on the screen, but far from the spot given: the spot stands, as something Windows may not list.
+    await step({ action: "click", target: "Send", x: 300, y: 500 });
+    expect(desk.acts.at(-1)).toMatchObject({ nx: 0.3, ny: 0.5, target: "Send" });
+    expect(desk.acts.at(-1)!.strict).toBeUndefined();
+    // Close to the spot: the control's own place is used.
+    await step({ action: "click", target: "Send", x: 930, y: 915 });
+    expect(desk.acts.at(-1)).toMatchObject({ nx: 0.945, ny: 0.927, strict: true });
+  });
+  it("presses nothing and says so when the words fit several things or nothing", async () => {
+    const desk = makeDesk(9), { step } = await open(desk);
+    await step({ action: "look" });
+    const n = desk.acts.length;
+    const two = await step({ action: "click", target: "Ravi" });
+    expect(two).toMatchObject({ result: "refused", note: "Nothing was done." });
+    expect(String(two["reason"])).toMatch(/fits more than one thing on the screen: \d+ "Ravi, (ok|second account)" item .*ask them in a few words/);
+    const none = await step({ action: "click", target: "Sita" });
+    expect(none).toMatchObject({ result: "refused" });
+    expect(String(none["reason"])).toMatch(/^Nothing on the screen is called "Sita"/);
+    expect(String(none["controls"])).toContain('"Send" button');
+    expect(desk.acts.length).toBe(n);
+    // Typing with words that fit no box still goes where the keyboard is, as before.
+    await step({ action: "type", text: "hi", target: "the note" });
+    expect(desk.acts.at(-1)).toMatchObject({ type: "type", text: "hi" });
+    expect(desk.acts.at(-1)!.nx).toBeUndefined();
+  });
+});

@@ -73,6 +73,22 @@ try {
   const arrived = Buffer.from(got, "base64").toString("utf8").replace(/\r\n/g, "\n").trim();
   note("curly quotes, signs and a second line arrive exactly as given", curly.ok && arrived === fancy, `${curly.result || curly.error}; read back ${JSON.stringify(arrived)}`);
   await step("put the earlier text back", { type: "type", text: "fresh line 77", nx: 0.5, ny: 0.5, clear: true, glide: 90 });
+  // A short line is typed as its own characters: whatever the user had copied is still on the clipboard afterwards.
+  ps("Set-Clipboard -Value 'keep me 42'");
+  const short = await step("type a short line", { type: "type", text: " tail 9", nx: 0.5, ny: 0.5, glide: 90 });
+  await sleep(300);
+  note("typing a short line leaves the clipboard alone", short.ok && ps("Get-Clipboard -Raw").trim() === "keep me 42", `${short.result || short.error}; clipboard ${ps("Get-Clipboard -Raw").trim().slice(0, 40)}`);
+  // Long text is pasted, and what the clipboard held is put back.
+  const pasted = await step("paste a long text", { type: "type", text: "long text ".repeat(20), nx: 0.5, ny: 0.5, clear: true, glide: 90 });
+  await sleep(700);
+  note("pasting long text puts back what the clipboard held", pasted.ok && ps("Get-Clipboard -Raw").trim() === "keep me 42", `${pasted.result || pasted.error}; clipboard ${ps("Get-Clipboard -Raw").trim().slice(0, 40)}`);
+  // A right-click menu is a window of its own on top of the app: its choices must be in the list, marked as on top.
+  await step("open the right-click menu", { type: "right_click", nx: 0.5, ny: 0.5, glide: 90 });
+  await sleep(500);
+  const popup = await step("read the controls with a menu open", { type: "look" });
+  note("an open menu's choices are listed and marked as on top", popup.ok && /" menu \d+,\d+ top/.test(popup.result || ""), (popup.result || popup.error || "").slice(0, 300));
+  await step("close the menu", { type: "key", keys: "{ESC}" });
+  await step("put the earlier text back again", { type: "type", text: "fresh line 77", nx: 0.5, ny: 0.5, clear: true, glide: 90 });
   const words = await step("read the window's words", { type: "read" });
   note("the words read back hold the new text and not the replaced one", /fresh line 77/.test(words.result || "") && !/self test 1234/.test(words.result || ""), words.result);
   const scan = await act({ type: "scan" });
