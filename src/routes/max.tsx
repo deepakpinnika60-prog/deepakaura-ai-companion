@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { authHeaders } from "@/lib/authHeaders";
 import { Button } from "@/components/ui/button";
+import { AuraMaxBrand } from "@/components/AuraMaxBrand";
 import { MaxIdeaArtwork } from "@/components/MaxIdeaArtwork";
 import { RichAnswer } from "@/components/RichAnswer";
 import { FactCheckCard, SourceCards } from "@/components/MaxSources";
@@ -24,13 +25,14 @@ import { evaluateTasks, factCheck, isActive, isPaused, modeOf, ROLE_LABEL, mdToD
 export const Route = createFileRoute("/max")({
   head: () => ({
     meta: [
-      { title: "MAX — tasks AURA finishes for you" },
+      { title: "MAX by Neuron — your AI worker" },
       { name: "description", content: "Give MAX a task. It plans, searches the web, runs real code on its own cloud computer, makes charts and files, and writes the result in the background." },
-      { property: "og:title", content: "MAX — tasks AURA finishes for you" },
+      { property: "og:title", content: "MAX by Neuron — your AI worker" },
       { property: "og:description", content: "Autonomous background tasks with live progress and a finished report." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
+    links: [{ rel: "icon", type: "image/png", href: "/max-favicon.png" }],
   }),
   component: MaxPage,
 });
@@ -337,8 +339,10 @@ function MaxPage() {
 
   if (signedIn === false) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background p-6 text-center text-foreground">
+      <div className="max-workspace flex min-h-dvh flex-col items-center justify-center gap-3 bg-background p-6 text-center text-foreground">
+        <AuraMaxBrand size={160} />
         <h1 className="font-serif text-4xl">MAX</h1>
+        <p className="text-xs tracking-widest text-muted-foreground">by Neuron</p>
         <p className="text-sm text-muted-foreground">Sign in to AURA to give MAX tasks.</p>
         <Link to="/" className="rounded-full bg-primary px-5 py-2 text-sm text-primary-foreground">Go to AURA</Link>
       </div>
@@ -351,7 +355,8 @@ function MaxPage() {
   const rail = <>
     <div className="max-rail-brand flex h-20 items-center gap-2 px-4">
       <Button asChild variant="ghost" size="icon" title="Back to AURA"><Link to="/" aria-label="Back to AURA"><ArrowLeft /></Link></Button>
-      <span className="font-serif text-2xl">AURA<span className="ml-2 text-aura">/ MAX</span></span>
+      <AuraMaxBrand size={40} />
+      <span className="min-w-0"><span className="block font-serif text-2xl">MAX</span><span className="block text-[10px] text-muted-foreground">by Neuron</span></span>
       {showList && <Button variant="ghost" size="icon" className="ml-auto lg:hidden" aria-label="Close recent tasks" onClick={() => setShowList(false)}><X /></Button>}
     </div>
     <div className="space-y-1 px-4">
@@ -373,7 +378,7 @@ function MaxPage() {
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="max-topbar flex h-16 shrink-0 items-center gap-3 border-b border-border px-4 sm:px-7">
           <Button variant="ghost" size="icon" aria-label="Recent tasks" title="Recent tasks" className="lg:hidden" onClick={() => setShowList(true)}><History /></Button>
-          <span className="font-serif text-xl lg:hidden">MAX</span>
+          <span className="flex items-center gap-2 lg:hidden"><AuraMaxBrand size={32} /><span className="font-serif text-xl">MAX</span></span>
           <span className="hidden items-center gap-3 text-xs text-muted-foreground sm:flex"><span className="text-foreground">MAX</span><span className="text-border">/</span> {current ? "Task" : view === "activity" ? "Activity" : "Workspace"}</span>
           <div className="ml-auto flex items-center gap-2">
             {!current && <Button variant="ghost" size="icon" title={view === "activity" ? "Workspace" : "Activity"} aria-label={view === "activity" ? "Workspace" : "Activity"} onClick={() => setView(v => v === "activity" ? "workspace" : "activity")}><Activity /></Button>}
@@ -403,6 +408,7 @@ function MaxPage() {
           ) : (
             <div className="max-desk mx-auto w-full max-w-5xl px-5 pb-12 pt-8 sm:px-10 lg:pt-12">
               <section aria-labelledby="max-ask" className="max-hero mx-auto max-w-3xl text-center">
+                <div className="mb-5 flex justify-center"><AuraMaxBrand size={112} /></div>
                 <span className="max-label inline-flex items-center gap-2 text-aura"><span className="h-1.5 w-1.5 rounded-full bg-aura" />MAX · YOUR AI WORKER</span>
                 <h1 id="max-ask" className="max-hero-title mt-4 font-serif">What should MAX get done for you?</h1>
                 <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">Describe the job in your own words. MAX plans it, does the work in the background and brings you the finished result — you can close the app meanwhile.</p>

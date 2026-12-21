@@ -1,4 +1,7 @@
 # Current completion tasks
+## MAX original icon (21 Dec)
+- [x] Use the owner's uploaded artwork unchanged in MAX branding, AURA's MAX menu entry and shared results; keep AURA/Shadow icons and task behavior unchanged.
+- [x] Chromium verified original artwork loading on desktop/phone, recent-task drawer and MAX-specific tab icon; AURA tab icon retained. Task reads stubbed empty to avoid advancing real jobs or spending provider quota. Related 31 tests passed; build OK. Shared-result branding was not exercised with a real share link.
 ## Shadow integrated execution upgrade (21 Dec)
 - [x] Native multi-point drawing, 2–160 points in one helper call; button released in finally; malformed/out-of-screen paths refused and desktop-version gated.
 - [x] Bulk top-level file organization preview/apply; links/hidden/private files excluded; exclusive no-overwrite move, destination verification and cross-drive content digest. Real filesystem fixtures passed.

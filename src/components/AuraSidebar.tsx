@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { X, Pin, Pencil, FolderPlus, Archive, ShieldCheck, Lock, Bot, Video, AppWindow } from "lucide-react";
+import { X, Pin, Pencil, FolderPlus, Archive, ShieldCheck, Lock, Video, AppWindow } from "lucide-react";
+import { AuraMaxBrand } from "@/components/AuraMaxBrand";
 import { SkyCloudButton } from "@/components/skycloud/SkyCloudButton";
 import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
@@ -197,7 +198,7 @@ export function AuraSidebar({
             onClick={() => onOpenChange(false)}
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition hover:bg-muted/50"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-aura/15"><Bot className="h-4 w-4 text-aura" /></span>
+            <AuraMaxBrand size={32} />
             <span className="text-[15px]">MAX</span>
           </Link>
         </div>
