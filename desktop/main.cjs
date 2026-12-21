@@ -65,7 +65,7 @@ const fromSite = (e) => { try { return new URL(e.senderFrame.url).origin === ORI
 const fromBar = (e) => alive(bar) && e.sender === bar.webContents && fromSite(e);
 const fromOverlay = (e) => alive(overlay) && e.sender === overlay.webContents;
 const tellBar = (event) => { if (alive(bar)) bar.webContents.send("sky:event", event); };
-const info = () => ({ version: 11, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
+const info = () => ({ version: 12, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
 
 // The helper that moves the mouse and types. The app owns it and talks to it directly, so there is
 // no pairing to lose; if it ever stops, it is started again.
@@ -338,15 +338,21 @@ async function carryOut(a) {
       if (esc && busy) escOn();
     }
     if (a.type === "wait") return done;
+    // The helper has already read the field back. Typing alone needs no whole-window scan;
+    // submitting or a failed read-back still follows the full observation path below.
+    if (a.type === "type" && !a.keys && /the field shows the text/.test(done.result)) return done;
     // Give the screen a moment to react, then read what is on it now: the next step is aimed from
     // those names and positions rather than from a guess at the picture.
     const slow = a.type === "open_url" || a.type === "open_app";
-    await pause(slow ? 260 : 110);
+    await pause(slow ? 120 : 30);
     let s = await scan(4000);
     // Nothing has changed yet: the app may still be reacting. Look once more before saying that it did nothing.
     // Text typed into a box changes no control, so that is not waited for.
     const textOnly = a.type === "type" && !a.keys;
-    if (!textOnly && s.seen === lastSeen && (!s.front || s.front === lastFront)) { await pause(slow ? 420 : 200); const again = await scan(4000); if (again.seen) s = again; }
+    // A focus-only click does not change the controls; scanning twice cannot prove that it did.
+    // Navigation and scrolling can react late, so retain the second observation there.
+    const mayLoad = slow || a.type === "key" || a.type === "scroll";
+    if (!textOnly && mayLoad && s.seen === lastSeen && (!s.front || s.front === lastFront)) { await pause(slow ? 180 : 80); const again = await scan(4000); if (again.seen) s = again; }
     const opened = a.type === "open_app" || a.type === "open_url";
     // A window nobody asked for (a prompt, a popup, an error box) is said in words, so the next step deals with it.
     if (s.front && lastFront && s.front !== lastFront && !opened) done.result = text(`${done.result}; ${s.dialog ? "a dialog box" : "a different window"} is now in front: "${s.front}" (before: "${lastFront}")`, 900);

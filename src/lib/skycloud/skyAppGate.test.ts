@@ -59,6 +59,7 @@ process.on("message", (m) => {
   if (a.type === "files" && (a.op === "write" || a.op === "mkdir")) { if (a.path !== "Desktop/ghost.txt") made.add(a.path); return reply({ ok: true, result: "made " + a.path }); }
   if (a.type === "files" && a.op === "delete") { made.delete(a.path); return reply({ ok: true, result: "moved to the Recycle Bin" }); }
   if (a.type === "run") return reply({ ok: true, result: "exit code 0\\nran " + a.cmd });
+  if (a.type === "type" && a.target === "Verified field") return reply({ ok: true, result: "the field shows the text; looked " + scans });
   reply({ ok: true, result: "did " + a.type });
 });
 `;
@@ -235,6 +236,14 @@ describe("the AURA app's own gate (Electron and the Windows helper are stand-ins
     expect(quick).toMatchObject({ ok: true, changed: true });
     const after = Number(/looked (\d+)/.exec(String((await actOnBar({ type: "key", keys: "f5" }))["result"]))?.[1]);
     expect(after - (before + 2)).toBe(2 + 1);
+  });
+  it("does not scan the whole window again when the helper already read the typed value back", async () => {
+    const first = await actOnBar({ type: "type", target: "Verified field", nx: 0.5, ny: 0.5, text: "first" });
+    const second = await actOnBar({ type: "type", target: "Verified field", nx: 0.5, ny: 0.5, text: "second" });
+    expect(first).toMatchObject({ ok: true, settled: true });
+    expect(second).toMatchObject({ ok: true, settled: true });
+    expect(/looked (\d+)/.exec(String(second["result"]))?.[1]).toBe(/looked (\d+)/.exec(String(first["result"]))?.[1]);
+    expect(first["seen"]).toBeUndefined();
   });
   it("reads keys in one written form, so a risky press is caught however it was said", async () => {
     for (const keys of ["shift+delete", "Shift + Del", "+{DELETE}", "win+r", "Win + R", "#r", "win+x"]) expect(await actOnBar({ type: "key", keys }), keys).toMatchObject({ ok: false, error: "approval" });

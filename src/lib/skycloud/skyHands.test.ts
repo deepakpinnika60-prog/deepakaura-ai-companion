@@ -298,6 +298,15 @@ describe("the laptop helper, run as the app runs it (PowerShell is a stand-in)",
     const cut = await act({ type: "type", text: "CutShort" });
     expect(String(cut["error"])).toMatch(/^Typing stopped after 3 of 8 characters/);
   });
+  it("uses a shorter character interval for fast travel while still checking focus and the typed field", async () => {
+    const r = await act({ type: "type", text: "hello amma", nx: 0.3, ny: 0.9, target: "Type a message", glide: 35 });
+    expect(r["result"]).toContain("the field shows the text");
+    expect(last()).toContain("[W]::Text('hello amma',4)");
+    expect(last()).toContain("throw 'SKY-SECRET'");
+    expect(last()).toContain("$g=");
+    await act({ type: "type", text: "hello amma", nx: 0.3, ny: 0.9, target: "Type a message", glide: 140 });
+    expect(last()).toContain("[W]::Text('hello amma',15)");
+  });
   it("pastes long or many-lined text, and puts back what the clipboard held", async () => {
     const long = "x".repeat(121);
     await act({ type: "type", text: long });

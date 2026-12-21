@@ -109,7 +109,8 @@ describe("steps are aimed at numbered controls, read from Windows, not at places
     onAct = () => ({ ok: true, result: "did", seen: CHATS, changed: true, settled: true });
     await step({ action: "key", keys: "esc" });
     // The list moved on: Amma is gone, a new chat is at the top, Send has moved.
-    onAct = () => ({ ok: true, result: "did", seen: '"Search or start a new chat" box 120,90; "Sita" item 130,160; "Ravi" item 130,220; "Send" button 900,900', changed: true, settled: true });
+    const updated = '"Search or start a new chat" box 120,90; "Sita" item 130,160; "Ravi" item 130,220; "Send" button 900,900';
+    onAct = (a) => ({ ok: true, result: a.type === "look" ? updated : "did", seen: updated, changed: true, settled: true });
     const after = await step({ action: "key", keys: "esc" });
     expect(after["controls"]).toBe('1 "Search or start a new chat" box 120,90; 8 "Sita" item 130,160; 4 "Ravi" item 130,220; 7 "Send" button 900,900');
     const sent = desk.acts.length;
@@ -120,7 +121,7 @@ describe("steps are aimed at numbered controls, read from Windows, not at places
     expect(gone["controls"]).toBe(after["controls"]);
     const never = await step({ action: "click", mark: 77 });
     expect(String(never["reason"])).toMatch(/There is no control 77/);
-    expect(desk.acts).toHaveLength(sent);
+    expect(desk.acts.slice(sent).map((a) => a.type)).toEqual(["look"]);
     // A number that is still there goes to where that control is now.
     await step({ action: "click", mark: 7 });
     expect(desk.acts.at(-1)).toMatchObject({ nx: 0.9, ny: 0.9, target: "Send", strict: true });
@@ -211,7 +212,7 @@ describe("every step is recorded as asked, accepted, done or checked", () => {
     const desk = makeDesk();
     const { step, tool } = await open(desk);
     onAct = () => ({ ok: true, result: "made Desktop/a.txt", verified: false, check: "it could not be found afterwards" });
-    for (let i = 0; i < 3; i++) expect(await step({ action: "files", op: "write", path: `Desktop/a${i}.txt`, text: "x" })).toMatchObject({ state: "executed", checked_afterwards: "it could not be found afterwards" });
+    for (let i = 0; i < 3; i++) expect(await step({ action: "files", op: "write", path: `Desktop/a${i}.txt`, text: "x" })).toMatchObject({ result: "failed", state: "failed", checked_afterwards: "it could not be found afterwards" });
     // "Done" straight after a step that did not go through is sent back, even with a confident proof.
     expect(await tool("finish", { outcome: "done", proof: "The three files are saved on the Desktop." })).toMatchObject({ result: "not ended" });
   });
@@ -459,5 +460,53 @@ describe("a name that is on the screen several times", () => {
     const lost = await step({ action: "click", target: "Remove", by: "laptop" });
     expect(lost).toMatchObject({ result: "refused" });
     expect(String(lost["reason"])).toMatch(/Nothing on the screen called "laptop" settles which/);
+  });
+});
+
+describe("general recovery without bypassing safety or claiming success", () => {
+  it("observes and replans after two failed steps, not after every click", async () => {
+    const calls: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+      calls.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return new Response(JSON.stringify({ ok: true, text: "1. Read the current menu\n2. Use its search\n3. Check the result" }));
+    }));
+    onAct = (a) => a.type === "look" ? { ok: true, result: '"Menu" button 200,200', settled: true } : { ok: false, error: "The requested control vanished" };
+    const desk = makeDesk(12), { step } = await open(desk);
+    await step({ action: "key", keys: "ctrl+l" });
+    expect(calls).toHaveLength(0);
+    const second = await step({ action: "key", keys: "ctrl+f" });
+    expect(second["recovery"]).toMatchObject({ result: "done" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ kind: "plan" });
+    expect(String(calls[0]?.["note"])).toContain("vanished");
+    expect(String(calls[0]?.["screen"])).toContain("Menu");
+    expect(desk.acts.map((a) => a.type)).toEqual(["key", "key", "look"]);
+  });
+  it("does not replan around a desktop policy refusal", async () => {
+    const request = vi.fn(); vi.stubGlobal("fetch", request);
+    onAct = () => ({ ok: false, error: "policy", detail: "The user must approve" });
+    const { step } = await open(makeDesk(12));
+    await step({ action: "key", keys: "ctrl+l" });
+    await step({ action: "key", keys: "ctrl+f" });
+    expect(request).not.toHaveBeenCalled();
+  });
+  it("does not execute the rest of a batch after a command exits unsuccessfully", async () => {
+    onAct = () => ({ ok: true, result: "exit code 1\nmissing input", settled: true });
+    const desk = makeDesk(12), { step, tool } = await open(desk);
+    const result = await step({ action: "run", op: "run", cmd: "python report.py", then: [{ action: "key", keys: "ctrl+s", target: "", risk: "none" }] });
+    expect(result["result"]).toBe("failed");
+    expect(desk.acts).toHaveLength(1);
+    expect(await tool("finish", { outcome: "done", proof: "Everything was saved" })).toMatchObject({ result: "not ended" });
+    expect(await tool("finish", { outcome: "done", proof: "Everything was saved" })).toMatchObject({ result: "not ended" });
+  });
+  it("requires a fresh check after an unconfirmed click", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, text: "1. Check the settings" }))));
+    onAct = (a) => ({ ok: true, result: a.type === "look" ? '"Settings" button 300,300' : "clicked", changed: false, settled: true });
+    const { step, tool } = await open(makeDesk(12));
+    await step(click("Settings"));
+    await tool("think", { kind: "plan", ask: "Check the settings" });
+    expect(await tool("finish", { outcome: "done", proof: "Settings are open" })).toMatchObject({ result: "not ended" });
+    await step({ action: "look" });
+    expect(await tool("finish", { outcome: "done", proof: "The requested Settings window is visible" })).toMatchObject({ result: "ended" });
   });
 });

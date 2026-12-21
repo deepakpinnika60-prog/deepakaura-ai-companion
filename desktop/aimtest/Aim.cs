@@ -9,6 +9,7 @@ public static int Main(){
 Ok("a trip across half the screen or more takes the full time",W.Trip(960,200,1920)==200&&W.Trip(3000,200,1920)==200,W.Trip(960,200,1920)+"");
 Ok("a short hop is quicker but not instant",W.Trip(40,200,1920)>=50&&W.Trip(40,200,1920)<100,W.Trip(40,200,1920)+"");
 Ok("no time asked for means a jump",W.Trip(500,0,1920)==0,"");
+Ok("fast travel never exceeds the requested 35 milliseconds",W.Trip(40,35,1920)<=35&&W.Trip(960,35,1920)==35,W.Trip(40,35,1920)+"");
 Ok("longer distance never takes less time",W.Trip(100,420,1920)<=W.Trip(400,420,1920)&&W.Trip(400,420,1920)<=W.Trip(900,420,1920),"");
 bool mono=true;double last=0;for(int i=0;i<=100;i++){double e=W.Ease(i/100.0);if(e<last-1e-12)mono=false;last=e;}
 Ok("the move starts at 0, ends at 1 and never goes backwards",W.Ease(0)==0&&W.Ease(1)==1&&W.Ease(-1)==0&&W.Ease(2)==1&&mono,"");

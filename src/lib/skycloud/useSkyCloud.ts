@@ -10,7 +10,7 @@ import { agentFor, agentForThink, SkyCoordinator, type SkyAgentId, type SkyCheck
 import { SKY_BRAIN, type SkyBrainReply, type SkyVerdict } from "./skyBrain";
 import { ScreenFeed, pickScreen, zoomArea } from "./skyCapture";
 import { inkState, SKY_APP_GATED, type SkyDesktop, type SkyInkState } from "./skyDesktop";
-import { deskAction, linkCompanion, runStep, sameScreen, SkyLinkLost, SkyNeedsApproval, type SkyCompanion, type SkyStep } from "./skyDrive";
+import { deskAction, linkCompanion, runStep, sameScreen, SkyBlocked, SkyLinkLost, SkyNeedsApproval, type SkyCompanion, type SkyStep } from "./skyDrive";
 import { injectionSigns, judgeAction, SKY_CONTENT_RULE, SKY_LIMITS, actionKey, type SkyHistory } from "./skyGuard";
 import { saveSkyTask } from "./skyHistory";
 import { verifyStep, type SkyEvidence } from "./skyLedger";
@@ -73,6 +73,8 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
   const thinks = useRef(0);
   /** The one record of the task being worked on: who is at work, every step and how it stands. */
   const coord = useRef(new SkyCoordinator());
+  /** Thinking/review must never replace the last computer action's evidence. */
+  const lastAction = useRef<number | null>(null);
   const saveTimer = useRef(0);
   /** The controls on the screen after the last step, to compare the next one against. */
   const controls = useRef<string | undefined>(undefined);
@@ -125,6 +127,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
   const endTask = useCallback((how: SkyEnd = "stopped", o: { checked?: SkyChecked; summary?: string } = {}) => {
     closeRecord(how, o);
     task.current.end();
+    lastAction.current = null;
     thinks.current = 0;
     window.clearTimeout(taskTimer.current);
     setWorking(false); setDoing(""); setHeld(false); setSteps(0);
@@ -221,6 +224,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     const co = coord.current, who = agentFor(a);
     if (!co.active) co.begin(crypto.randomUUID(), task.current.brief().latest || text, Date.now()); else co.adopt(task.current.brief().latest);
     const n = co.ledger.open(who, text, Date.now());
+    lastAction.current = n;
     const closed = (state: "refused" | "declined" | "cancelled" | "failed", note: string) => { co.ledger.move(n, state, note); persist(); };
     if (co.paused) {
       closed("cancelled", "the task is paused");
@@ -310,7 +314,6 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       }
       // Our own pointer move is over: from here on, movement is the user's again.
       desk?.acting(150);
-      t.note(text);
       // Was the step's effect seen? Asked for is not done, and done is not checked.
       const evidence: SkyEvidence = { detail: step.detail };
       if (step.seen !== undefined) evidence.seen = step.seen;
@@ -320,11 +323,13 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       if (step.check) evidence.check = step.check;
       const proof = verifyStep(a, evidence);
       if (step.seen !== undefined) controls.current = step.seen;
-      co.ledger.move(n, proof.verified ? "verified" : "executed", proof.evidence);
-      persist();
-      const stands = proof.verified ? { state: "verified" } : { state: "executed", unconfirmed: `${proof.evidence}. Look or read before relying on this step.` };
       // A command that ended with an error, or a file that is not where it should be, is a step that did not go through.
-      t.outcome(!(a.action === "run" && /^exit code (?!0\b)/.test(step.detail)) && !(a.action === "files" && step.verified === false));
+      const missed = (a.action === "run" && /^exit code (?!0\b)/.test(step.detail)) || (a.action === "files" && step.verified === false) || (a.action === "type" && /was not in a text box|does not show them yet/.test(step.detail));
+      co.ledger.move(n, missed ? "failed" : proof.verified ? "verified" : "executed", proof.evidence);
+      persist();
+      const stands = missed ? { state: "failed" } : proof.verified ? { state: "verified" } : { state: "executed", unconfirmed: `${proof.evidence}. Look or read before relying on this step.` };
+      t.outcome(!missed, onlyLooks(a));
+      t.note(`${missed ? "failed" : proof.verified ? "verified" : "executed"}: ${text}`);
       if (step.seen) lastSeen.current = `${step.detail.slice(0, 300)}\nControls on the screen: ${step.seen}`.slice(0, SKY_BRAIN.screen);
       // The controls now on the screen, each with the number it is acted on by.
       const listed = step.seen ? numbered.current.read(step.seen) : "";
@@ -358,7 +363,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
         const kept = reads ? carried(a.action === "clip" ? "clipboard" : `file ${a.path?.split(/[\\/]/).pop() ?? ""}`, a.action === "files") : a.action === "run" ? carried("command output") : { text: step.detail };
         return {
           response: {
-            result: "done", ...stands, detail: kept.text, ...("draft" in kept ? { draft: kept.draft } : {}), ...(step.check ? { checked_afterwards: step.check } : {}), ...(listed ? { controls: listed } : {}),
+            result: missed ? "failed" : "done", retryable: missed, ...stands, detail: kept.text, ...("draft" in kept ? { draft: kept.draft } : {}), ...(step.check ? { checked_afterwards: step.check } : {}), ...(listed ? { controls: listed } : {}),
             ...(reads || a.action === "run" ? content : {}),
             note: a.action === "run" ? "This is what the command printed, with its exit code first (0 means it ran clean). Read it before the next step." : "Go straight on with the next action; call finish when the whole goal is reached and checked.",
           },
@@ -367,9 +372,10 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       if (a.action === "look") {
         const list = step.detail ? numbered.current.read(step.detail) : "";
         if (list) listNow.current = list;
+        if (step.detail) lastSeen.current = `Controls on the screen: ${step.detail}`.slice(0, SKY_BRAIN.screen);
         return { response: { result: "done", ...stands, controls: list || "No control names could be read from this window. Go by the newest frame, with x and y.", note: "Each control is: number \"name\" kind x,y. To act on one, give its number in mark. Go on with the next action." } };
       }
-      return { response: { result: "done", ...stands, detail: step.detail, ...(listed ? { controls: listed } : {}), note: `A fresh frame was just sent${listed ? "; controls is what is on the screen now, each acted on by its number in mark" : ""}. Go straight on with the next action; call finish when the whole goal is visibly reached.` } };
+      return { response: { result: missed ? "failed" : "done", retryable: missed, ...stands, detail: step.detail, ...(listed ? { controls: listed } : {}), note: `A fresh frame was just sent${listed ? "; controls is what is on the screen now, each acted on by its number in mark" : ""}. Go straight on with the next action; call finish when the whole goal is visibly reached.` } };
     } catch (e) {
       desk?.acting(150);
       // A dropped link is looked up again before the next action.
@@ -377,7 +383,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       t.outcome(false);
       const reason = e instanceof Error ? e.message.slice(0, 260) : "The laptop did not answer.";
       closed("failed", reason);
-      return { response: { result: "failed", reason } };
+      return { response: { result: "failed", reason, retryable: !(e instanceof SkyBlocked) } };
     } finally {
       release?.();
       flying.current = Math.max(0, flying.current - 1);
@@ -485,6 +491,12 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       // "Done" with nothing to show for it is sent back once to be checked, the way a person checks their work.
       const back = task.current.mayFinish(outcome, proof);
       if (back) { watch(SKY_TASK.stallMs); return { response: { result: "not ended", reason: back } }; }
+      // A sentence claiming success is not evidence. A fresh read/check must follow an unconfirmed action.
+      const last = coord.current.ledger.list().find((s) => s.n === lastAction.current);
+      if (outcome === "done" && last && last.state !== "verified") {
+        watch(SKY_TASK.stallMs);
+        return { response: { result: "not ended", reason: "The last step is not verified. Read the current window, file or output and check the requested end state before finishing. If it cannot be checked, use need_user, not done." } };
+      }
       let checked: SkyChecked = proof.trim().length >= 8 ? "self" : "none";
       const co = coord.current, gen = generation.current;
       // A longer task is looked over by the reviewer once before the user is told it is done.
@@ -521,6 +533,22 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     if (name === "act") {
       const asked = parsePlan(args);
       if (!asked.length) return { response: { result: "refused", reason: "That is not an action Sky Cloud can do." } };
+      const gen = generation.current;
+      const recover = async (a: SkyAction, r: LiveToolResult): Promise<LiveToolResult> => {
+        if (r.response["retryable"] === true) {
+          task.current.attempted(describeAction(a), String(r.response["reason"] ?? r.response["detail"] ?? "failed"), false);
+          if (gen === generation.current && task.current.shouldReplan(lastSeen.current || listNow.current)) {
+            // Observe again before replanning; never retry an action or bypass an approval automatically.
+            const looked = await act({ action: "look", target: "", risk: "none" });
+            if (gen !== generation.current) return { response: { result: "cancelled" } };
+            if (looked.response["result"] !== "done") return r;
+            const brief = task.current.brief();
+            const alternative = await think({ kind: "plan", ask: brief.goal || brief.latest || "Find a safe alternative to the failed steps", note: task.current.recoveryNote() });
+            return { ...r, response: { ...r.response, ...(looked.response["controls"] ? { controls: looked.response["controls"] } : {}), recovery: alternative.response, note: "The failed route was replanned from a fresh observation. Follow the alternative; never repeat an irreversible step or bypass a refusal. No remaining batch step was executed." } };
+          }
+        }
+        return r;
+      };
       // A step aimed by number goes to that control's own place and name, as Windows gave them. Every number in
       // the call is settled now, against the list the model chose from, before any step changes the screen.
       const plan: SkyAction[] = [];
@@ -539,7 +567,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
             const why = !listNow.current ? "There is no controls list yet. Call act with action look first, then use a number from it."
               : numbered.current.known(step.mark) ? `Control ${step.mark} is no longer on the screen. Choose from the list as it is now.`
               : `There is no control ${step.mark}. Choose a number from the list as it is now.`;
-            return { response: { result: "refused", reason: why, ...(listNow.current ? { controls: listNow.current } : {}), note: "Nothing was done." } };
+            return recover(step, { response: { result: "refused", retryable: true, reason: why, ...(listNow.current ? { controls: listNow.current } : {}), note: "Nothing was done." } });
           }
           plan.push(onControl(step, c));
           continue;
@@ -569,14 +597,14 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
           return { response: { result: "refused", reason: `"${said.slice(0, 80)}" fits more than one thing on the screen: ${options}.${lost} Give the number of the one meant in mark, or say in by what the one meant sits with. If the user's words do not settle which, ask them in a few words instead of choosing.`, note: "Nothing was done." } };
         }
         if (pointer && !spot) {
-          return { response: { result: "refused", reason: `Nothing on the screen is called "${said.slice(0, 80)}". Choose from the controls list, describe it differently, or scroll, look or zoom to find it. Do not guess a spot.`, ...(listNow.current ? { controls: listNow.current } : {}), note: "Nothing was done." } };
+          return recover(step, { response: { result: "refused", retryable: true, reason: `Nothing on the screen is called "${said.slice(0, 80)}". Choose from the controls list, describe it differently, or scroll, look or zoom to find it. Do not guess a spot.`, ...(listNow.current ? { controls: listNow.current } : {}), note: "Nothing was done." } });
         }
         plan.push(step);
       }
       // Steps sent together are done one after another here, with no trip back to the model in between.
-      const gen = generation.current;
       const told = async (a: SkyAction): Promise<LiveToolResult> => {
-        const r = await act(a), how = chosen.get(a);
+        const r = await recover(a, await act(a)), how = chosen.get(a);
+        if (r.response["result"] === "done") task.current.attempted(describeAction(a), String(r.response["detail"] ?? r.response["state"] ?? "executed"), true);
         return how && r.response["result"] === "done" ? { ...r, response: { ...r.response, aimed_at: how } } : r;
       };
       return runPlan(plan, told, describeAction, () => gen === generation.current);

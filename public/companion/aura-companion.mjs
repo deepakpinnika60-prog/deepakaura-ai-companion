@@ -118,7 +118,7 @@ Thread.Sleep(25);}
 // The middle of a window, in screen pixels; the middle of the screen when there is none.
 public static int[] Mid(long h){R r;if(h!=0&&GetWindowRect(new IntPtr(h),out r)&&r.r>r.l&&r.b>r.t){int sw=GetSystemMetrics(0),sh=GetSystemMetrics(1);int x=(r.l+r.r)/2,y=(r.t+r.b)/2;return new int[]{x<0?0:x>=sw?sw-1:x,y<0?0:y>=sh?sh-1:y};}return new int[]{GetSystemMetrics(0)/2,GetSystemMetrics(1)/2};}
 // How long a move takes: a short hop is quick, a trip across the screen takes the full time asked for.
-public static int Trip(double d,int ms,int sw){if(ms<=0)return 0;double k=0.35+0.65*Math.Min(1.0,d/(sw*0.5));int t=(int)(ms*k);return t<50?50:t;}
+public static int Trip(double d,int ms,int sw){if(ms<=0)return 0;double k=0.35+0.65*Math.Min(1.0,d/(sw*0.5));int t=(int)(ms*k);int floor=Math.Min(ms,20);return t<floor?floor:t;}
 // Slow away, quick through the middle, slow in: the way a hand moves a mouse.
 public static double Ease(double t){return t<=0?0:t>=1?1:t*t*t*(t*(t*6-15)+10);}
 // Positions arrive as 0-1 of the main screen.
@@ -944,7 +944,8 @@ async function act(a) {
       // clipboard held before is put back afterwards. If Windows takes no typed character at all, it is pasted too.
       const paste = `try{$old=Get-Clipboard -Raw}catch{};Set-Clipboard -Value ${q(text)};Start-Sleep -m 40;[W]::Tap([int[]]@(17),86,1);$put=$true;`;
       const line = text.length <= 120 && !/[\r\n]/.test(text);
-      const write = line ? `$n=[W]::Text(${q(text)},15);if($n -lt 0){${paste}}elseif($n -lt ${text.length}){throw ('SKY-CUT'+[char]9+$n)};` : paste;
+      const gap = glide <= 60 ? 4 : 15;
+      const write = line ? `$n=[W]::Text(${q(text)},${gap});if($n -lt 0){${paste}}elseif($n -lt ${text.length}){throw ('SKY-CUT'+[char]9+$n)};` : paste;
       const restore = "if($put -and $old){Start-Sleep -m 350;try{Set-Clipboard -Value $old}catch{}};";
       let out;
       try {

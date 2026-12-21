@@ -191,10 +191,11 @@ describe("Sky Cloud on the screen", () => {
     expect(state.notes[0]).toMatchObject({ id: "n1", ttl: 29_000 });
     expect(state.click).toBe(2);
   });
-  it("falls back to the balanced pointer speed and names shortcuts for people", () => {
+  it("defaults to fast pointer travel but preserves an explicit slower preference", () => {
     expect(skySpeed("fast")).toBe("fast");
-    expect(skySpeed("warp")).toBe("balanced");
-    expect(skySpeed(null)).toBe("balanced");
+    expect(skySpeed("warp")).toBe("fast");
+    expect(skySpeed(null)).toBe("fast");
+    expect(skySpeed("balanced")).toBe("balanced");
     expect(shortcutLabel("Control+Shift+Space")).toBe("Ctrl + Shift + Space");
   });
 });

@@ -16,6 +16,8 @@ const kept = (a: SkyAction) => (isSkyTool(a.action) ? 60_000 : a.action === "rea
 export class SkyLinkLost extends Error {}
 /** The desktop app wants the user's yes on its own card before it does this step. */
 export class SkyNeedsApproval extends Error {}
+/** A policy/rate refusal must not trigger an alternative route around the gate. */
+export class SkyBlocked extends Error {}
 
 export const SKY_OUTDATED = "This AURA app is too old to click and type. Install the new one from auramax.space/download, then open Sky Cloud again.";
 const HELPER_DOWN = "The AURA app's helper is not running. Quit AURA from its tray icon and open it again.";
@@ -136,8 +138,8 @@ export async function runStep(asked: SkyAction, c: SkyCompanion, glide?: number)
     };
     // The app's own gate said no. Its word is final: "approval" means the user must say yes on the app's card first.
     if (r.error === "approval") throw new SkyNeedsApproval(String(r.detail ?? "This step needs your approval."));
-    if (r.error === "policy") throw new Error(`The AURA app refused this step. ${String(r.detail ?? "").slice(0, 200)} Do not try another way to the same effect.`);
-    if (r.error === "rate") throw new Error("Too many steps in a minute. Pause, look at the screen, then go on more slowly.");
+    if (r.error === "policy") throw new SkyBlocked(`The AURA app refused this step. ${String(r.detail ?? "").slice(0, 200)} Do not try another way to the same effect.`);
+    if (r.error === "rate") throw new SkyBlocked("Too many steps in a minute. Pause, look at the screen, then go on more slowly.");
     if (r.error === "helper" || r.error === "timeout") throw new SkyLinkLost("The laptop's controls stopped answering. Check the screen, then try once more.");
     throw new Error(r.error === "invalid" ? "That action was not understood." : String(r.error ?? "The step failed.").slice(0, 300));
   }

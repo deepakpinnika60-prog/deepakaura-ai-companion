@@ -39,6 +39,28 @@ export class SkyTask {
   private failed = false;
   /** Finish was already sent back once to be checked. */
   private asked = false;
+  private attempts: { key: string; detail: string; ok: boolean }[] = [];
+  private misses = 0;
+  private replans = 0;
+  private recoveryScreens = new Set<string>();
+
+  /** Bounded task-local observations, not private screen contents or a model's hidden reasoning. */
+  attempted(key: string, detail: string, ok: boolean) {
+    this.attempts = [...this.attempts.slice(-11), { key, detail: detail.slice(0, 260), ok }];
+    this.misses = ok ? 0 : this.misses + 1;
+    if (!ok) this.failed = true;
+  }
+
+  /** Do not hammer the same failed route, or spend a planning call on every ordinary step. */
+  shouldReplan(screen: string): boolean {
+    if (this.misses < 2 || this.replans >= 2 || this.recoveryScreens.has(screen)) return false;
+    this.replans++; this.misses = 0; this.recoveryScreens.add(screen);
+    return true;
+  }
+
+  recoveryNote() {
+    return this.attempts.map((a) => `${a.ok ? "worked" : "failed"}: ${a.key}: ${a.detail}`).join("\n");
+  }
 
   /** What the user said or typed. */
   heard(text: string) { const t = text.trim(); if (t) this.ask = t.slice(0, 300); }
@@ -53,10 +75,10 @@ export class SkyTask {
   plan(text: string) { this.steps_ = text.trim().slice(0, 900); }
 
   /** How the last step went. */
-  outcome(ok: boolean) { this.failed = !ok; }
+  outcome(ok: boolean, observation = false) { if (!ok || !observation) this.failed = !ok; }
 
   /** What a model that lost its thread needs to pick the task up again. */
-  brief() { return { goal: this.goal, latest: this.ask, recent: [...this.log], ...(this.steps_ ? { plan: this.steps_ } : {}) }; }
+  brief() { return { goal: this.goal, latest: this.ask, recent: [...this.log], ...(this.steps_ ? { plan: this.steps_ } : {}), ...(this.attempts.length ? { attempts: this.recoveryNote() } : {}) }; }
 
   /**
    * Thinking, searching or writing code is under way: nothing is wrong when the model is quiet meanwhile.
@@ -66,18 +88,18 @@ export class SkyTask {
   release(): number { this.running = Math.max(0, this.running - 1); this.mark++; return SKY_TASK.stallMs; }
 
   /**
-   * The model says the task is done. Once per task it is sent back to check when it gave no proof of
-   * the result, or when its last step had just failed: a person checks their work before saying "done".
+   * Missing proof is sent back once. A known failed step blocks success until repaired;
+   * stopping or needing the user is always available, so a failed task cannot trap the user.
    * Returns what to tell it, or null when the task may end.
    */
   mayFinish(outcome: string, proof: string): string | null {
-    if (outcome !== "done" || !this.active || this.asked || this.steps < SKY_TASK.proofFrom) return null;
+    if (outcome !== "done" || !this.active) return null;
+    if (this.failed) return "The last step did not go through, so the task is not shown to be done. Look at what is there now, repair the failed route or say need_user. Repeating finish cannot turn a failure into success.";
+    if (this.asked || this.steps < SKY_TASK.proofFrom) return null;
     if (!this.failed && proof.trim().length >= 8) return null;
     this.asked = true;
     this.mark++;
-    return this.failed
-      ? "The last step did not go through, so the task is not shown to be done. Look at what is there now (look, read, files info or the command's output) and put it right; then call finish again, with proof saying what you saw."
-      : "Before ending, check the result: look at the window that should have changed, read the file back or read the command's output. Then call finish again with proof saying what you saw; if it is not right, fix it first.";
+    return "Before ending, check the result: look at the window that should have changed, read the file back or read the command's output. Then call finish again with proof saying what you saw; if it is not right, fix it first.";
   }
 
   /** An action passed the safety gate and is being carried out. */
@@ -99,7 +121,7 @@ export class SkyTask {
   interrupted() { if (this.running > 0) this.cut = true; }
 
   /** The task is over: finished, stopped, or replaced by a new instruction. */
-  end() { this.active = false; this.goal = ""; this.log = []; this.steps_ = ""; this.failed = false; this.asked = false; this.steps = 0; this.nudges = 0; this.cut = false; this.mark++; }
+  end() { this.active = false; this.goal = ""; this.log = []; this.steps_ = ""; this.failed = false; this.asked = false; this.steps = 0; this.nudges = 0; this.cut = false; this.attempts = []; this.misses = 0; this.replans = 0; this.recoveryScreens.clear(); this.mark++; }
 
   /** The model went quiet. A ticket to hand back to `check` later, or null when there is nothing to watch. */
   quiet(): number | null { return this.active && this.running === 0 ? this.mark : null; }

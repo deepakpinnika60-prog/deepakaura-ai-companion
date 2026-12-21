@@ -13,9 +13,9 @@ export const SKY_GRID = 1000;
 export const SKY_NOTE_TAG = "[SKY CLOUD]";
 
 /** How fast Sky Cloud's own pointer travels before it acts: the glide time in milliseconds. */
-export const SKY_SPEEDS = { deliberate: 380, balanced: 140, fast: 60 } as const;
+export const SKY_SPEEDS = { deliberate: 380, balanced: 140, fast: 35 } as const;
 export type SkySpeed = keyof typeof SKY_SPEEDS;
-export const skySpeed = (v: unknown): SkySpeed => (v === "deliberate" || v === "fast" ? v : "balanced");
+export const skySpeed = (v: unknown): SkySpeed => (v === "deliberate" || v === "balanced" ? v : "fast");
 
 /** Text Sky Cloud writes on the screen. Colours come from a fixed palette, never raw CSS. */
 export const SKY_NOTE_COLORS = ["default", "white", "black", "red", "orange", "yellow", "green", "blue", "purple"] as const;
@@ -406,7 +406,7 @@ export const SKY_CONTINUE = "The task the user asked for is not finished. Look a
  * The carry-on reminder with the task in it: a voice model that was cut off can lose its thread, so it is
  * handed back what it was asked and what it has already done.
  */
-export function skyContinue(o: { goal: string; latest: string; recent: string[]; plan?: string; drafts?: string[] }): string {
+export function skyContinue(o: { goal: string; latest: string; recent: string[]; plan?: string; drafts?: string[]; attempts?: string }): string {
   const quote = (t: string) => t.replace(/["\s]+/g, " ").trim().slice(0, 300);
   const goal = quote(o.goal), latest = quote(o.latest);
   const parts = [SKY_CONTINUE];
@@ -415,6 +415,7 @@ export function skyContinue(o: { goal: string; latest: string; recent: string[];
   if (o.plan?.trim()) parts.push(`The plan you are following: ${o.plan.replace(/\s+/g, " ").trim().slice(0, 900)}`);
   if (o.recent.length) parts.push(`Already done, in order: ${o.recent.map((r) => r.replace(/\s+/g, " ").slice(0, 120)).join("; ")}. Do not do these again.`);
   if (o.drafts?.length) parts.push(`Drafts you can still use with from: ${o.drafts.join("; ").slice(0, 400)}.`);
+  if (o.attempts) parts.push(`Observed attempts (not all successful): ${o.attempts.slice(0, 2000)}. Do not repeat failed routes unchanged. Inspect an unfamiliar app before acting, use its search or menus, and choose an alternative supported by the current screen. Never undo a send, payment or account change automatically.`);
   return parts.join(" ");
 }
 

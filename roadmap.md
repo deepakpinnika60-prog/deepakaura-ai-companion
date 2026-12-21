@@ -1,4 +1,10 @@
 # Current completion tasks
+## Sky Cloud: general task recovery and latency (21 Dec)
+- [x] Bounded failed-route memory, two-failure automatic alternative planning (max two per task, once per screen), failed-batch stops and failed-task completion guards; no policy bypass.
+- [x] Stable pointer orientation, 35ms fast travel, 4ms fast typing interval, 30ms ordinary post-action wait; verified typing avoids whole-window scan, ordinary clicks avoid a redundant scan, navigation/scroll still observe late changes.
+- [x] Full regression: 1545 passed, 5 skipped; final Sky/helper/utils suite: 292 passed, 3 skipped. Actual helper C# compiled with Mono, aiming suite ALL PASS. Actual overlay checked in Chromium on light/dark backgrounds at its hotspot; build OK.
+- [ ] Real Windows + real voice verification and version 12 installer: requires the external Windows build after this commit and a real device/session. No perfect-task or measured end-to-end speed claim.
+
 - [x] V5 frozen artifact integrity, 520-row parity/isolation/metrics verified; two isolated runs matched each other, not released weights. Weights preserved.
 - [x] Chat validation, crisis-before-quota, project/data access ordering, shared context bounds, stream cancellation and mocked JSON/NDJSON parity fixed and tested.
 - [x] 590 answer cases audited; impossible ages, empty answers, citation boundaries and grading classifications fixed; offline runner tested. Fixtures are not answer-quality evidence.

@@ -26,7 +26,7 @@ const ASKS_FIRST = [
 ];
 
 function Settings({ desk, info, onInfo }: { desk: SkyDesktop; info: SkyDesktopInfo; onInfo: (i: SkyDesktopInfo) => void }) {
-  const [speed, setSpeed] = useState<SkySpeed>("balanced");
+  const [speed, setSpeed] = useState<SkySpeed>("fast");
   const [rules, setRules] = useState("");
   const [saved, setSaved] = useState(false);
   useEffect(() => { setSpeed(skySpeed(localStorage.getItem("sky.speed"))); setRules(localStorage.getItem("sky.instructions") || ""); }, []);
