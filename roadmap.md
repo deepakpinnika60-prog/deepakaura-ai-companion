@@ -1,4 +1,8 @@
 # Current completion tasks
+## Shadow visual experience (21 Dec, second design)
+- [x] New centered cinematic composition, CSS energy core with orbiting light, layered perspective demo, illustrated feature grid and final download section. No generated images or paid provider calls.
+- [x] Existing account/desktop controls and direct installer destination preserved. Global pause, separate demo pause, manual step autoplay stop, hidden-tab pause and reduced-motion support.
+- [x] Chromium checked desktop/phone screenshots, manual demo controls, automatic advancement after Play, global pause (including field opacity), reduced motion, no horizontal overflow and both direct installer destinations. Shadow regression 292 passed / 3 skipped; build OK.
 ## Shadow identity, new page and safe speed (21 Dec)
 - [x] Shadow by Neuron across product UI, model identity, controls and desktop overlay; new code-only animated landing with a pause button and interactive demo, direct Windows installer, old download URL redirects.
 - [x] Selection/copy skips layout scans (never claims verified); removed 350ms command/window settling delay. Navigation, popup, field, file, strict aiming and approval checks retained. Regression checks select/copy and mixed navigation separately.
