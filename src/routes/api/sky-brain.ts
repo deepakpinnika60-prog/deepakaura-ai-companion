@@ -14,7 +14,7 @@ export const Route = createFileRoute("/api/sky-brain")({
       POST: async ({ request }) => {
         const user = await getRequestUser(request);
         if (!user) return signInRequired();
-        const body = parseBrainRequest(await readJson(request, BODY_LIMITS.small * 2).catch(() => null));
+        const body = parseBrainRequest(await readJson(request, BODY_LIMITS.small * 8).catch(() => null));
         if (!body) return Response.json({ ok: false, error: "That is not something to think about: say what is wanted in ask." }, { status: 400 });
         const { skyAccess } = await import("@/lib/skycloud/skyAccess.server");
         const access = await skyAccess(user);

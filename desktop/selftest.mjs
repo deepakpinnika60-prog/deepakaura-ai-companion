@@ -166,11 +166,36 @@ try {
   grants.issue(risky, 1000);
   note("the app reads keys however they are said", cleanAction({ type: "key", keys: "Ctrl + C" }).keys === "^c" && level({ type: "key", keys: "shift+delete" }) === "review" && level({ type: "key", keys: "win+r" }) === "review" && level({ type: "key", keys: "win+d" }) === "run");
   note("an approval is for one exact step, works once and expires", !grants.take(cleanAction({ type: "run", op: "run", cmd: "del b.txt" }), 1100) && grants.take(risky, 1200) && !grants.take(risky, 1300) && (grants.issue(risky, 2000), !grants.take(risky, 2000 + policy.GRANT_MS + 1)));
+  const bulk = `${dir}/bulk`;
+  await step("make organization fixture", { type: "files", op: "mkdir", path: bulk });
+  await step("write image fixture", { type: "files", op: "write", path: `${bulk}/picture.png`, text: "sample image bytes" });
+  await step("write document fixture", { type: "files", op: "write", path: `${bulk}/notes.pdf`, text: "sample document bytes" });
+  const preview = await step("preview bulk organization", { type: "files", op: "organize", path: bulk });
+  const untouched = await act({ type: "files", op: "info", path: `${bulk}/picture.png` });
+  note("preview does not move any file", preview.ok && /organization preview: 2/.test(preview.result || "") && untouched.ok);
+  const sorted = await step("apply bulk organization", { type: "files", op: "organize", path: bulk, to: bulk });
+  const image = await act({ type: "files", op: "read", path: `${bulk}/Images/picture.png` });
+  const document = await act({ type: "files", op: "read", path: `${bulk}/Documents/notes.pdf` });
+  note("bulk organization verifies both actual file contents", sorted.ok && /organization verified: 2 moved/.test(sorted.result || "") && image.result === "sample image bytes" && document.result === "sample document bytes");
+  await step("make collision source", { type: "files", op: "write", path: `${bulk}/notes.pdf`, text: "new bytes" });
+  const collision = await act({ type: "files", op: "organize", path: bulk, to: bulk });
+  note("organization leaves an existing destination intact", /1 skipped/.test(collision.result || "") && (await act({ type: "files", op: "read", path: `${bulk}/Documents/notes.pdf` })).result === "sample document bytes");
+  await step("recycle organization fixture", { type: "files", op: "delete", path: bulk });
   // A real web page in a real browser. Its products are links and each has "Remove" written as plain words
   // (a div the page reacts to, not a button): the list must show them, and pressing one must remove that product only.
   const edge = ["C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"].find((f) => existsSync(f));
   if (!edge) note("a browser is there to try a web page in", false, "msedge.exe was not found");
   else {
+    const drawing = path.join(tmpdir(), `shadow-draw-${Date.now()}.html`);
+    writeFileSync(drawing, `<!doctype html><meta charset="utf-8"><title>Shadow drawing check</title><style>body{margin:0;font:24px sans-serif}canvas{position:fixed;left:20vw;top:20vh;width:60vw;height:60vh;background:#fff;border:2px solid #777;touch-action:none}p{position:fixed;left:20vw;top:10vh}</style><p id="result">Canvas ready</p><canvas width="1000" height="1000"></canvas><script>const c=document.querySelector('canvas'),x=c.getContext('2d');let down=false,count=0;function pos(e){const r=c.getBoundingClientRect();return[(e.clientX-r.left)*1000/r.width,(e.clientY-r.top)*1000/r.height]}c.onpointerdown=e=>{down=true;x.beginPath();x.moveTo(...pos(e));c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(down){x.lineWidth=8;x.lineTo(...pos(e));x.stroke()}};c.onpointerup=()=>{down=false;const drawn=x.getImageData(0,0,1000,1000).data.some((n,i)=>i%4===3&&n>0);document.getElementById('result').textContent=drawn?'Stroke verified '+(++count):'No pixels';document.title=drawn?'Shadow stroke verified':'Shadow drawing check'};</script>`);
+    spawn(edge, ["--no-first-run", "--no-default-browser-check", "--new-window", pathToFileURL(drawing).href], { stdio: "ignore" });
+    await sleep(3500);
+    await act({ type: "window", op: "maximize", app: "Shadow drawing check" });
+    await act({ type: "window", op: "focus", app: "Shadow drawing check" });
+    const stroke = await step("draw a native multi-point stroke", { type: "stroke", points: [0.35,0.45,0.45,0.55,0.55,0.45,0.65,0.55], glide: 35 });
+    const drawingRead = await act({ type: "read" });
+    note("the real browser canvas received drawn pixels", stroke.ok && /Stroke verified|Shadow stroke verified/.test(drawingRead.result || ""), drawingRead.result || drawingRead.error);
+    await act({ type: "window", op: "close", app: "Shadow stroke verified" });
     const stamp = Date.now(), page = path.join(tmpdir(), `sky-cart-${stamp}.html`), profile = path.join(tmpdir(), `sky-edge-${stamp}`);
     const card = (n) => `<div style="margin:24px 0;padding:18px;border:1px solid #bbb"><a href="#">${n}</a><p>Rs 500</p><div onclick="this.parentNode.remove()" style="cursor:pointer;color:#06c;display:inline-block;margin-right:30px">Remove</div><span onclick="void 0" style="cursor:pointer">Save for later</span></div>`;
     writeFileSync(page, `<!doctype html><meta charset="utf-8"><title>Sky cart test</title><body style="font:20px sans-serif;margin:40px"><h1>Your cart</h1>${["Blue cotton shirt", "Wireless mouse", "Steel water bottle"].map(card).join("")}</body>`);

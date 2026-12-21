@@ -108,7 +108,7 @@ function appKind(value) {
   return APP_NAME.test(a) ? "name" : null;
 }
 
-const POINTER = ["click", "double_click", "right_click", "drag"];
+const POINTER = ["click", "double_click", "right_click", "drag", "stroke"];
 const READ_OPS = ["files:list", "files:find", "files:read", "files:info", "run:output", "clip:read", "window:list"];
 /** Steps that only look: nothing on the laptop changes. */
 const onlyReads = (a) => a.type === "look" || a.type === "read" || a.type === "wait" || a.type === "scan" || READ_OPS.includes(`${a.type}:${a.op || ""}`);
@@ -164,6 +164,7 @@ function describe(a) {
     case "click": return `Click${on}`;
     case "double_click": return `Double-click${on}`;
     case "right_click": return `Right-click${on}`;
+    case "stroke": return `Draw a stroke${on}`;
     case "drag": return `Drag${on}`;
     case "files": return `Files: ${a.op} ${short(a.path || a.text, 100)}${a.to ? ` to ${short(a.to, 80)}` : ""}`;
     case "window": return `Window: ${a.op}${a.app ? ` “${short(a.app, 60)}”` : ""}`;

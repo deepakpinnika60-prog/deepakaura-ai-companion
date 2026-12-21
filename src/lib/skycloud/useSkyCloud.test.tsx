@@ -510,3 +510,52 @@ describe("general recovery without bypassing safety or claiming success", () => 
     expect(await tool("finish", { outcome: "done", proof: "The requested Settings window is visible" })).toMatchObject({ result: "ended" });
   });
 });
+
+describe("independent task handoff through the real session hook (model and laptop are stand-ins)", () => {
+  it("executes planned steps and verifies completion without additional voice tool calls", async () => {
+    const desk = makeDesk(14), { tool } = await open(desk);
+    onAct = (a) => a.type === "look" ? { ok: true, result: '"File" menu 100,100', settled: true } : { ok: true, result: "made folder", verified: true, check: "folder exists", settled: true };
+    const calls: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+      calls.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return Response.json({ ok: true, text: "next", decision: calls.length === 1 ? { status: "act", actions: [{ action: "files", op: "mkdir", path: "Desktop/Research", target: "Research folder", risk: "none" }] } : { status: "done", proof: "Research folder was found on the Desktop" } });
+    }));
+    expect(await tool("execute", { goal: "Create a Research folder on my Desktop" })).toMatchObject({ result: "ended", outcome: "done" });
+    expect(desk.acts.map((a) => a.type)).toEqual(["look", "files"]); expect(calls).toHaveLength(2); expect(calls[0]?.["kind"]).toBe("next"); expect(String(calls[1]?.["note"])).toContain("folder exists");
+  });
+  it("does not bypass a policy refusal through an autonomous alternative", async () => {
+    const desk = makeDesk(14), { tool } = await open(desk);
+    onAct = (a) => a.type === "look" ? { ok: true, result: '"File" 100,100', settled: true } : { ok: false, error: "policy", detail: "Blocked by desktop" };
+    const request = vi.fn(async () => Response.json({ ok: true, text: "next", decision: { status: "act", actions: [{ action: "key", keys: "^s", target: "save", risk: "none" }] } })); vi.stubGlobal("fetch", request);
+    expect(await tool("execute", { goal: "Save my document" })).toMatchObject({ result: "failed", retryable: false }); expect(request).toHaveBeenCalledTimes(1); expect(desk.acts).toHaveLength(2);
+  });
+  it("keeps thinking drafts on the dedicated tools inside delegation", async () => {
+    const desk = makeDesk(14), { tool } = await open(desk); let next = 0;
+    onAct = (a) => ({ ok: true, result: a.type === "look" ? '"File" 100,100' : "made file", verified: true, check: "file exists", settled: true });
+    const kinds: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>; kinds.push(String(body["kind"]));
+      if (body["kind"] === "code") return Response.json({ ok: true, text: "print(1)\n" });
+      next++;
+      const decision = next === 1 ? { status: "think", request: { kind: "code", ask: "Write a Python file", lang: "python" } } : next === 2 ? { status: "act", actions: [{ action: "files", op: "write", path: "Desktop/check.py", from: "d1", target: "Python file", risk: "none" }] } : { status: "done", proof: "The Python file exists on the Desktop" };
+      return Response.json({ ok: true, text: "next", decision });
+    }));
+    expect(await tool("execute", { goal: "Write a Python file on Desktop" })).toMatchObject({ result: "ended" }); expect(kinds).toEqual(["next", "code", "next", "next"]); expect(desk.acts.at(-1)?.text).toBe("print(1)\n");
+  });
+});
+
+
+describe("autonomous Stop owns cancellation", () => {
+  it("drops a late planner response without touching the computer", async () => {
+    const desk = makeDesk(14), { hook } = await open(desk);
+    onAct = () => ({ ok: true, result: '"File" 100,100', settled: true });
+    let returnReply!: (r: Response) => void;
+    let started!: () => void; const ready = new Promise<void>((r) => { started = r; });
+    vi.stubGlobal("fetch", vi.fn(() => { started(); return new Promise<Response>((r) => { returnReply = r; }); }));
+    let pending!: ReturnType<typeof hook.result.current.onTool>;
+    await settle(async () => { pending = hook.result.current.onTool("execute", { goal: "Organize my files" }); await ready; });
+    await settle(async () => { hook.result.current.stopTask(); returnReply(Response.json({ ok: true, text: "next", decision: { status: "act", actions: [{ action: "files", op: "mkdir", path: "Desktop/New", target: "folder", risk: "none" }] } })); });
+    let result!: Awaited<typeof pending>; await settle(async () => { result = await pending; });
+    expect(result.response["result"]).toBe("cancelled"); expect(desk.acts.map((a) => a.type)).toEqual(["look"]);
+  });
+});

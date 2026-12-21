@@ -65,7 +65,7 @@ const fromSite = (e) => { try { return new URL(e.senderFrame.url).origin === ORI
 const fromBar = (e) => alive(bar) && e.sender === bar.webContents && fromSite(e);
 const fromOverlay = (e) => alive(overlay) && e.sender === overlay.webContents;
 const tellBar = (event) => { if (alive(bar)) bar.webContents.send("sky:event", event); };
-const info = () => ({ version: 13, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
+const info = () => ({ version: 14, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
 
 // The helper that moves the mouse and types. The app owns it and talks to it directly, so there is
 // no pairing to lose; if it ever stops, it is started again.
@@ -299,6 +299,10 @@ async function carryOut(a) {
       const r = await askCompanion({ op: "act", action: a, own }, wait);
       if (!r.ok) return { ok: false, error: text(r.error, 600) };
       const out = { ok: true, result: text(r.result, 60000), settled: true };
+      if (a.type === "files" && a.op === "organize" && a.to) {
+        out.verified = /^organization verified:/.test(out.result);
+        out.check = out.verified ? "Every moved file was checked at its destination" : "Organization incomplete; inspect the per-file report";
+      }
       // A file job is checked by looking again: is the thing where it should be, or gone?
       const where = a.type === "files" ? { write: a.path, append: a.path, mkdir: a.path, move: a.to, copy: a.to, delete: a.path }[a.op] : undefined;
       if (where) {
@@ -323,7 +327,7 @@ async function carryOut(a) {
     if (esc) escOff();
     if (through) bar.setIgnoreMouseEvents(true);
     // Steps that move the pointer: the layer is see-through to the mouse and its pointer follows the real one.
-    const moves = a.type === "click" || a.type === "double_click" || a.type === "right_click" || a.type === "drag" || a.type === "scroll" || (a.type === "type" && typeof a.nx === "number");
+    const moves = a.type === "click" || a.type === "double_click" || a.type === "right_click" || a.type === "drag" || a.type === "stroke" || a.type === "scroll" || (a.type === "type" && typeof a.nx === "number");
     if (moves) { lockLayer(true); followPointer(true); }
     try {
       const r = await askCompanion({ op: "act", action: a, own }, 30000);
@@ -347,7 +351,7 @@ async function carryOut(a) {
     // Give the screen a moment to react, then read what is on it now: the next step is aimed from
     // those names and positions rather than from a guess at the picture.
     const slow = a.type === "open_url" || a.type === "open_app";
-    await pause(slow ? 120 : 30);
+    if (slow) await pause(80);
     let s = await scan(4000);
     // Nothing has changed yet: the app may still be reacting. Look once more before saying that it did nothing.
     // Text typed into a box changes no control, so that is not waited for.

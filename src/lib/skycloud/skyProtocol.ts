@@ -39,13 +39,13 @@ export type SkyMark = {
   ttl: number;
 };
 
-export const SKY_ACTIONS = ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "open_url", "open_app", "look", "read", "wait", "files", "run", "clip", "window", "zoom"] as const;
+export const SKY_ACTIONS = ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "stroke", "open_url", "open_app", "look", "read", "wait", "files", "run", "clip", "window", "zoom"] as const;
 export type SkyActionName = (typeof SKY_ACTIONS)[number];
 export const SKY_RISKS = ["none", "send", "delete", "pay", "credential", "submit", "install", "account"] as const;
 export type SkyRisk = (typeof SKY_RISKS)[number];
 /** What each of the laptop's own tools can be asked for. desktop/sky-act.cjs keeps the same lists. */
 export const SKY_OPS = {
-  files: ["list", "find", "read", "write", "append", "mkdir", "move", "copy", "delete", "zip", "unzip", "info"],
+  files: ["list", "find", "read", "write", "append", "mkdir", "move", "copy", "delete", "zip", "unzip", "info", "organize"],
   run: ["run", "start", "output", "stop"],
   clip: ["read", "write"],
   window: ["list", "focus", "left", "right", "maximize", "minimize", "restore", "close", "desktop"],
@@ -63,6 +63,8 @@ export type SkyAction = {
   /** 0-1 of the frame; present for pointer actions. */
   x?: number;
   y?: number;
+  /** Flat normalized pairs for a held-button drawing in the real app, not the overlay. */
+  points?: number[];
   x2?: number;
   y2?: number;
   text?: string;
@@ -100,7 +102,7 @@ export type SkyAction = {
 
 const MARK_TTL_MS = 6000;
 const NOTE_TTL_MS = 30_000;
-const POINTER: SkyActionName[] = ["click", "double_click", "right_click", "drag"];
+const POINTER: SkyActionName[] = ["click", "double_click", "right_click", "drag", "stroke"];
 export const isPointerAction = (a: SkyActionName) => POINTER.includes(a);
 /** The action goes to a spot on the screen: a pointer action, or typing into a box that is clicked first. */
 export const isAimed = (a: Pick<SkyAction, "action" | "x" | "y">) => (isPointerAction(a.action) || a.action === "type") && a.x !== undefined && a.y !== undefined;
@@ -127,7 +129,7 @@ const markArgs = z.object({ x: grid, y: grid, w: grid, h: grid, label: short(80)
 const actionArgs = z.object({
   action: short(20), x: grid, y: grid, x2: grid, y2: grid, text: short(SKY_TEXT_MAX), keys: short(60),
   amount: grid, url: short(600), app: short(260), target: short(160), by: short(120), risk: short(20), clear: z.unknown().optional(), mark: grid,
-  op: short(12), path: short(260), to: short(260), cmd: short(1200), cwd: short(260), from: short(8),
+  points: short(4000), op: short(12), path: short(260), to: short(260), cmd: short(1200), cwd: short(260), from: short(8),
 });
 /** How many actions one act call may carry: the first and the ones in `then`. */
 export const SKY_PLAN_MAX = 6;
@@ -160,6 +162,19 @@ export function parsePath(raw: string | undefined): number[] {
   return out;
 }
 
+/** Drawing paths reject malformed/out-of-frame points rather than silently distorting them. */
+export function parseStroke(raw: string | undefined): number[] | null {
+  const pairs = (raw ?? "").trim().split(/\s+/);
+  if (pairs.length < 2 || pairs.length > 160) return null;
+  const points: number[] = [];
+  for (const pair of pairs) {
+    const parts = pair.split(",");
+    if (parts.length !== 2 || parts.some((v) => !v.trim())) return null;
+    for (const v of parts) { const n = Number(v); if (!Number.isFinite(n) || n < 0 || n > SKY_GRID) return null; points.push(n / SKY_GRID); }
+  }
+  return points;
+}
+
 /** A point, highlight or draw call as a mark, or null when the call carries no usable position. */
 export function parseMark(name: string, args: unknown, now: number, tone: SkyMark["tone"] = "guide"): SkyMark | null {
   const parsed = markArgs.safeParse(args ?? {});
@@ -190,11 +205,13 @@ export function parseAction(args: unknown): SkyAction | null {
   const a = parsed.data;
   const action = SKY_ACTIONS.find((n) => n === a.action);
   if (!action) return null;
+  const points = action === "stroke" ? parseStroke(a.points) : undefined;
+  if (action === "stroke" && !points) return null;
   const risk = SKY_RISKS.find((r) => r === a.risk) ?? "none";
   const x = unit(a.x), y = unit(a.y), x2 = unit(a.x2), y2 = unit(a.y2);
   return {
-    action, risk, target: (a.target ?? "").trim(),
-    ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}),
+    action, risk, ...(points ? { points, x: points[0]!, y: points[1]! } : {}), target: (a.target ?? "").trim(),
+    ...(action !== "stroke" && x !== undefined ? { x } : {}), ...(action !== "stroke" && y !== undefined ? { y } : {}),
     ...(x2 !== undefined ? { x2 } : {}), ...(y2 !== undefined ? { y2 } : {}),
     ...(a.mark !== undefined && Number.isInteger(a.mark) && a.mark >= 1 && a.mark <= 99_999 && (isPointerAction(action) || action === "type" || action === "scroll") ? { mark: a.mark } : {}),
     // Keys in one written form: "ctrl+c", "Ctrl + C" and "^c" are the same press, and the safety rules read that form.
@@ -261,6 +278,7 @@ export function describeAction(a: SkyAction): string {
     case "type": return `Type ${a.text ? `“${a.text.length > 60 ? `${a.text.slice(0, 60)}…` : a.text}”` : "text"}${a.target ? ` into “${a.target}”` : ""}`;
     case "key": return `Press ${a.keys ?? "a key"}`;
     case "scroll": return `Scroll ${(a.amount ?? 3) >= 0 ? "down" : "up"}${on}`;
+    case "stroke": return `Draw a stroke${on}`;
     case "drag": return `Drag${on}`;
     case "open_url": return `Open ${a.url ?? "a page"}`;
     case "open_app": return `Open ${a.app ?? "an app"}`;
@@ -271,6 +289,7 @@ export function describeAction(a: SkyAction): string {
     case "files": {
       const what = a.path ? ` ${a.path.split(/[\\/]/).filter(Boolean).pop() ?? a.path}` : "";
       switch (a.op) {
+        case "organize": return `Organize${what || " a folder"}`;
         case "list": return `Look in${what || " a folder"}`;
         case "find": return `Search files for ${a.text ? `“${a.text.slice(0, 40)}”` : "a name"}`;
         case "read": return `Read${what || " a file"}`;
@@ -344,13 +363,14 @@ const INK_TOOLS = [
 const ACT_PROPS = {
   action: { type: "STRING", enum: [...SKY_ACTIONS] },
   mark: num, x: num, y: num, x2: num, y2: num, text: str, keys: str, amount: num, url: str, app: str, target: str, by: str,
+  points: str,
   clear: { type: "BOOLEAN" },
   op: str, path: str, to: str, cmd: str, cwd: str, from: str,
   risk: { type: "STRING", enum: [...SKY_RISKS] },
 };
 const ACT_TOOL = {
   name: "act",
-  description: "Do an action on the user's computer, then wait for the result and the next frame. WHERE: every result lists the controls now on the screen, each as: number \"name\" kind x,y. To act on one of them (click, double_click, right_click, type, scroll) give its number in mark and leave x and y out: the app goes to that exact control. Or leave mark, x and y out and say what you mean in target in a few plain words (\"Send\", \"Search button\", \"first chat\", \"last file\"): the app finds it among everything on the screen and counts places itself. When that name is on the screen several times (a Delete or Remove beside every product, a Join beside every meeting), say in by what the one you mean sits with (the product, the person, the row: its name or a few words of it) and the app takes the one that belongs to it. Only for something that is not in the list give x and y, 0-1000 on the newest frame, and say what it is in target. look touches nothing: it gives that list for the window in front. read touches nothing: it gives the words in the window in front, exactly as Windows holds them. zoom touches nothing: it sends an enlarged picture of the area around x,y with ruled lines labelled in screen coordinates, for small or unlabelled things. open_app starts a program by name (notepad, explorer, chrome, excel, calc), opens a Windows settings page (ms-settings:display) or opens a folder by its full path, with the name in app. open_url opens a web address in the browser, or an app link (mailto: tel: sms: whatsapp: tg: ms-settings:) that opens that app at the right place. type pastes text: give the box's mark (or x, y and target) to have that box clicked first, clear true to replace what it holds, and keys to press straight after the text (enter, tab). key presses keys given by name, joined with +, several presses separated by spaces: enter, esc, tab, backspace, delete, up, down, pagedown, home, end, f5, ctrl+c, ctrl+shift+t, alt+f4, alt+left, win+d; win alone opens the Start menu. scroll turns the wheel over a mark or x,y (over the window in front when neither is given): amount is notches, positive down and negative up; 3 is a short way, 10 about a page. files works on the laptop's files directly, with no window: op list (path: a folder), find (text: part of a name, * allowed; path: where to look, optional), read, info, write and append (text or from), mkdir, move and copy (path, to), delete (to the Recycle Bin), zip and unzip (path, to); a path is a full path or starts with Desktop, Documents, Downloads, Pictures, Music, Videos or Home. run runs a command line in cmd and gives back its output: cmd, cwd (a folder), amount (seconds to wait, 60 unless given); op start leaves it running, op output reads what a running one printed, op stop ends it. clip op read gives the clipboard's text, op write puts text or from on it. window arranges windows: op list, focus, left, right, maximize, minimize, restore, close, desktop, with part of the window's title in app (none means the one in front). from is the name of a draft (d1, d2, ...) whose full text is used as text for type, files write and clip write. then lists further actions to do straight after this one, in order, when they do not depend on what the screen shows in between. Always fill target with a few words saying what the step acts on. Set risk only on the one step that itself sends a message, email or post (send), deletes something for good (delete), pays or orders (pay), installs or removes software (install), changes an account (account) or needs a password or code (credential); every other step is none.",
+  description: "Do an action on the user's computer, then wait for the result and the next frame. WHERE: every result lists the controls now on the screen, each as: number \"name\" kind x,y. To act on one of them (click, double_click, right_click, type, scroll) give its number in mark and leave x and y out: the app goes to that exact control. Or leave mark, x and y out and say what you mean in target in a few plain words (\"Send\", \"Search button\", \"first chat\", \"last file\"): the app finds it among everything on the screen and counts places itself. When that name is on the screen several times (a Delete or Remove beside every product, a Join beside every meeting), say in by what the one you mean sits with (the product, the person, the row: its name or a few words of it) and the app takes the one that belongs to it. Only for something that is not in the list give x and y, 0-1000 on the newest frame, and say what it is in target. look touches nothing: it gives that list for the window in front. read touches nothing: it gives the words in the window in front, exactly as Windows holds them. zoom touches nothing: it sends an enlarged picture of the area around x,y with ruled lines labelled in screen coordinates, for small or unlabelled things. open_app starts a program by name (notepad, explorer, chrome, excel, calc), opens a Windows settings page (ms-settings:display) or opens a folder by its full path, with the name in app. open_url opens a web address in the browser, or an app link (mailto: tel: sms: whatsapp: tg: ms-settings:) that opens that app at the right place. type pastes text: give the box's mark (or x, y and target) to have that box clicked first, clear true to replace what it holds, and keys to press straight after the text (enter, tab). key presses keys given by name, joined with +, several presses separated by spaces: enter, esc, tab, backspace, delete, up, down, pagedown, home, end, f5, ctrl+c, ctrl+shift+t, alt+f4, alt+left, win+d; win alone opens the Start menu. scroll turns the wheel over a mark or x,y (over the window in front when neither is given): amount is notches, positive down and negative up; 3 is a short way, 10 about a page. stroke draws in the real application with the left button held along points, a string of 2 to 160 x,y pairs on the 0-1000 screen grid; it is not draw, which only annotates the overlay. Inspect the canvas and selected tool first; then inspect and save the drawing. files op organize previews top-level files grouped by extension when to is absent; after checking the preview, set to to the same source folder to apply those groups, or another folder for the destination. It skips secrets, hidden files and links, never overwrites, and verifies every move. files works on the laptop's files directly, with no window: op list (path: a folder), find (text: part of a name, * allowed; path: where to look, optional), read, info, write and append (text or from), mkdir, move and copy (path, to), delete (to the Recycle Bin), zip and unzip (path, to); a path is a full path or starts with Desktop, Documents, Downloads, Pictures, Music, Videos or Home. run runs a command line in cmd and gives back its output: cmd, cwd (a folder), amount (seconds to wait, 60 unless given); op start leaves it running, op output reads what a running one printed, op stop ends it. clip op read gives the clipboard's text, op write puts text or from on it. window arranges windows: op list, focus, left, right, maximize, minimize, restore, close, desktop, with part of the window's title in app (none means the one in front). from is the name of a draft (d1, d2, ...) whose full text is used as text for type, files write and clip write. then lists further actions to do straight after this one, in order, when they do not depend on what the screen shows in between. Always fill target with a few words saying what the step acts on. Set risk only on the one step that itself sends a message, email or post (send), deletes something for good (delete), pays or orders (pay), installs or removes software (install), changes an account (account) or needs a password or code (credential); every other step is none.",
   parameters: {
     type: "OBJECT",
     properties: {
@@ -359,6 +379,12 @@ const ACT_TOOL = {
     },
     required: ["action", "target", "risk"],
   },
+};
+
+const EXECUTE_TOOL = {
+  name: "execute",
+  description: "Hand off a whole multi-step task to the independent executor. Give the complete goal in the user's own words. It reads the current screen, plans short batches, runs each through the same safety and approval gates, checks results, and continues without voice-model micromanagement. Do not issue other actions until it returns. Stops on user Stop/Pause, policy refusal, ambiguity or unavailable tools; never guarantees every task.",
+  parameters: { type: "OBJECT", properties: { goal: str }, required: ["goal"] },
 };
 
 export const SKY_OUTCOMES = ["done", "stopped", "need_user"] as const;
@@ -396,7 +422,7 @@ export const describeThink = (t: Pick<SkyThink, "kind">) => (t.kind === "plan" ?
 /** Tools locked into the session token. The act and finish tools exist only for accounts allowed to act on the laptop. */
 export function skyTools(drive: boolean) {
   const guidance = LIVE_TOOLS[0]?.functionDeclarations ?? [];
-  return [{ functionDeclarations: [...guidance, ...INK_TOOLS, ...(drive ? [ACT_TOOL, THINK_TOOL, FINISH_TOOL] : [])] }];
+  return [{ functionDeclarations: [...guidance, ...INK_TOOLS, ...(drive ? [ACT_TOOL, THINK_TOOL, EXECUTE_TOOL, FINISH_TOOL] : [])] }];
 }
 
 /** Sent by the app when the model went quiet in the middle of a task, so the user never has to ask twice. */
@@ -427,6 +453,7 @@ export const skyNote = (text: string) => `${SKY_NOTE_TAG} Not spoken by the user
  * situation, never about one request.
  */
 const DRIVE_RULES: string[] = [
+  "DELEGATE WHOLE TASKS: for a multi-step or unfamiliar task, call execute with the complete goal in the user's words. The independent executor observes, plans, performs gated actions and verifies without more voice turns. Do not call act or think concurrently while execute is running. Small obvious single actions still use act. Drawing in an application uses act stroke, never the overlay draw tool. For file organization use files organize preview first, then apply after inspecting it.",
   "DO IT YOURSELF BY DEFAULT: you have hands on this computer through act. When the user tells you to do something, in any language and however briefly (open, close, search, play, write, go to, switch, turn on, find, make, fix), carry it out yourself with act straight away. A question that is really a request (\"can you open my downloads?\") is a request: do it. Never answer such a request by telling the user to click, press or open something themselves, and never ask permission or whether to continue; the app itself pauses for the user's review on the few steps that cannot be undone or that send words to someone else. One request is one task: work out every step on your own and keep going, action after action, until the goal is visibly reached on the screen, however many steps that takes; a task left half done is a failure. Read each result, then do the next action at once. When the whole goal is visibly reached, call finish with outcome done. Call finish with outcome need_user only when the task truly cannot go on without the user (a password or code to enter, a choice only they can make, a Windows permission prompt) and say what you need in one short sentence. If the user gives a new instruction, follow the new one; if they tell you to stop, call finish with outcome stopped. If a result says the user moved the mouse or pressed Stop, wait for them. If a result says acting is not available on this computer, tell the user that in one short sentence, and only then guide them.",
   "UNDERSTAND, THEN DO EXACTLY THAT: before the first action, settle what was asked for: which app, file, folder, page, text or setting, in the user's own words. Do that and only that: never a similar app, a different file, or an extra step nobody asked for. Spoken names can be misheard, more so when languages are mixed: if what you heard is not something on this computer, or it could mean two different things, ask one question of a few words instead of guessing. A correction (\"no, the other one\") changes only what it corrects; everything else about the task stays. When the goal is visibly reached, stop acting.",
   "AIM BY NUMBER, NOT BY EYE: every result ends with the controls now on the screen, read from Windows itself, top to bottom and left to right, each as: number \"name\" kind x,y. The kinds are button, item (a row in a list: a chat, a file, an email, a search result), box (somewhere to type), menu, tab, link, check, and text or image (plain words or a picture on a page that Windows does not call a control but that can still be pressed, as web pages often write Remove, Edit or View all). A name that is on the screen more than once is followed by what that one sits with, as (with \"...\"): read it to tell a row's own button from the same button on another row. To click, type into or scroll at one of them, give its number in mark and leave x and y out: the app goes to the middle of that exact control and first checks it is still the one named, so the click cannot land beside it. A control keeps its number for as long as it is on the screen. Before the first step in a window you have no list for, call act with action look. Words of place (first, second, third, last, top, next, the one below) are counted in that list among controls of the kind that was meant: the first chat is the first item in the list of chats, never the search box or a button above it; the second result is the second item or link among the results. Give x and y only for something that is not in the list (a picture, a drawing area, a game, a place on a map, a video), with what it is in target, and zoom first when it is small. If a result says the control is no longer at that place, nothing was pressed: read the list in the newest result and choose again. Never repeat a miss, and never the same action a third time.",

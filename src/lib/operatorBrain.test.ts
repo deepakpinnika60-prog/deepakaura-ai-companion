@@ -74,3 +74,19 @@ describe("coding credential", () => {
     expect(new Headers(init.headers).get("Authorization")).toBe("Bearer chat-key");
   });
 });
+
+describe("cancellable screenshot decisions", () => {
+  it("does not spend a visual call after Stop", async () => {
+    const { visionLook } = await import("./operatorBrain.server");
+    vi.stubEnv("GEMINI_API_KEY", "test-key"); const request = vi.fn(); vi.stubGlobal("fetch", request);
+    const ctl = new AbortController(); ctl.abort();
+    await expect(visionLook("an-image", "Plan", "A task", { abortSignal: ctl.signal })).rejects.toThrow("cancelled"); expect(request).not.toHaveBeenCalled();
+  });
+  it("uses one visual call instead of a separate look and plan call", async () => {
+    const { visionLook } = await import("./operatorBrain.server");
+    vi.stubEnv("GEMINI_API_KEY", "test-key"); const request = vi.fn(async () => ok('{"status":"done","proof":"Observed file"}')); vi.stubGlobal("fetch", request);
+    expect(await visionLook("an-image", "Plan", "A task", { maxTokens: 1600 })).toContain("Observed file"); expect(request).toHaveBeenCalledOnce();
+    const calls = request.mock.calls as unknown as [string, RequestInit][];
+    expect(JSON.parse(String(calls[0]?.[1].body))["max_tokens"]).toBe(1600);
+  });
+});

@@ -298,10 +298,19 @@ describe("the laptop helper, run as the app runs it (PowerShell is a stand-in)",
     const cut = await act({ type: "type", text: "CutShort" });
     expect(String(cut["error"])).toMatch(/^Typing stopped after 3 of 8 characters/);
   });
+  it("draws a whole path in one native call and always releases the held button", async () => {
+    const r = await act({ type: "stroke", points: [0.2, 0.3, 0.25, 0.35, 0.3, 0.3], glide: 35 });
+    expect(r["ok"]).toBe(true);
+    expect(last()).toContain("[W]::GlideTo(0.25,0.35,20)");
+    expect(last()).toContain("finally{if($dn){[W]::Hold(4)}}");
+    const count = scripts().length;
+    expect(await act({ type: "stroke", points: [0.1, 0.2, 2, 0.3] })).toMatchObject({ ok: false });
+    expect(scripts().length).toBe(count);
+  });
   it("uses a shorter character interval for fast travel while still checking focus and the typed field", async () => {
     const r = await act({ type: "type", text: "hello amma", nx: 0.3, ny: 0.9, target: "Type a message", glide: 35 });
     expect(r["result"]).toContain("the field shows the text");
-    expect(last()).toContain("[W]::Text('hello amma',4)");
+    expect(last()).toContain("[W]::Text('hello amma',1)");
     expect(last()).toContain("throw 'SKY-SECRET'");
     expect(last()).toContain("$g=");
     await act({ type: "type", text: "hello amma", nx: 0.3, ny: 0.9, target: "Type a message", glide: 140 });

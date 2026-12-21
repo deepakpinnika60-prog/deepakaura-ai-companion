@@ -3,10 +3,10 @@
  * operator ladder, code on the dedicated coding key (never the chat key), web search through Tavily
  * with the keyless engines as backup.
  */
-import { coderLLM, operatorLLM } from "@/lib/operatorBrain.server";
+import { coderLLM, operatorLLM, visionLook } from "@/lib/operatorBrain.server";
 import { tavilySearch } from "@/lib/tavily.server";
 import { webSearch } from "@/lib/websearch.server";
-import { SKY_BRAIN, brainPrompt, cleanCode, parseVerdict, planSteps, planText, searchUrl, type SkyBrainReply, type SkyBrainRequest } from "./skyBrain";
+import { SKY_BRAIN, parseDecision, brainPrompt, cleanCode, parseVerdict, planSteps, planText, searchUrl, type SkyBrainReply, type SkyBrainRequest } from "./skyBrain";
 
 type Page = { title: string; url: string; text: string };
 
@@ -36,6 +36,11 @@ export async function runSkyBrain(req: SkyBrainRequest, signal: AbortSignal): Pr
       return { ok: true, text: text.trim(), sources: pages.map((s) => ({ title: s.title.slice(0, 160), url: s.url })) };
     }
     const p = brainPrompt(req);
+    if (req.kind === "next") {
+      const options = { abortSignal: signal, budgetMs, maxTokens: 1600 };
+      const decision = parseDecision(req.image ? await visionLook(req.image, p.system, p.user, options) : await operatorLLM("plan", p.system, p.user, options));
+      return decision ? { ok: true, text: decision.status === "act" ? "Next action batch" : decision.status === "done" ? decision.proof : decision.status === "think" ? "Delegated thinking" : decision.reason, decision } : { ok: false, error: "The task planner returned an invalid decision. No actions were executed." };
+    }
     if (req.kind === "plan") {
       const steps = planSteps(await operatorLLM("plan", p.system, p.user, { abortSignal: signal, budgetMs, maxTokens: 1100 }));
       if (!steps.length) return { ok: false, error: "No plan came back. Work it out one step at a time from the screen." };

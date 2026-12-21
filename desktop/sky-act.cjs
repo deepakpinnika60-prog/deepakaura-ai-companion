@@ -1,10 +1,10 @@
 // What the Shadow bar may ask this laptop to do. Whatever the page sends is rebuilt from scratch:
 // a known kind of action, positions as 0-1 of the main screen, short text, a normal web address.
 const { canonKeys } = require("./sky-keys.cjs");
-const TYPES = ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "open_url", "open_app", "look", "read", "wait", "files", "run", "clip", "window"];
+const TYPES = ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "stroke", "open_url", "open_app", "look", "read", "wait", "files", "run", "clip", "window"];
 // The laptop's own tools and the jobs each one does. src/lib/skycloud/skyProtocol.ts keeps the same lists.
 const OPS = {
-  files: ["list", "find", "read", "write", "append", "mkdir", "move", "copy", "delete", "zip", "unzip", "info"],
+  files: ["list", "find", "read", "write", "append", "mkdir", "move", "copy", "delete", "zip", "unzip", "info", "organize"],
   run: ["run", "start", "output", "stop"],
   clip: ["read", "write"],
   window: ["list", "focus", "left", "right", "maximize", "minimize", "restore", "close", "desktop"],
@@ -17,7 +17,7 @@ const RUIN = /\bformat(\.com)?\s+[a-z]:|\b(diskpart|bcdedit|vssadmin|mkfs\w*|fdi
 const ruinous = (cmd) => RUIN.test(String(cmd).replace(/\^(.)/g, "$1"));
 // Links that only ever open an app at a place: a chat, a new email, a settings page. Never a file or a command.
 const APP_LINK = /^(mailto|tel|sms|whatsapp|tg|msteams|zoommtg|spotify|bingmaps|ms-settings|ms-clock|ms-photos|ms-calculator|onenote):[^\s"<>|\u0000-\u001f]{1,580}$/i;
-const POINTER = ["click", "double_click", "right_click", "drag"];
+const POINTER = ["click", "double_click", "right_click", "drag", "stroke"];
 // What the model said a step is: the app's own rules (sky-policy.cjs) can only be made stricter by it.
 const RISKS = ["delete", "pay", "install", "account", "credential", "send", "submit"];
 const frac = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1 ? v : undefined);
@@ -33,6 +33,10 @@ function cleanAction(raw) {
   if (!TYPES.includes(o.type)) return null;
   const a = { type: o.type };
   for (const k of ["nx", "ny", "nx2", "ny2"]) { const v = frac(o[k]); if (v !== undefined) a[k] = v; }
+  if (a.type === "stroke") {
+    if (!Array.isArray(o.points) || o.points.length < 4 || o.points.length > 320 || o.points.length % 2 || o.points.some((v) => frac(v) === undefined)) return null;
+    a.points = [...o.points]; a.nx = a.points[0]; a.ny = a.points[1];
+  }
   if (POINTER.includes(a.type) && (a.nx === undefined || a.ny === undefined)) return null;
   if (a.type === "drag" && (a.nx2 === undefined || a.ny2 === undefined)) return null;
   // The name of the thing being clicked: the helper uses it to land on that control exactly.
@@ -69,7 +73,7 @@ function cleanAction(raw) {
     a.path = path;
     if (a.op === "write" || a.op === "append") { if (typeof o.text !== "string") return null; a.text = str(o.text, TEXT_MAX); }
     if (a.op === "move" || a.op === "copy" || a.op === "zip") { if (!to) return null; a.to = to; }
-    if (a.op === "unzip" && to) a.to = to;
+    if ((a.op === "unzip" || a.op === "organize") && to) a.to = to;
   }
   if (a.type === "run") {
     if (a.op === "run" || a.op === "start") {
@@ -96,7 +100,7 @@ function hits(a, rect, screen) {
     const x = screen.x + nx * screen.width, y = screen.y + ny * screen.height;
     return x >= rect.x - 4 && x <= rect.x + rect.width + 4 && y >= rect.y - 4 && y <= rect.y + rect.height + 4;
   };
-  return inside(a.nx, a.ny) || inside(a.nx2, a.ny2);
+  return inside(a.nx, a.ny) || inside(a.nx2, a.ny2) || (a.points || []).some((_, i) => i % 2 === 0 && inside(a.points[i], a.points[i + 1]));
 }
 
 module.exports = { cleanAction, pressesEsc, hits, ruinous, notches, OPS, TYPES };

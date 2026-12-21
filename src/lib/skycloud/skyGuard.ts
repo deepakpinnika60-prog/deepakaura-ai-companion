@@ -170,11 +170,13 @@ export function isRisky(a: SkyAction): boolean {
 /** Identity of an action for loop detection: same kind, same place (2% cells), same payload. */
 export function actionKey(a: SkyAction): string {
   const cell = (v: number | undefined) => (v === undefined ? "-" : Math.round(v * 50));
-  return [a.action, cell(a.x), cell(a.y), (a.text ?? "").slice(0, 400), a.keys ?? "", a.url ?? "", a.app ?? "", a.op ?? "", a.path ?? "", a.to ?? "", a.cmd ?? ""].join("|");
+  const key = [a.action, cell(a.x), cell(a.y), (a.text ?? "").slice(0, 400), a.keys ?? "", a.url ?? "", a.app ?? "", a.op ?? "", a.path ?? "", a.to ?? "", a.cmd ?? ""].join("|");
+  return a.points ? `${key}|${a.points.join(",")}` : key;
 }
 
 function invalid(a: SkyAction): string | null {
   if (isPointerAction(a.action) && (a.x === undefined || a.y === undefined)) return "That action needs a place: the number of a control from the newest controls list in mark, or x and y for something that is not in the list.";
+  if (a.action === "stroke" && (!a.points || a.points.length < 4 || a.points.length > 320 || a.points.length % 2 || a.points.some((n) => !Number.isFinite(n) || n < 0 || n > 1))) return "A stroke needs 2 to 160 valid screen points.";
   if (a.action === "drag" && (a.x2 === undefined || a.y2 === undefined)) return "A drag needs a start and an end.";
   if (a.action === "type" && !a.text) return "There is no text to type.";
   if (a.action === "key" && !a.keys) return "There is no key to press.";
@@ -189,7 +191,7 @@ function invalid(a: SkyAction): string | null {
     if (bad) return bad;
     if ((op === "write" || op === "append") && a.text === undefined) return "There is nothing to write: give text, or from with a draft's name.";
     if (op === "move" || op === "copy" || op === "zip") return pathProblem(a.to);
-    if (op === "unzip" && a.to) return pathProblem(a.to);
+    if ((op === "unzip" || op === "organize") && a.to) return pathProblem(a.to);
   }
   if (a.action === "run") {
     if (!a.op) return "run does op run, start, output or stop.";

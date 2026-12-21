@@ -1,4 +1,10 @@
 # Current completion tasks
+## Shadow integrated execution upgrade (21 Dec)
+- [x] Native multi-point drawing, 2–160 points in one helper call; button released in finally; malformed/out-of-screen paths refused and desktop-version gated.
+- [x] Bulk top-level file organization preview/apply; links/hidden/private files excluded; exclusive no-overwrite move, destination verification and cross-drive content digest. Real filesystem fixtures passed.
+- [x] Independent 12-round task delegation with current Gemini visual decisions/native file results; code/writing/research remain dedicated think/drafts; shared gates, no policy bypass, Stop/Pause/new-instruction invalidation. Hook and engine tests passed.
+- [x] Reduced fixed post-action/typing/drag waits with read-back and strict aiming retained. Full suite 1574 passed / 5 skipped; final changed-area suite 328 passed / 3 skipped; build OK. Chromium checked Shadow hydration/demo and unsigned planner 401. Native drawing scripts exercised with PowerShell stand-in; Windows/Mono aiming skipped (neither runtime installed). Windows selftest now includes real canvas pixels and organization; failures block installer release.
+- [ ] Real Windows/provider validation requires external Windows runtime; no universal-perfection claim.
 ## Shadow visual experience (21 Dec, second design)
 - [x] New centered cinematic composition, CSS energy core with orbiting light, layered perspective demo, illustrated feature grid and final download section. No generated images or paid provider calls.
 - [x] Existing account/desktop controls and direct installer destination preserved. Global pause, separate demo pause, manual step autoplay stop, hidden-tab pause and reduced-motion support.

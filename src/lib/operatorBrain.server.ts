@@ -193,21 +193,22 @@ const VISION_MODELS = ["gemini-3.5-flash", "gemini-3-flash-preview", "gemini-fla
  * AURA's eyes: one screenshot + question → what is on screen and exactly where to press.
  * Shares the cooldown memory with the text ladder. Throws when every vision model is busy.
  */
-export async function visionLook(shot: string, system: string, user: string): Promise<string> {
+export async function visionLook(shot: string, system: string, user: string, opts: BrainOptions = {}): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("no vision key");
   const url = shot.startsWith("data:") ? shot : `data:image/jpeg;base64,${shot}`;
   for (const model of VISION_MODELS) {
+    if (opts.abortSignal?.aborted) throw new Error("vision cancelled");
     const id = `vision/${model}`;
     if ((coolUntil.get(id) ?? 0) > Date.now()) continue;
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 25_000);
     try {
       const res = await fetch(GEMINI, {
-        method: "POST", signal: ctl.signal,
+        method: "POST", signal: opts.abortSignal ? AbortSignal.any([ctl.signal, opts.abortSignal]) : ctl.signal,
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
         body: JSON.stringify({
-          model, max_tokens: 700, reasoning_effort: "low",
+          model, max_tokens: opts.maxTokens ?? 700, reasoning_effort: "low",
           messages: [{ role: "system", content: system }, { role: "user", content: [{ type: "text", text: user }, { type: "image_url", image_url: { url } }] }],
         }),
       });
@@ -221,6 +222,7 @@ export async function visionLook(shot: string, system: string, user: string): Pr
       const out = stripThinking(String(p.choices?.[0]?.message?.content ?? ""));
       if (out) { coolUntil.delete(id); return out; }
     } catch (error) {
+      if (opts.abortSignal?.aborted) throw new Error("vision cancelled");
       if (error instanceof InferenceContractError && (error.code === "refusal" || error.code === "truncated")) throw error;
       coolUntil.set(id, Date.now() + 20_000);
     } finally {

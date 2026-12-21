@@ -1,7 +1,7 @@
 {
   "name": "aura-desktop",
   "productName": "AURA",
-  "version": "2.13.0",
+  "version": "2.14.0",
   "description": "AURA Desktop — AI assistant that chats, and Shadow, the co-pilot that sees your screen and works on it with you",
   "author": "Deepak",
   "main": "main.cjs",

@@ -12,7 +12,7 @@ type AgentSpec = { label: string; does: string; acts: readonly SkyActionName[]; 
 export const SKY_AGENTS = {
   coordinator: { label: "Coordinator", does: "Holds the task, hands each step to the right agent and puts the results together.", acts: [], thinks: [] },
   planner: { label: "Planner", does: "Works out the steps before a big job, and again when the plan stops fitting.", acts: [], thinks: ["plan"] },
-  computer: { label: "Computer", does: "Uses the pointer, keyboard and windows of the computer in use.", acts: ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "open_app", "look", "read", "wait", "zoom", "clip", "window"], thinks: [] },
+  computer: { label: "Computer", does: "Uses the pointer, keyboard and windows of the computer in use.", acts: ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "stroke", "open_app", "look", "read", "wait", "zoom", "clip", "window"], thinks: [] },
   browser: { label: "Browser", does: "Opens web addresses and app links.", acts: ["open_url"], thinks: [] },
   coder: { label: "Coder", does: "Writes whole files of code, runs commands and reads what they print.", acts: ["run"], thinks: ["code"] },
   researcher: { label: "Researcher", does: "Searches the web and answers from the pages it found.", acts: [], thinks: ["research"] },

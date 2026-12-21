@@ -18,6 +18,7 @@ import { describeControl, describeFound, findControl } from "./skyFind";
 import { SkyMarks } from "./skyMarks";
 import { isStop } from "./skyStop";
 import { describeAction, describeThink, isAimed, isPointerAction, isSkyTool, onlyLooks, parsePlan, parseMark, parseNote, parseThink, skyContinue, skyNote, skyOutcome, SKY_SPEEDS, type SkyAction, type SkyMark, type SkyNote, type SkySpeed } from "./skyProtocol";
+import { executeTask, wireAction } from "./skyExecutor";
 import { runPlan, shorten, SkyDrafts, SkyTask, SKY_TASK } from "./skyTask";
 
 export type SkyConn = "off" | "connecting" | "on";
@@ -78,6 +79,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
   const saveTimer = useRef(0);
   /** The controls on the screen after the last step, to compare the next one against. */
   const controls = useRef<string | undefined>(undefined);
+  const executing = useRef(false);
   const thinking = useRef<AbortController | null>(null);
   /** The numbers the controls on the screen go by, and the list as the model last saw it. */
   const numbered = useRef(new SkyMarks());
@@ -336,7 +338,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       if (listed) listNow.current = listed;
       if (pointer) {
         // The click may have landed on the named control rather than the rough spot: the pointer is drawn where it really was.
-        if (step.at && a.action !== "drag") ink.current.cursor = { x: step.at.x, y: step.at.y, ms: 80, label: text };
+        if (step.at && a.action !== "drag" && a.action !== "stroke") ink.current.cursor = { x: step.at.x, y: step.at.y, ms: 80, label: text };
         ink.current.click++;
         paint();
       }
@@ -383,7 +385,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       t.outcome(false);
       const reason = e instanceof Error ? e.message.slice(0, 260) : "The laptop did not answer.";
       closed("failed", reason);
-      return { response: { result: "failed", reason, retryable: !(e instanceof SkyBlocked) } };
+      return { response: { result: "failed", reason, retryable: !(e instanceof SkyBlocked || e instanceof SkyLinkLost) } };
     } finally {
       release?.();
       flying.current = Math.max(0, flying.current - 1);
@@ -482,7 +484,51 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     }
   }, []);
 
-  const onTool = useCallback(async (name: string, args: Record<string, unknown>): Promise<LiveToolResult> => {
+  const onTool = useCallback(async (name: string, args: Record<string, unknown>, internal = false): Promise<LiveToolResult> => {
+    if (executing.current && !internal) return { response: { result: "busy", reason: "The independent executor owns this task. Wait for its result; Stop and Pause remain available." } };
+    if (name === "execute") {
+      const goal = typeof args["goal"] === "string" ? args["goal"].trim().slice(0, 2000) : "";
+      if (!goal || !live.current.canAct) return { response: { result: "refused", reason: "A complete goal and an account permitted to act are required." } };
+      const gen = generation.current;
+      executing.current = true;
+      task.current.heard(goal); task.current.hold();
+      window.clearTimeout(taskTimer.current);
+      setWorking(true); setDoing("Working through your task");
+      try {
+        const observed = await toolRef.current("act", { action: "look", target: "current window", risk: "none" }, true);
+        if (observed.response["result"] !== "done") { if (gen === generation.current) endTask("interrupted", { summary: String(observed.response["reason"] ?? "The current screen could not be read.") }); return observed; }
+        const r = await executeTask({
+          current: () => gen === generation.current && !coord.current.paused,
+          decide: async (note) => {
+            if (++thinks.current > SKY_BRAIN.perTask) return { ok: false, error: "This task reached its thinking budget. No additional provider call was made." };
+            const ctl = new AbortController(); thinking.current = ctl;
+            try {
+              const frame = coord.current.ledger.last()?.agent === "files" ? null : feed.current?.grab(true);
+              const res = await fetch("/api/sky-brain", {
+                method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+                signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(SKY_BRAIN.budget.next + 5000)]),
+                body: JSON.stringify({ kind: "next", ask: goal, screen: listNow.current || lastSeen.current, note, ...(frame?.jpeg ? { image: frame.jpeg } : {}) }),
+              });
+              return (await res.json()) as SkyBrainReply;
+            } catch { return { ok: false, error: "The task planner could not be reached. The task was not reported as done." }; }
+            finally { if (thinking.current === ctl) thinking.current = null; }
+          },
+          act: async (actions) => {
+            const first = actions[0];
+            if (!first) return { response: { result: "failed", retryable: false } };
+            return toolRef.current("act", { ...wireAction(first), then: actions.slice(1).map(wireAction) }, true);
+          },
+          think: (request) => toolRef.current("think", { ...request }, true),
+          finish: (proof) => toolRef.current("finish", { outcome: "done", proof, summary: proof }, true),
+        });
+        if (gen === generation.current && r.response["result"] !== "ended") {
+          const reason = String(r.response["reason"] ?? "The task stopped before completion.");
+          endTask(r.response["result"] === "need_user" ? "need_user" : "interrupted", { summary: reason });
+          setReply(reason);
+        }
+        return r;
+      } finally { executing.current = false; task.current.release(); if (!task.current.active) { setWorking(false); setDoing(""); } }
+    }
     task.current.activity();
     if (name === "think") return think(args);
     if (name === "finish") {
@@ -537,7 +583,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       const recover = async (a: SkyAction, r: LiveToolResult): Promise<LiveToolResult> => {
         if (r.response["retryable"] === true) {
           task.current.attempted(describeAction(a), String(r.response["reason"] ?? r.response["detail"] ?? "failed"), false);
-          if (gen === generation.current && task.current.shouldReplan(lastSeen.current || listNow.current)) {
+          if (!executing.current && gen === generation.current && task.current.shouldReplan(lastSeen.current || listNow.current)) {
             // Observe again before replanning; never retry an action or bypass an approval automatically.
             const looked = await act({ action: "look", target: "", risk: "none" });
             if (gen !== generation.current) return { response: { result: "cancelled" } };
@@ -574,7 +620,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
         }
         // Described, not numbered: the app looks the thing up in the whole list and counts places itself.
         const said = step.target.trim();
-        const pointer = isPointerAction(step.action) && step.action !== "drag";
+        const pointer = isPointerAction(step.action) && step.action !== "drag" && step.action !== "stroke";
         if (!said || !(pointer || step.action === "type" || step.action === "scroll") || !numbered.current.size) { plan.push(step); continue; }
         const spot = step.x !== undefined && step.y !== undefined ? { x: step.x, y: step.y } : undefined;
         const hit = findControl(said, numbered.current.all(), { ...(spot ? { near: spot } : {}), ...(step.action === "type" ? { kinds: ["box"] } : {}), ...(step.by ? { by: step.by } : {}) });
@@ -668,6 +714,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       onUserText: (t, fresh) => {
         // "Stop" said aloud stops the work here and now, without waiting for the model to hear it and decide. It is
         // acted on only when nothing more follows it: "stop the music" is a request, not a stop.
+        if (fresh && executing.current && t.trim()) { cancelPending(); endTask("stopped", { summary: "Replaced by a new spoken instruction." }); }
         lastHeard.current = t;
         window.clearTimeout(stopTimer.current);
         if ((task.current.active || flying.current > 0) && isStop(t)) stopTimer.current = window.setTimeout(() => { if ((task.current.active || flying.current > 0) && isStop(lastHeard.current)) stopRef.current(); }, 600);
@@ -687,7 +734,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     s.setSpeaker(withMic);
     setVoice(withMic);
     void s.start({ mic: withMic });
-  }, [closeRecord, ensureCompanion, watch]);
+  }, [cancelPending, closeRecord, endTask, ensureCompanion, watch]);
 
   /** The microphone / waveform button: start talking, or end the voice connection and keep typing. Resolves to whether voice is on. */
   const toggleVoice = useCallback(async (): Promise<boolean> => {

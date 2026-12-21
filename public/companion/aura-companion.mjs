@@ -3,7 +3,7 @@
 // Runs only on 127.0.0.1, requires a pairing token, logs every action locally.
 import http from "node:http";
 import { execFile, spawn } from "node:child_process";
-import { promises as fs, existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import { promises as fs, existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, createReadStream } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -685,6 +685,54 @@ async function findFiles(want, roots) {
   return `${rows.length} found, newest first${rows.length > 40 ? " (the first 40)" : ""}:\n` + rows.slice(0, 40).map((r) => `${r.full}  ${r.dir ? "[folder]" : size(r.st.size)}  ${when(r.st.mtime)}`).join("\n");
 }
 
+/** Top-level organization only: links, hidden/private files and folders never enter the plan. */
+async function fileDigest(file) {
+  const hash = crypto.createHash("sha256");
+  for await (const chunk of createReadStream(file)) hash.update(chunk);
+  return hash.digest("hex");
+}
+async function organizeFiles(source, destination) {
+  const src = await fs.realpath(source);
+  if (offLimits(src)) throw new Error(offLimits(src));
+  const entries = await fs.readdir(src, { withFileTypes: true });
+  if (entries.length > 2000) throw new Error("This folder has more than 2000 entries. Choose a smaller folder; nothing was moved.");
+  const groups = { Images: /^(png|jpe?g|gif|webp|svg|bmp|heic|tiff?)$/i, Documents: /^(pdf|docx?|odt|rtf|txt|md)$/i, Spreadsheets: /^(xlsx?|csv|ods)$/i, Presentations: /^(pptx?|odp)$/i, Audio: /^(mp3|wav|m4a|flac|ogg)$/i, Video: /^(mp4|mov|mkv|avi|webm)$/i, Archives: /^(zip|7z|rar|tar|gz)$/i, Code: /^(js|ts|jsx|tsx|py|java|c|cpp|h|cs|html|css|json|sql|rs|go)$/i };
+  const plan = entries.filter((e) => e.isFile() && !e.name.startsWith(".") && !offLimits(path.join(src, e.name))).map((e) => {
+    const ext = path.extname(e.name).slice(1).toLowerCase();
+    const group = Object.entries(groups).find(([, rule]) => rule.test(ext))?.[0] || (ext && /^[a-z0-9]{1,16}$/.test(ext) ? ext.toUpperCase() + " Files" : "Other");
+    return { name: e.name, group };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+  if (!destination) return `organization preview: ${plan.length} eligible files; folders, hidden/private files and links excluded. Set to to the source folder or another destination to apply.\n` + plan.map((e) => `${e.name} -> ${e.group}/${e.name}`).join("\n");
+  await fs.mkdir(destination, { recursive: true });
+  const dest = await fs.realpath(destination);
+  if (offLimits(dest)) throw new Error(offLimits(dest));
+  if (path.parse(dest).root === dest) throw new Error("Choose a user folder, not a drive root.");
+  const rows = []; let moved = 0, skipped = 0, failed = 0;
+  for (const e of plan) {
+    const from = path.join(src, e.name), dir = path.join(dest, e.group), to = path.join(dir, e.name);
+    try {
+      const before = await fs.lstat(from);
+      if (!before.isFile() || before.isSymbolicLink() || offLimits(await fs.realpath(from))) { skipped++; rows.push(`skipped: ${e.name} changed or is private`); continue; }
+      await fs.mkdir(dir, { recursive: true });
+      if (await fs.realpath(dir) !== dir || offLimits(dir)) { skipped++; rows.push(`skipped: ${e.name}; destination is redirected`); continue; }
+      if (await fs.lstat(to).then(() => true, () => false)) { skipped++; rows.push(`skipped: ${e.name}; destination exists, no overwrite`); continue; }
+      // Exclusive hard-link/copy prevents a race from overwriting a file created after the check.
+      let copied = false;
+      try { await fs.link(from, to); } catch (err) {
+        if (!["EXDEV", "EPERM", "ENOTSUP", "EACCES"].includes(err.code)) throw err;
+        await fs.copyFile(from, to, 1); copied = true;
+      }
+      if (copied && (await fileDigest(from)) !== (await fileDigest(to))) throw new Error("copy content check failed; source retained");
+      const after = await fs.stat(to), unchanged = await fs.lstat(from);
+      if (after.size !== before.size || unchanged.size !== before.size || unchanged.mtimeMs !== before.mtimeMs) throw new Error("source changed during move; both copies retained");
+      await fs.unlink(from);
+      if (await fs.lstat(from).then(() => true, () => false)) throw new Error("source remains");
+      moved++; rows.push(`verified: ${e.name} -> ${to} (${after.size} bytes)`);
+    } catch (err) { failed++; rows.push(`failed: ${e.name}: ${String(err.message).slice(0, 160)}`); }
+  }
+  return `organization ${failed || skipped ? "incomplete" : "verified"}: ${moved} moved, ${skipped} skipped, ${failed} failed. No file overwritten.\n` + rows.join("\n");
+}
+
 async function files(a) {
   const op = a.op;
   if (op === "find") {
@@ -693,6 +741,7 @@ async function files(a) {
     return findFiles(a.text, [...new Set(roots)]);
   }
   const p = await place(a.path), st = await exists(p);
+  if (op === "organize") { if (!st?.isDirectory()) throw new Error("Organization requires an existing folder."); return organizeFiles(p, a.to ? await place(a.to) : null); }
   const missing = () => new Error(`There is nothing at ${p}. Use files find or files list to get the right name.`);
   switch (op) {
     case "list": {
@@ -933,7 +982,7 @@ async function act(a) {
       const text = String(a.text ?? ""), want = String(a.target ?? "").slice(0, 160);
       const spot = frac(a.nx) !== null && frac(a.ny) !== null, strict = spot && a.strict === true && !!want;
       const focus = spot
-        ? `$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};${strict ? "if($t[2] -eq 'miss' -or $t[2] -eq 'else'){throw ('SKY-GONE'+[char]9+$t[3]+[char]9+$t[4])};" : ""}[W]::Glide([int]$t[0],[int]$t[1],${glide});Start-Sleep -m 20;[W]::Press(2,4,1);Start-Sleep -m 110;`
+        ? `$t=if($global:skyU -eq 'ok'){[U]::Aim(${frac(a.nx)},${frac(a.ny)},${q(want)},${own})}else{[W]::At(${frac(a.nx)},${frac(a.ny)})};${strict ? "if($t[2] -eq 'miss' -or $t[2] -eq 'else'){throw ('SKY-GONE'+[char]9+$t[3]+[char]9+$t[4])};" : ""}[W]::Glide([int]$t[0],[int]$t[1],${glide});Start-Sleep -m 20;[W]::Press(2,4,1);Start-Sleep -m 40;`
         : `[W]::Away(${own});`;
       const field = "$(if($global:skyU -eq 'ok'){[U]::Field()}else{@('unknown','','?')})";
       // Select what the box holds so the paste replaces it. Not when the keyboard is plainly somewhere that is no text box.
@@ -944,12 +993,12 @@ async function act(a) {
       // clipboard held before is put back afterwards. If Windows takes no typed character at all, it is pasted too.
       const paste = `try{$old=Get-Clipboard -Raw}catch{};Set-Clipboard -Value ${q(text)};Start-Sleep -m 40;[W]::Tap([int[]]@(17),86,1);$put=$true;`;
       const line = text.length <= 120 && !/[\r\n]/.test(text);
-      const gap = glide <= 60 ? 4 : 15;
+      const gap = glide <= 60 ? 1 : 15;
       const write = line ? `$n=[W]::Text(${q(text)},${gap});if($n -lt 0){${paste}}elseif($n -lt ${text.length}){throw ('SKY-CUT'+[char]9+$n)};` : paste;
       const restore = "if($put -and $old){Start-Sleep -m 350;try{Set-Clipboard -Value $old}catch{}};";
       let out;
       try {
-        out = await hands(`$old=$null;$put=$false;${focus}$f=${field};if($f[0] -eq 'secret'){throw 'SKY-SECRET'};${clear}${write}Start-Sleep -m 110;$g=${field};${then}$r=(@($g)+[W]::Title()) -join [char]9;${restore}$r`);
+        out = await hands(`$old=$null;$put=$false;${focus}$f=${field};if($f[0] -eq 'secret'){throw 'SKY-SECRET'};${clear}${write}Start-Sleep -m 40;$g=${field};${then}$r=(@($g)+[W]::Title()) -join [char]9;${restore}$r`);
       } catch (e) {
         const cut = /SKY-CUT\s*(\d+)/.exec(e.message);
         if (cut) throw new Error(`Typing stopped after ${cut[1]} of ${text.length} characters: another window came to the front or a key was being held. Look at the box before going on; to start over, type again with clear true.`);
@@ -961,13 +1010,22 @@ async function act(a) {
     }
     case "key": return front(`pressed ${a.keys}`, await hands(`[W]::Away(${own});${pressKeys(String(a.keys ?? ""))}Start-Sleep -m 60;[W]::Title()`));
     case "move": await ps(here); return "moved";
+    case "stroke": {
+      if (a.direct !== true || !Array.isArray(a.points) || a.points.length < 4 || a.points.length > 320 || a.points.length % 2 || a.points.some((v) => frac(v) === null)) throw new Error("Invalid drawing path; nothing was pressed.");
+      const pts = a.points;
+      const moves = [];
+      for (let i = 2; i < pts.length; i += 2) moves.push(`[W]::GlideTo(${pts[i]},${pts[i + 1]},20);`);
+      // One native call, not a network call per point. Always release the button, including failure.
+      await hands(`[W]::Away(${own});[W]::GlideTo(${pts[0]},${pts[1]},${glide});$dn=$false;try{[W]::Hold(2);$dn=$true;${moves.join("")}}finally{if($dn){[W]::Hold(4)}}`);
+      return "stroke executed; inspect the canvas and save it before claiming the drawing is finished";
+    }
     case "drag": {
       const X2 = Math.round((a.x2 ?? 0) * scale), Y2 = Math.round((a.y2 ?? 0) * scale);
       // Dragging is a held press that travels: both ends are reached by moving, never by jumping.
       const to = frac(a.nx2) !== null && frac(a.ny2) !== null ? `[W]::GlideTo(${frac(a.nx2)},${frac(a.ny2)},${Math.max(glide, 220)})` : at(a.nx2, a.ny2, X2, Y2);
       const from = frac(a.nx) !== null && frac(a.ny) !== null ? `[W]::GlideTo(${frac(a.nx)},${frac(a.ny)},${glide})` : here;
       // The button never stays down: if anything goes wrong on the way, it is let go.
-      await hands(`$dn=$false;try{${from};Start-Sleep -m 80;[W]::Hold(2);$dn=$true;Start-Sleep -m 140;${to};Start-Sleep -m 180;[W]::Hold(4);$dn=$false}finally{if($dn){[W]::Hold(4)}}`);
+      await hands(`$dn=$false;try{${from};Start-Sleep -m 20;[W]::Hold(2);$dn=$true;Start-Sleep -m 30;${to};Start-Sleep -m 30;[W]::Hold(4);$dn=$false}finally{if($dn){[W]::Hold(4)}}`);
       return "dragged";
     }
     case "scroll": {

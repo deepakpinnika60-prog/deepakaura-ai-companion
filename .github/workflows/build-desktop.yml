@@ -29,15 +29,13 @@ jobs:
         run: cp ../public/companion/aura-companion.mjs .
       - run: npm install --no-audit --no-fund
       # Really clicks, opens Notepad and types on the build machine. Its report is published next to the
-      # installer; a failure here does not hold the installer back.
+      # installer; Windows checks must pass before its installer is released.
       - name: Check that the helper can click and type
         if: runner.os == 'Windows'
-        continue-on-error: true
         run: node selftest.mjs
       # The helper's own aiming and listing code against a made-up window, compiled with the compiler laptops use.
       - name: Check how clicks are aimed
         if: runner.os == 'Windows'
-        continue-on-error: true
         run: node aimtest.mjs
       - run: npm run dist
         env:

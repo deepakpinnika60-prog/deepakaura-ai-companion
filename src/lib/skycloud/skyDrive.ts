@@ -96,7 +96,7 @@ export type SkyStep = { detail: string; at?: { x: number; y: number }; seen?: st
 export function deskAction(a: SkyAction, o: { glide?: number | undefined; aimed?: boolean } = {}): SkyDeskAction {
   const aimed = o.aimed ?? isAimed(a);
   return {
-    type: a.action, ms: 900, ...(a.target && aimed ? { target: a.target } : {}),
+    type: a.action, ms: 900, ...(a.points ? { points: a.points } : {}), ...(a.target && aimed ? { target: a.target } : {}),
     // The real pointer travels to the spot in this time, alongside Shadow's own.
     ...(o.glide && aimed ? { glide: o.glide } : {}), ...(a.clear ? { clear: true } : {}), ...(a.strict && aimed && a.target ? { strict: true } : {}),
     ...(a.x !== undefined && (aimed || a.action !== "type") ? { nx: a.x } : {}), ...(a.y !== undefined && (aimed || a.action !== "type") ? { ny: a.y } : {}),
@@ -115,6 +115,7 @@ export async function runStep(asked: SkyAction, c: SkyCompanion, glide?: number)
     const act = skyDesktop()?.act;
     if (!act) throw new SkyLinkLost("The laptop's controls are not available.");
     // An app from before typing-in-place: the box is clicked as a step of its own, and what it cannot do is said plainly.
+    if ((a.action === "stroke" || (a.action === "files" && a.op === "organize")) && (c.version ?? 0) < 14) throw new Error("Drawing paths and bulk organization require desktop version 14. No action was done.");
     const old = (c.version ?? SKY_APP_TYPES_IN_PLACE) < SKY_APP_TYPES_IN_PLACE;
     if (old && a.action === "read") throw new Error("Reading a window's words needs the newer AURA app. Go by the newest frame and the controls list.");
     if (old && a.action === "open_url" && linkKind(a.url) === "app") throw new Error("App links need the newer AURA app. Open the app by name with open_app instead.");
@@ -143,6 +144,7 @@ export async function runStep(asked: SkyAction, c: SkyCompanion, glide?: number)
     if (r.error === "helper" || r.error === "timeout") throw new SkyLinkLost("The laptop's controls stopped answering. Check the screen, then try once more.");
     throw new Error(r.error === "invalid" ? "That action was not understood." : String(r.error ?? "The step failed.").slice(0, 300));
   }
+  if (a.action === "stroke") throw new Error("Drawing paths require the current desktop app.");
   if (a.action === "look" || a.action === "read") return { detail: "" };
   if (isSkyTool(a.action)) throw new Error(`Working on files, running commands, the clipboard and arranging windows ${NEEDS_NEWER}`);
   const px = (v: number | undefined, size: number) => (v === undefined ? undefined : Math.round(v * size));
