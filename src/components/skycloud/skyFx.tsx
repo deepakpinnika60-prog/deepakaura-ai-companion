@@ -1,4 +1,4 @@
-/** Motion pieces shared by the Sky Cloud page and the download page: the moving light behind the top of the page, reveal on scroll, a light that follows the mouse over a card, and Sky Cloud's pointer. */
+/** Motion pieces shared by the Shadow page and the download page: the moving light behind the top of the page, reveal on scroll, a light that follows the mouse over a card, and Shadow's pointer. */
 import { Fragment, useEffect, useId, useRef, type CSSProperties, type PointerEvent } from "react";
 
 const RIBBONS = [
@@ -89,7 +89,7 @@ export function Words({ text, from = 0, className }: { text: string; from?: numb
   );
 }
 
-/** Sky Cloud's own pointer, the same shape it has on the real screen: a soft rounded arrowhead on a small cloud of orange light. */
+/** Shadow's own pointer, the same shape it has on the real screen: a soft rounded arrowhead on a small cloud of orange light. */
 export function SkyPointer() {
   const id = useId();
   return (

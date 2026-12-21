@@ -44,13 +44,13 @@ export const Route = createFileRoute("/api/live-token")({
         const paid = role.data === true || !!subscription.data || (plan.data && plan.data.plan !== "free" && (!plan.data.expires_at || Date.parse(plan.data.expires_at) > Date.now()));
         const tier = paid ? "ultra" : "lite";
         const sky = body.surface === "skycloud";
-        // Sky Cloud: everyone may be guided; only AURA Ultra (or an admin) gets the tool that acts on the laptop.
+        // Shadow: everyone may be guided; only AURA Ultra (or an admin) gets the tool that acts on the laptop.
         const drive = sky && !!paid;
         if (!existing && role.data !== true) {
           const { getAppSettings } = await import("@/lib/appSettings.server");
           const settings = await getAppSettings();
           if (!settings.live_enabled) return Response.json({ error: "LIVE_DISABLED", message: "AURA Live is paused for maintenance right now. Please continue in chat." }, { status: 503 });
-          if (sky && !settings.skycloud_enabled) return Response.json({ error: "LIVE_DISABLED", message: "Sky Cloud is paused by the owner right now. Please try again later." }, { status: 503 });
+          if (sky && !settings.skycloud_enabled) return Response.json({ error: "LIVE_DISABLED", message: "Shadow is paused by the owner right now. Please try again later." }, { status: 503 });
         }
         let receipt: LiveReceipt = existing ?? { id: crypto.randomUUID(), owner: user.userId, expires: Date.now() + LIVE_RECOVERY.sessionMs, tier, slot: "", failed: [], reconnects: 0 };
         if (existing && existing.tier !== tier) return Response.json({ error: "LIVE_SESSION_EXPIRED", message: "Your Live access changed. Start a new conversation." }, { status: 409 });

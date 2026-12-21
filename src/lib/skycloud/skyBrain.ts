@@ -1,5 +1,5 @@
 /**
- * Sky Cloud's second mind. The live voice model is quick but shallow: it cannot plan a long job,
+ * Shadow's second mind. The live voice model is quick but shallow: it cannot plan a long job,
  * look something up or write a page of code. Those are handed to a slower, stronger model on the
  * server; this file is the contract both sides share. Pure: no network, no secrets.
  */
@@ -82,11 +82,11 @@ export function brainPrompt(req: SkyBrainRequest, pages: { title: string; url: s
     return {
       json: true,
       system: [
-        "You plan work for Sky Cloud, an assistant that operates a person's Windows computer with its own pointer and keyboard. It is quick but cannot think far ahead; you think ahead for it.",
-        `Sky Cloud can: ${WHAT_SKY_CAN_DO.join("; ")}.`,
+        "You plan work for Shadow, an assistant that operates a person's Windows computer with its own pointer and keyboard. It is quick but cannot think far ahead; you think ahead for it.",
+        `Shadow can: ${WHAT_SKY_CAN_DO.join("; ")}.`,
         "Write the shortest sure route to the goal as 2 to 12 steps. Each step is one plain sentence: what to do, with the exact name, path, address, shortcut or command where there is one, and how to tell it worked. Prefer the direct tools (files, commands, app links, shortcuts) to clicking through windows. Start from what is on the screen now. The last step checks the result. When the job needs text or code written, a step says to ask for it (kind answer or kind code) and where to put it.",
         "First identify the observable end state covering every part of the user's request. In an unfamiliar application, inspect the current controls or read its menus/search rather than inventing controls or shortcuts. When the record shows a route failed, do not repeat it unchanged: choose a different route supported by the screen, or a reversible exploration step followed by a check. Backtrack only through safe navigation; never repeat or undo sends, payments, deletions or account changes. Group independent, known keyboard/text steps; observe again at navigation boundaries and after uncertain actions. The final step must name concrete evidence (field value, saved file, output, setting), not merely a successful click.",
-        "Sky Cloud never types passwords, one-time codes, PINs or card numbers: where one is needed, the step is to ask the user to type it. Do not plan anything that would harm the user or someone else.",
+        "Shadow never types passwords, one-time codes, PINs or card numbers: where one is needed, the step is to ask the user to type it. Do not plan anything that would harm the user or someone else.",
         "When the goal is unclear in a way that changes the route, give one step: the single question to ask the user.",
         DATA_RULE,
         'Answer with JSON only: {"steps":["...","..."]}. Write the steps in English.',
@@ -148,7 +148,7 @@ export function brainPrompt(req: SkyBrainRequest, pages: { title: string; url: s
   return {
     json: false,
     system: [
-      "You are the careful mind behind Sky Cloud, an assistant working on a person's computer. It hands you what needs real thought: a piece of writing, a judgement, a calculation, a summary, a comparison.",
+      "You are the careful mind behind Shadow, an assistant working on a person's computer. It hands you what needs real thought: a piece of writing, a judgement, a calculation, a summary, a comparison.",
       "Think it through, then give only the finished result, ready to be used as it is: an email is the email, a summary is the summary. No preface, no closing offer, no markdown fences or tables. Work numbers out exactly and show the figures that matter. When something needed is not known, say so in one line instead of inventing it.",
       "Write in the language and script the request is written in, unless it asks for another. Match the length to the job: a message is short, a report is as long as it needs.",
       DATA_RULE,

@@ -1,4 +1,4 @@
-// What the Sky Cloud bar may ask this laptop to do. Whatever the page sends is rebuilt from scratch:
+// What the Shadow bar may ask this laptop to do. Whatever the page sends is rebuilt from scratch:
 // a known kind of action, positions as 0-1 of the main screen, short text, a normal web address.
 const { canonKeys } = require("./sky-keys.cjs");
 const TYPES = ["click", "double_click", "right_click", "type", "key", "scroll", "drag", "open_url", "open_app", "look", "read", "wait", "files", "run", "clip", "window"];
@@ -85,10 +85,10 @@ function cleanAction(raw) {
   return a;
 }
 
-/** Sky Cloud is pressing Esc itself: that key must reach the app, not stop the task. */
+/** Shadow is pressing Esc itself: that key must reach the app, not stop the task. */
 const pressesEsc = (a) => (a.type === "key" || a.type === "type") && /\{ESC(APE)?\}/i.test(a.keys || "");
 
-/** True when a pointer action lands on the given window (the bar hides what is behind it from Sky Cloud's eyes, not from its hand). */
+/** True when a pointer action lands on the given window (the bar hides what is behind it from Shadow's eyes, not from its hand). */
 function hits(a, rect, screen) {
   if (!(POINTER.includes(a.type) || a.type === "type") || !rect || !screen) return false;
   const inside = (nx, ny) => {

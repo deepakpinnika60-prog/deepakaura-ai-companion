@@ -2,7 +2,7 @@
 // (sender origin, shapes, limits), so a page that is not AURA gets nothing from these calls.
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("auraDesktop", {
-  version: 12,
+  version: 13,
   platform: process.platform,
   sky: {
     info: () => ipcRenderer.invoke("sky:info"),
@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld("auraDesktop", {
     // Shows the app's own approval card for one exact action; only a click on that card approves it.
     review: (action) => ipcRenderer.invoke("sky:review", action),
     cancelReview: () => ipcRenderer.send("sky:review-cancel"),
-    // The laptop's own record of what Sky Cloud did here.
+    // The laptop's own record of what Shadow did here.
     audit: () => ipcRenderer.invoke("sky:audit"),
     onEvent: (cb) => {
       const f = (_e, event) => cb(event);

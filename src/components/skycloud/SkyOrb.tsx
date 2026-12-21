@@ -1,5 +1,5 @@
 /**
- * Sky Cloud's orb: a small ball of moving light, painted on a canvas. It is the one face of Sky Cloud
+ * Shadow's orb: a small ball of moving light, painted on a canvas. It is the one face of Shadow
  * everywhere (dock, pages, demo) and shows what it is doing without a word: it breathes when idle,
  * grows spokes while it hears you, sends out rings while it speaks and spins arcs while it thinks or works.
  */

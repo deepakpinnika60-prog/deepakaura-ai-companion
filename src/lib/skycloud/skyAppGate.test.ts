@@ -66,7 +66,7 @@ process.on("message", (m) => {
 
 let dir = "", home = "";
 const realLoad = (Module as unknown as { _load: (...a: unknown[]) => unknown })._load;
-const bar = () => wins.find((w) => w.opts["title"] === "Sky Cloud")!;
+const bar = () => wins.find((w) => w.opts["title"] === "Shadow")!;
 const overlay = () => wins.find((w) => String((w.opts["webPreferences"] as { preload?: string } | undefined)?.preload ?? "").includes("overlay-preload"))!;
 const fromBar = () => ({ sender: bar().webContents, senderFrame: { url: `${SITE}/skycloud/bar` } });
 const fromPage = () => ({ sender: wins[0]!.webContents, senderFrame: { url: `${SITE}/skycloud` } });
@@ -91,7 +91,7 @@ beforeAll(async () => {
   (Module as unknown as { _load: (...a: unknown[]) => unknown })._load = function (this: unknown, request: unknown, ...rest: unknown[]) { return request === "electron" ? electron : realLoad.call(this, request, ...rest); };
   createRequire(import.meta.url)(path.join(dir, "main.cjs"));
   await tick(50);
-  // The user turns Sky Cloud on from AURA's own page, which opens the bar.
+  // The user turns Shadow on from AURA's own page, which opens the bar.
   await call("sky:setup", fromPage(), { consent: true });
   await call("sky:open", fromPage());
   expect((await call("sky:control", fromBar())).ok).toBe(true);
@@ -244,6 +244,19 @@ describe("the AURA app's own gate (Electron and the Windows helper are stand-ins
     expect(second).toMatchObject({ ok: true, settled: true });
     expect(/looked (\d+)/.exec(String(second["result"]))?.[1]).toBe(/looked (\d+)/.exec(String(first["result"]))?.[1]);
     expect(first["seen"]).toBeUndefined();
+  });
+  it("selects and copies without whole-window scans, but does not claim proof or skip navigation", async () => {
+    const scans = async () => Number(/looked (\d+)/.exec(String((await actOnBar({ type: "type", target: "Verified field", nx: 0.5, ny: 0.5, text: "sample" }))["result"]))?.[1]);
+    const before = await scans();
+    for (const keys of ["ctrl+a", "ctrl+c", "ctrl+a ctrl+c"]) {
+      const r = await actOnBar({ type: "key", keys });
+      expect(r).toMatchObject({ ok: true, settled: true });
+      expect(r["verified"]).toBeUndefined();
+      expect(r["seen"]).toBeUndefined();
+    }
+    expect(await scans()).toBe(before);
+    await actOnBar({ type: "key", keys: "ctrl+a enter" });
+    expect(await scans()).toBeGreaterThan(before);
   });
   it("reads keys in one written form, so a risky press is caught however it was said", async () => {
     for (const keys of ["shift+delete", "Shift + Del", "+{DELETE}", "win+r", "Win + R", "#r", "win+x"]) expect(await actOnBar({ type: "key", keys }), keys).toMatchObject({ ok: false, error: "approval" });

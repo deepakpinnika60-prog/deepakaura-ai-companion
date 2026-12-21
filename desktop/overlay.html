@@ -1,9 +1,9 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
-<title>Sky Cloud</title>
+<title>Shadow</title>
 <style>
-  /* Sky Cloud's layer over the real screen: black glass lit by AURA orange, the same as its dock. */
+  /* Shadow's layer over the real screen: black glass lit by AURA orange, the same as its dock. */
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; user-select: none; cursor: default; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
   @property --turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
@@ -29,7 +29,7 @@
   .ripple.flash { border: 0; background: radial-gradient(#fff3e2, rgba(255, 122, 47, 0.5) 55%, transparent 70%); box-shadow: none; animation: flash 300ms ease-out forwards; }
   @keyframes ripple { from { opacity: 1; } to { transform: scale(5); opacity: 0; } }
   @keyframes flash { from { opacity: 0.95; transform: scale(0.6); } to { opacity: 0; transform: scale(2.6); } }
-  /* While Sky Cloud is the one working: light travels round the edge of the screen, with a soft bloom behind it, and a small pill says how to stop it. */
+  /* While Shadow is the one working: light travels round the edge of the screen, with a soft bloom behind it, and a small pill says how to stop it. */
   #glow { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 500ms ease; box-shadow: inset 0 0 110px 0 rgba(255, 96, 20, 0.2); }
   #glow::before, #glow::after { content: ""; position: absolute; inset: 0; background: conic-gradient(from var(--turn), rgba(255, 122, 47, 0.3) 0 48%, #ff4a0a 62%, #ff7a2f 74%, #fff1e0 84%, #ff3d6e 92%, rgba(255, 122, 47, 0.3)); mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0); mask-clip: content-box, border-box; mask-composite: exclude; animation: turn 3s linear infinite; }
   #glow::before { padding: 3px; }
@@ -70,10 +70,10 @@
 <div id="ring"></div>
 <div id="review"><b>Approve this step?</b><p id="what"></p><div><button id="ok">Do it</button><button id="no">Skip</button></div></div>
 <div id="cursor"><div id="drop"><svg width="40" height="40" viewBox="0 0 40 40"><defs><radialGradient id="pc"><stop offset="0" stop-color="#ffe9d2"/><stop offset="0.5" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ff5a14"/></radialGradient><linearGradient id="pp" x1="0.1" y1="0.1" x2="0.75" y2="0.75"><stop offset="0" stop-color="#ffb26b"/><stop offset="0.45" stop-color="#ff6a1c"/><stop offset="1" stop-color="#c93400"/></linearGradient><filter id="pb" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.6"/></filter></defs><g class="cloud" fill="url(#pc)" filter="url(#pb)"><circle cx="17" cy="17" r="10"/><circle cx="17" cy="6.5" r="7.5"/><circle cx="26.1" cy="11.7" r="7.5"/><circle cx="26.1" cy="22.3" r="7.5"/><circle cx="17" cy="27.5" r="7.5"/><circle cx="7.9" cy="22.3" r="7.5"/><circle cx="7.9" cy="11.7" r="7.5"/></g><g class="tip"><path d="M6.6 6.6 L27.4 13.2 L18.8 18.8 L13.2 27.4 Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><path d="M6.6 6.6 L27.4 13.2 L18.8 18.8 L13.2 27.4 Z" fill="url(#pp)" stroke="url(#pp)" stroke-width="3.2" stroke-linejoin="round"/></g></svg></div><span id="tag" class="off"><b id="doing"></b></span></div>
-<div id="badge"><i></i>Sky Cloud is working<s><u></u><u></u><u></u></s><kbd>Esc</kbd><kbd>Esc</kbd><em>stops it</em></div>
+<div id="badge"><i></i>Shadow is working<s><u></u><u></u><u></u></s><kbd>Esc</kbd><kbd>Esc</kbd><em>stops it</em></div>
 <button id="x" aria-label="Remove">×</button>
 <script>
-// Sky Cloud's see-through layer over the real screen: ink (points, boxes, strokes), notes, Sky Cloud's own
+// Shadow's see-through layer over the real screen: ink (points, boxes, strokes), notes, Shadow's own
 // pointer and the review card. The window ignores the mouse except over the × and the review buttons.
 const bridge = window.skyOverlay || null;
 const $ = (id) => document.getElementById(id);
@@ -82,7 +82,7 @@ const TONE = { guide: "#ff7a2f", act: "#ffc24b" };
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // The pointer's journey: where it set off from, where it is going, when, and the light it leaves behind.
 let trip = null, here = null, tail = [], sparks = [];
-// While Sky Cloud is moving the real pointer, the app reports where it is many times a second and this
+// While Shadow is moving the real pointer, the app reports where it is many times a second and this
 // pointer rides on it: one pointer on the screen, never two moving at different times.
 let follow = null;
 const led = (now) => !!follow && now - follow.at < 150;
@@ -95,7 +95,7 @@ function setInk(s) {
   const born = new Map(marks.map((m) => [m.id, m.born]));
   marks = (s.marks || []).map((m) => ({ ...m, born: born.get(m.id) ?? now, end: now + m.ttl }));
   syncNotes(s.notes || [], now);
-  // Sky Cloud's pointer travels from where it last was (or from under the dock the first time).
+  // Shadow's pointer travels from where it last was (or from under the dock the first time).
   if (s.cursor) {
     const x = s.cursor.x * innerWidth, y = s.cursor.y * innerHeight;
     if (!here) here = { x: innerWidth / 2, y: 70 };
@@ -210,7 +210,7 @@ function frame(now) {
   if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  // The pointer: on the real one while Sky Cloud moves it, otherwise eased along its bowed path, with a fading tail of light.
+  // The pointer: on the real one while Shadow moves it, otherwise eased along its bowed path, with a fading tail of light.
   if (led(now) && cursorAt) {
     trip = null;
     if (!here || Math.hypot(here.x - follow.x, here.y - follow.y) > 0.5) {

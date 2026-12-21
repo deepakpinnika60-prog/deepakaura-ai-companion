@@ -1,4 +1,4 @@
-/** Sky Cloud executor: turns an approved action into a call to the AURA app on the user's own laptop. */
+/** Shadow executor: turns an approved action into a call to the AURA app on the user's own laptop. */
 import { autoPairDesktop, desktopCall, desktopStatus, desktopToken, setDesktopToken } from "../auraDesktop";
 import { skyDesktop, SKY_APP_MARKS, type SkyDeskAction } from "./skyDesktop";
 import { isAimed, isSkyTool, linkKind, type SkyAction } from "./skyProtocol";
@@ -19,13 +19,13 @@ export class SkyNeedsApproval extends Error {}
 /** A policy/rate refusal must not trigger an alternative route around the gate. */
 export class SkyBlocked extends Error {}
 
-export const SKY_OUTDATED = "This AURA app is too old to click and type. Install the new one from auramax.space/download, then open Sky Cloud again.";
+export const SKY_OUTDATED = "This AURA app is too old to click and type. Install the new one from auramax.space/download, then open Shadow again.";
 const HELPER_DOWN = "The AURA app's helper is not running. Quit AURA from its tray icon and open it again.";
 
 /** What the desktop app said is wrong, in words for the user. */
 export function controlProblem(code: string | undefined): string {
   if (code === "windows") return "Clicking and typing works on Windows only for now.";
-  if (code === "shell") return "Windows PowerShell did not start on this laptop, so Sky Cloud can't click or type. Restart the laptop and try again.";
+  if (code === "shell") return "Windows PowerShell did not start on this laptop, so Shadow can't click or type. Restart the laptop and try again.";
   return HELPER_DOWN;
 }
 export type SkyCompanionLink = { companion: SkyCompanion | null; problem: string };
@@ -36,7 +36,7 @@ export function companionProblem(e: unknown): string {
   if (/windows only/i.test(m)) return "Clicking and typing works on Windows only for now.";
   if (/already paired|not paired|wrong pairing/i.test(m)) return "This laptop's controls are linked to another browser. Restart the AURA desktop app to link them again.";
   if (/failed to fetch|networkerror|load failed/i.test(m)) return "The AURA desktop app's helper is not running. Close AURA fully and open it again.";
-  return "Sky Cloud can't reach this laptop's controls. Close AURA fully and open it again.";
+  return "Shadow can't reach this laptop's controls. Close AURA fully and open it again.";
 }
 
 /**
@@ -97,7 +97,7 @@ export function deskAction(a: SkyAction, o: { glide?: number | undefined; aimed?
   const aimed = o.aimed ?? isAimed(a);
   return {
     type: a.action, ms: 900, ...(a.target && aimed ? { target: a.target } : {}),
-    // The real pointer travels to the spot in this time, alongside Sky Cloud's own.
+    // The real pointer travels to the spot in this time, alongside Shadow's own.
     ...(o.glide && aimed ? { glide: o.glide } : {}), ...(a.clear ? { clear: true } : {}), ...(a.strict && aimed && a.target ? { strict: true } : {}),
     ...(a.x !== undefined && (aimed || a.action !== "type") ? { nx: a.x } : {}), ...(a.y !== undefined && (aimed || a.action !== "type") ? { ny: a.y } : {}),
     ...(a.x2 !== undefined ? { nx2: a.x2 } : {}), ...(a.y2 !== undefined ? { ny2: a.y2 } : {}),

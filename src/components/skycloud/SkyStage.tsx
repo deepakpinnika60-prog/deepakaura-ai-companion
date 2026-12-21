@@ -1,5 +1,5 @@
 /**
- * A small computer screen where Sky Cloud is shown doing one task from start to finish, with the real dock,
+ * A small computer screen where Shadow is shown doing one task from start to finish, with the real dock,
  * its real pointer and the light it puts round the screen while it works. It plays by itself with a button
  * that stops it; visitors who prefer less motion get the first scene and the same controls. Nothing here
  * touches the real screen or the microphone.
@@ -73,7 +73,7 @@ export function SkyStage() {
   const level = (e: PointerEvent<HTMLDivElement>) => { e.currentTarget.style.setProperty("--rx", "0deg"); e.currentTarget.style.setProperty("--ry", "0deg"); };
   const [px, py] = scene.pointer ?? [W / 2, 62];
   return (
-    <section className="sc-stage" aria-label="Sky Cloud doing a task, step by step">
+    <section className="sc-stage" aria-label="Shadow doing a task, step by step">
       <div className="sc-tilt" onPointerMove={lean} onPointerLeave={level}>
         <div ref={frame} className="sc-frame" data-ready={ready} aria-hidden="true">
           <div className="sc-screen" style={{ width: W, height: H }}>
@@ -88,7 +88,7 @@ export function SkyStage() {
             </div>
             {scene.saved && <p className="sc-toast"><Check />Saved to Documents</p>}
             <div className="sc-task"><span data-hit={scene.hit === "app"}><FileText /></span><span><Folder /></span><span><Globe /></span><span><Mail /></span><span><Music /></span></div>
-            <p className="sc-busy" data-on={scene.view.working}><i />Sky Cloud is working<kbd>Esc</kbd><kbd>Esc</kbd></p>
+            <p className="sc-busy" data-on={scene.view.working}><i />Shadow is working<kbd>Esc</kbd><kbd>Esc</kbd></p>
             <span className="sc-ptr" data-on={!!scene.pointer} style={{ "--px": `${px}px`, "--py": `${py}px` } as CSSProperties}>
               <SkyPointer />{scene.label && <em key={scene.label}>{scene.label}</em>}{scene.hit && <i key={index} />}
             </span>

@@ -7,9 +7,9 @@ import { agentLabel } from "@/lib/skycloud/skyAgents";
 import { skySpeed } from "@/lib/skycloud/skyProtocol";
 import { useSkyCloud } from "@/lib/skycloud/useSkyCloud";
 
-// The page inside the desktop app's floating bar window. In a browser tab it only points to the Sky Cloud page.
+// The page inside the desktop app's floating bar window. In a browser tab it only points to the Shadow page.
 export const Route = createFileRoute("/skycloud_/bar")({
-  head: () => ({ meta: [{ title: "Sky Cloud" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Shadow" }, { name: "robots", content: "noindex" }] }),
   component: SkyBarWindow,
 });
 
@@ -79,7 +79,7 @@ function SkyBarWindow() {
     void api.current.toggleVoice().then((on) => setTyping(!on));
   }, []);
 
-  // "Carry on" pressed on the Sky Cloud page: the task's goal and what was done are handed to the bar once.
+  // "Carry on" pressed on the Shadow page: the task's goal and what was done are handed to the bar once.
   const resume = useCallback(() => {
     const text = localStorage.getItem("sky.resume");
     if (!text) return;
@@ -121,8 +121,8 @@ function SkyBarWindow() {
   if (!desk) {
     return (
       <main className="sky-workspace sky-plain">
-        <p>The Sky Cloud bar opens from the AURA app on your computer.</p>
-        <Link to="/skycloud" className="sp-btn">About Sky Cloud</Link>
+        <p>The Shadow bar opens from the AURA app on your computer.</p>
+        <Link to="/skycloud" className="sp-btn">About Shadow</Link>
       </main>
     );
   }
@@ -133,7 +133,7 @@ function SkyBarWindow() {
   const status = state === "review" ? "Waiting for your OK" : state === "paused" ? "Paused. Press play to carry on" : state === "held" ? "Paused while you use the mouse" : state === "working" ? (sky.doing || "Working")
     : state === "connecting" ? "Connecting" : state === "hearing" ? "Listening" : state === "thinking" ? "Thinking" : state === "speaking" ? "Speaking"
     : state === "listening" ? (sky.voice ? "Listening" : "Talk or type") : "Talk or type";
-  const error = signedIn === false ? "Sign in to AURA first, then open Sky Cloud again." : sky.error;
+  const error = signedIn === false ? "Sign in to AURA first, then open Shadow again." : sky.error;
 
   return (
     <main className="sky-workspace sky-barwin">

@@ -1,5 +1,5 @@
 /**
- * Where Sky Cloud works, and what it has done. Two places that never stand in for each other:
+ * Where Shadow works, and what it has done. Two places that never stand in for each other:
  * this computer (through the AURA app) and the cloud (rented machines; this computer can be off).
  * Everything shown is read from the real task rows and the providers' own answers: no made-up progress.
  */
@@ -43,10 +43,10 @@ function LocalPanel({ desk, info, ready, why }: { desk: SkyDesktop | null; info:
   const carryOn = async (t: SkyTaskRow) => { localStorage.setItem("sky.resume", resumeText(t)); await desk?.open(); };
   return (
     <div className="sx-panel">
-      <p className="sx-state" data-ready={ready}><i aria-hidden="true" />{ready ? <><b>Ready on this computer.</b> Sky Cloud uses its own pointer and keyboard here, and the AURA app checks every step itself.</> : <><b>Not ready here.</b> {why}</>}</p>
-      {info && info.version >= SKY_APP_VERSION && info.consent && <button type="button" className="sp-btn" onClick={() => void desk?.open()}>Open Sky Cloud<ArrowUpRight className="h-4 w-4" aria-hidden="true" /></button>}
+      <p className="sx-state" data-ready={ready}><i aria-hidden="true" />{ready ? <><b>Ready on this computer.</b> Shadow uses its own pointer and keyboard here, and the AURA app checks every step itself.</> : <><b>Not ready here.</b> {why}</>}</p>
+      {info && info.version >= SKY_APP_VERSION && info.consent && <button type="button" className="sp-btn" onClick={() => void desk?.open()}>Open Shadow<ArrowUpRight className="h-4 w-4" aria-hidden="true" /></button>}
       <h3>What it did on your computer</h3>
-      {tasks === null ? <p className="sx-dim" aria-busy="true">Loading your tasks</p> : tasks.length === 0 ? <p className="sx-dim">Nothing yet. Tasks you give Sky Cloud on your computer are listed here with every step.</p> : (
+      {tasks === null ? <p className="sx-dim" aria-busy="true">Loading your tasks</p> : tasks.length === 0 ? <p className="sx-dim">Nothing yet. Tasks you give Shadow on your computer are listed here with every step.</p> : (
         <ul className="sx-tasks">
           {tasks.map((t) => {
             const state = shown(t), checked = t.steps.filter((s) => s.state === "verified").length;
@@ -59,7 +59,7 @@ function LocalPanel({ desk, info, ready, why }: { desk: SkyDesktop | null; info:
                 </div>
                 <p className="sx-sub">
                   {t.steps.length} step{t.steps.length === 1 ? "" : "s"}, {checked} checked
-                  {state === "done" && <> · {t.checked === "reviewer" ? "result checked by the reviewer" : t.checked === "self" ? "result checked by Sky Cloud" : "result not checked"}</>}
+                  {state === "done" && <> · {t.checked === "reviewer" ? "result checked by the reviewer" : t.checked === "self" ? "result checked by Shadow" : "result not checked"}</>}
                   {t.summary && <> · {t.summary}</>}
                 </p>
                 {open === t.id && (
@@ -203,20 +203,20 @@ export function SkyControl({ signedIn, desk, info }: { signedIn: boolean | null;
   const localWhy = !info ? "It works in the AURA app on your computer. Open this page there, or get the app."
     : info.version < SKY_APP_VERSION ? "This AURA app is too old to click and type. Install the new one."
     : !info.canAct ? "Clicking and typing works on Windows for now. On this computer it points and explains."
-    : !info.consent ? "Turn Sky Cloud on at the top of this page first." : "";
+    : !info.consent ? "Turn Shadow on at the top of this page first." : "";
   // The chosen place is the only place: when it is not ready that is said, and the other one is not used instead.
   const local = resolveMode("local", { local: { ready: !localWhy, why: localWhy }, cloud: { ready: false, why: "" } });
   return (
     <section className="sp-sect sp-in" aria-labelledby="sx-where">
       <p className="sp-over">Two places to work</p>
       <h2 id="sx-where">Your computer, <em>or the cloud.</em></h2>
-      <div className="sp-seg sx-two" role="radiogroup" aria-label="Where Sky Cloud works" style={at(mode === "cloud" ? 1 : 0, "--at")}>
+      <div className="sp-seg sx-two" role="radiogroup" aria-label="Where Shadow works" style={at(mode === "cloud" ? 1 : 0, "--at")}>
         <button type="button" role="radio" aria-checked={mode === "local"} onClick={() => pick("local")}><Laptop className="h-4 w-4" aria-hidden="true" />This computer</button>
         <button type="button" role="radio" aria-checked={mode === "cloud"} onClick={() => pick("cloud")}><Cloud className="h-4 w-4" aria-hidden="true" />Cloud</button>
       </div>
       <p className="sx-lede">{mode === "local"
-        ? "Sky Cloud works on the screen in front of you: your apps, your files, your windows. Your computer has to be on."
-        : "Sky Cloud's agents plan, search the web, write and run code and check the result on rented machines. Close this page or switch your computer off: the job goes on."}</p>
+        ? "Shadow works on the screen in front of you: your apps, your files, your windows. Your computer has to be on."
+        : "Shadow's agents plan, search the web, write and run code and check the result on rented machines. Close this page or switch your computer off: the job goes on."}</p>
       {signedIn === false ? <div className="sx-panel"><p className="sx-state" data-ready="false"><i aria-hidden="true" /><b>Sign in to AURA first.</b> Tasks and their history belong to your account.</p><Link to="/" className="sp-btn">Go to sign in</Link></div>
         : signedIn === null ? <div className="sx-panel"><p className="sx-dim" aria-busy="true">Loading</p></div>
         : mode === "local" ? <LocalPanel desk={desk} info={info} ready={local.ready} why={local.why} /> : <CloudPanel />}

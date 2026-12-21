@@ -1,5 +1,5 @@
 /**
- * Sky Cloud's team. One mind would mix planning, clicking, coding and checking; here each job has a
+ * Shadow's team. One mind would mix planning, clicking, coding and checking; here each job has a
  * name, a fixed set of tools, and one coordinator that holds the only copy of the task's state.
  * The roles are logical: they share the models AURA already uses, not a model each.
  * Rules that keep them honest: an agent can only use its own tools, only one agent has the
@@ -22,7 +22,7 @@ export const SKY_AGENTS = {
 } as const satisfies Record<string, AgentSpec>;
 export type SkyAgentId = keyof typeof SKY_AGENTS;
 export const SKY_AGENT_IDS = Object.keys(SKY_AGENTS) as SkyAgentId[];
-export const agentLabel = (id: string): string => (id in SKY_AGENTS ? SKY_AGENTS[id as SkyAgentId].label : "Sky Cloud");
+export const agentLabel = (id: string): string => (id in SKY_AGENTS ? SKY_AGENTS[id as SkyAgentId].label : "Shadow");
 
 /** Which agent an action on the computer belongs to. */
 export function agentFor(a: { action: SkyActionName }): SkyAgentId {
@@ -37,7 +37,7 @@ export const agentMay = (id: SkyAgentId, action: SkyActionName): boolean => (SKY
 
 export const SKY_TASK_STATES = ["idle", "running", "waiting", "paused", "done", "need_user", "stopped", "failed", "interrupted"] as const;
 export type SkyTaskState = (typeof SKY_TASK_STATES)[number];
-/** Who checked the result: nobody, Sky Cloud itself (it gave proof), or the reviewer. */
+/** Who checked the result: nobody, Shadow itself (it gave proof), or the reviewer. */
 export type SkyChecked = "none" | "self" | "reviewer";
 export type SkyTaskRecord = {
   id: string; goal: string; status: SkyTaskState; agent: SkyAgentId; checked: SkyChecked; summary: string;

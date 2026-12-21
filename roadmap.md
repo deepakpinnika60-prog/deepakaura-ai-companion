@@ -1,4 +1,9 @@
 # Current completion tasks
+## Shadow identity, new page and safe speed (21 Dec)
+- [x] Shadow by Neuron across product UI, model identity, controls and desktop overlay; new code-only animated landing with a pause button and interactive demo, direct Windows installer, old download URL redirects.
+- [x] Selection/copy skips layout scans (never claims verified); removed 350ms command/window settling delay. Navigation, popup, field, file, strict aiming and approval checks retained. Regression checks select/copy and mixed navigation separately.
+- [x] Full regression 1547 passed / 5 skipped; final Shadow suite 292 passed / 3 skipped; build OK. Browser checked interactive demo, pause, reduced motion, phone overflow, old URL redirect and real installer attachment (download cancelled after filename confirmed). Desktop version 13 source ready; external Windows release must build after push.
+- [ ] Real Windows voice latency: requires external Windows runtime and a real provider session; no universal-perfection claim.
 ## Sky Cloud: general task recovery and latency (21 Dec)
 - [x] Bounded failed-route memory, two-failure automatic alternative planning (max two per task, once per screen), failed-batch stops and failed-task completion guards; no policy bypass.
 - [x] Stable pointer orientation, 35ms fast travel, 4ms fast typing interval, 30ms ordinary post-action wait; verified typing avoids whole-window scan, ordinary clicks avoid a redundant scan, navigation/scroll still observe late changes.

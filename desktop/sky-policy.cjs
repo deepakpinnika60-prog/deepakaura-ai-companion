@@ -1,4 +1,4 @@
-// The AURA desktop app's own rules for what Sky Cloud may do on this laptop. The bar page decides
+// The AURA desktop app's own rules for what Shadow may do on this laptop. The bar page decides
 // first (src/lib/skycloud/skyGuard.ts keeps the same rules), but a page is not trusted: every action
 // is judged again here, in the app's main process, from the cleaned action alone. Anything that
 // installs, deletes, changes the system or cannot be undone needs an approval the user gave on the
@@ -71,7 +71,7 @@ function commandRisk(cmd) {
     if (script || allowed === true) continue;
     const job = (words[1] || "").toLowerCase();
     if (Array.isArray(allowed) && allowed.includes(job)) continue;
-    return { level: "review", why: allowed ? `This is not one of ${name}'s everyday jobs.` : `"${name.slice(0, 40)}" is not a program Sky Cloud runs without showing you.` };
+    return { level: "review", why: allowed ? `This is not one of ${name}'s everyday jobs.` : `"${name.slice(0, 40)}" is not a program Shadow runs without showing you.` };
   }
   return { level: "run", why: "" };
 }
@@ -148,7 +148,7 @@ function judge(a) {
   if (command) return command.level === "review" ? review(command.why) : { level: "run", code: "ok", why: "" };
   if (POINTER.includes(a.type) || a.type === "type") return RISKY_TARGET.test(label) ? review("This step can't easily be undone.") : { level: "run", code: "ok", why: "" };
   if (["scroll", "open_url", "look", "read", "wait", "scan", "files", "run", "clip", "window"].includes(a.type)) return { level: "run", code: "ok", why: "" };
-  return refuse("unknown", "That is not something Sky Cloud does on this laptop.");
+  return refuse("unknown", "That is not something Shadow does on this laptop.");
 }
 
 const short = (v, max) => { const s = String(v ?? "").replace(/\s+/g, " ").trim(); return s.length > max ? `${s.slice(0, max)}…` : s; };
@@ -208,7 +208,7 @@ class RateGate {
   }
 }
 
-/** One line for the laptop's own record of what Sky Cloud did. Typed text is never kept, only its length. */
+/** One line for the laptop's own record of what Shadow did. Typed text is never kept, only its length. */
 function auditEntry(a, level, outcome, note, now = Date.now()) {
   const e = { at: new Date(now).toISOString(), type: String(a && a.type || "?").slice(0, 16), level, outcome };
   if (a && a.op) e.op = String(a.op).slice(0, 12);

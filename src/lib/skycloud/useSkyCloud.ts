@@ -1,6 +1,6 @@
 /**
- * Sky Cloud session, run inside the desktop app's floating bar: one Live connection, the whole
- * main screen as its eyes, ink and Sky Cloud's own pointer on the see-through layer, the safety
+ * Shadow session, run inside the desktop app's floating bar: one Live connection, the whole
+ * main screen as its eyes, ink and Shadow's own pointer on the see-through layer, the safety
  * gate and the laptop executor. There are no modes: asked "where", it points; asked "do it", it acts.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -28,7 +28,7 @@ export type SkyProfile = { userName: string; customInstructions?: string; speed:
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const MAX_MARKS = 12, MAX_NOTES = 3;
-/** How long the user's mouse must rest before Sky Cloud takes the pointer back. */
+/** How long the user's mouse must rest before Shadow takes the pointer back. */
 const USER_REST_MS = 500;
 /** How much of a long result the voice model is shown; the whole of it is kept as a draft. */
 const SHOWN = 1500;
@@ -102,7 +102,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     thinking.current = null;
   }, []);
 
-  /** Takes Sky Cloud's pointer and the screen glow away, a moment after the last thing it did. */
+  /** Takes Shadow's pointer and the screen glow away, a moment after the last thing it did. */
   const rest = useCallback((ms = 2500) => {
     window.clearTimeout(idleTimer.current);
     idleTimer.current = window.setTimeout(() => { if (task.current.active) return; ink.current.cursor = null; ink.current.glow = false; paint(); }, ms);
@@ -299,7 +299,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
       // One agent has the computer at a time: a step waits until the one before it has let go.
       try { release = await co.claim(who, a.action); } catch { return cancelled(); }
       if (gen !== generation.current) return cancelled();
-      // Sky Cloud's pointer and the real one set off together and arrive together.
+      // Shadow's pointer and the real one set off together and arrive together.
       if (pointer && verdict.decision !== "review") { ink.current.cursor = { x: a.x!, y: a.y!, ms: glide, label: text }; paint(); }
       // The laptop can take a moment to start moving; none of that movement is the user's.
       desk?.acting(5000);
@@ -532,7 +532,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     }
     if (name === "act") {
       const asked = parsePlan(args);
-      if (!asked.length) return { response: { result: "refused", reason: "That is not an action Sky Cloud can do." } };
+      if (!asked.length) return { response: { result: "refused", reason: "That is not an action Shadow can do." } };
       const gen = generation.current;
       const recover = async (a: SkyAction, r: LiveToolResult): Promise<LiveToolResult> => {
         if (r.response["retryable"] === true) {
@@ -617,7 +617,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
   /** Ends the connection: nothing is seen or heard after this. */
   const end = useCallback(() => {
     cancelPending();
-    closeRecord("interrupted", { summary: "Sky Cloud was closed before the task finished." });
+    closeRecord("interrupted", { summary: "Shadow was closed before the task finished." });
     controls.current = undefined;
     task.current.end();
     window.clearTimeout(idleTimer.current);
@@ -645,7 +645,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     let stream: MediaStream;
     try { stream = await pickScreen(); } catch {
       setConn("off");
-      setError("Sky Cloud can't see the screen. Turn it on again from the Sky Cloud page in AURA.");
+      setError("Shadow can't see the screen. Turn it on again from the Shadow page in AURA.");
       return;
     }
     history.current = []; marks.current = []; notes.current = [];
@@ -674,7 +674,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
         task.current.activity(); task.current.heard(t); if (fresh) { setReply(""); if (!task.current.active) { thinks.current = 0; task.current.fresh(); if (coord.current.active) closeRecord("stopped"); } } setHeard(t); },
       onAuraText: (t) => { task.current.activity(); setReply(t); },
       onTurn: () => {},
-      onError: (m) => setError(m.replace(/AURA Live/g, "Sky Cloud")),
+      onError: (m) => setError(m.replace(/AURA Live/g, "Shadow")),
       onTool: (name, args) => toolRef.current(name, args),
       // A sound in the room cuts the model off as easily as a word does. Neither ends the task by itself:
       // real words reach the model, which follows them; after a mere sound it is told to carry on.
@@ -695,7 +695,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     if (!s) { await connect(true); return !!session.current; }
     if (live.current.voice) { s.setMic(false); s.setSpeaker(false); setVoice(false); return false; }
     const ok = await s.openMic();
-    if (!ok) { setError("Sky Cloud can't use the microphone. You can still type."); return false; }
+    if (!ok) { setError("Shadow can't use the microphone. You can still type."); return false; }
     s.setSpeaker(true);
     setVoice(true);
     return true;
@@ -752,7 +752,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     paint();
   }, [paint]);
 
-  /** The user's mouse moved while Sky Cloud was working. */
+  /** The user's mouse moved while Shadow was working. */
   const userInput = useCallback(() => { userAt.current = Date.now(); }, []);
 
   // About one frame a second, only when the screen changed.
@@ -765,7 +765,7 @@ export function useSkyCloud(desk: SkyDesktop | null, profile: () => SkyProfile) 
     return () => window.clearInterval(timer);
   }, [conn]);
 
-  // Esc everywhere and the mouse watch are on only while Sky Cloud is doing something.
+  // Esc everywhere and the mouse watch are on only while Shadow is doing something.
   const busy = working || !!review;
   useEffect(() => { desk?.busy(busy); }, [desk, busy]);
   useEffect(() => () => endRef.current(), []);

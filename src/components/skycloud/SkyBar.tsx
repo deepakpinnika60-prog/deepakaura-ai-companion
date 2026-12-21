@@ -1,6 +1,6 @@
 /**
- * The Sky Cloud dock: a pill of dark glass at the top of the screen. Its orb is alive and shows the state,
- * a ring of light runs round the pill while Sky Cloud is busy, and the line next to the orb says the same
+ * The Shadow dock: a pill of dark glass at the top of the screen. Its orb is alive and shows the state,
+ * a ring of light runs round the pill while Shadow is busy, and the line next to the orb says the same
  * thing in words. Pure view; the session lives in the hook.
  */
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
@@ -21,7 +21,7 @@ export type SkyBarView = {
   error: string | null;
   /** `onScreen`: the AURA app shows its own card for the step; only a click on that card approves it. */
   review: { text: string; reason: string; onScreen?: boolean } | null;
-  /** Which of Sky Cloud's agents is at work, in a word. */
+  /** Which of Shadow's agents is at work, in a word. */
   agent?: string;
   /** The user paused the task: Resume is shown. */
   paused?: boolean;
@@ -38,7 +38,7 @@ type Props = {
   onResume?: () => void;
   onMinimize: () => void;
   onReview: (ok: boolean) => void;
-  /** The demo on the Sky Cloud and download pages shows the same dock with nothing behind it. */
+  /** The demo on the Shadow and download pages shows the same dock with nothing behind it. */
   preview?: boolean;
 };
 
@@ -79,7 +79,7 @@ export function SkyBar({ view, typing, onTyping, onSend, onVoice, onStop, onPaus
         </span>
         {typing ? (
           <form className="sc-body" onSubmit={submit} style={still}>
-            <input ref={input} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="What should I do on this computer?" aria-label="Tell Sky Cloud what to do" autoComplete="off" spellCheck={false} maxLength={1000} readOnly={preview} />
+            <input ref={input} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="What should I do on this computer?" aria-label="Tell Shadow what to do" autoComplete="off" spellCheck={false} maxLength={1000} readOnly={preview} />
             {quiet
               ? draft.trim() && <button type="submit" className="sc-send" aria-label="Send"><ArrowUp className="h-4 w-4" aria-hidden="true" /></button>
               : <span className="sc-tag" data-state={view.state} role="status"><span key={view.status}>{view.status}</span></span>}
@@ -102,7 +102,7 @@ export function SkyBar({ view, typing, onTyping, onSend, onVoice, onStop, onPaus
           aria-label={view.voice ? "End voice" : "Start talking"} title={view.voice ? "End voice (Ctrl + D)" : "Talk (Ctrl + D)"}>
           {view.voice ? <AudioLines className="h-4 w-4" aria-hidden="true" /> : <Mic className="h-4 w-4" aria-hidden="true" />}
         </button>
-        <button type="button" className="sc-x" onClick={onMinimize} style={still} aria-label="Minimize Sky Cloud" title="Minimize"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
+        <button type="button" className="sc-x" onClick={onMinimize} style={still} aria-label="Minimize Shadow" title="Minimize"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
       </div>
       {view.review ? (
         <div className="sc-sheet sc-ask" role="alertdialog" aria-label="Approve this step">

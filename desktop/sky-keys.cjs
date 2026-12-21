@@ -1,4 +1,4 @@
-// Key presses as Sky Cloud writes them down. A model says "ctrl+c", "Enter", "alt+f4" or "win+d" as
+// Key presses as Shadow writes them down. A model says "ctrl+c", "Enter", "alt+f4" or "win+d" as
 // readily as the SendKeys form (^c {ENTER} %{F4}); both become one written form here, before the
 // app's rules read the keys and before anything is pressed. The written form is SendKeys' own, plus
 // # for the Windows key. src/lib/skycloud/skyKeys.ts keeps the same rules and a test compares them.

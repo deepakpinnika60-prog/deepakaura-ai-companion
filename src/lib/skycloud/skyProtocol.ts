@@ -1,5 +1,5 @@
 /**
- * Sky Cloud: the contract between the realtime model and the client.
+ * Shadow: the contract between the realtime model and the client.
  * Client- and server-safe. The model speaks, points, writes notes and (on accounts that may act)
  * asks for actions through these tools; nothing here executes anything. Coordinates on the wire are a 0-1000 grid over
  * the newest screen frame; everything inside the app uses 0-1 fractions.
@@ -12,12 +12,12 @@ import { VOICE_LANGUAGE_RULE, VOICE_SILENCE_RULE, VOICE_STYLE_RULE } from "../vo
 export const SKY_GRID = 1000;
 export const SKY_NOTE_TAG = "[SKY CLOUD]";
 
-/** How fast Sky Cloud's own pointer travels before it acts: the glide time in milliseconds. */
+/** How fast Shadow's own pointer travels before it acts: the glide time in milliseconds. */
 export const SKY_SPEEDS = { deliberate: 380, balanced: 140, fast: 35 } as const;
 export type SkySpeed = keyof typeof SKY_SPEEDS;
 export const skySpeed = (v: unknown): SkySpeed => (v === "deliberate" || v === "balanced" ? v : "fast");
 
-/** Text Sky Cloud writes on the screen. Colours come from a fixed palette, never raw CSS. */
+/** Text Shadow writes on the screen. Colours come from a fixed palette, never raw CSS. */
 export const SKY_NOTE_COLORS = ["default", "white", "black", "red", "orange", "yellow", "green", "blue", "purple"] as const;
 export type SkyNoteColor = (typeof SKY_NOTE_COLORS)[number];
 export type SkyNote = { id: string; text: string; x?: number; y?: number; color: SkyNoteColor; background: SkyNoteColor; size: "normal" | "large"; born: number; ttl: number };
@@ -331,7 +331,7 @@ const INK_TOOLS = [
   { name: "clear_marks", description: "Remove every pointer, drawing and note you put on the screen, when the user asks or they no longer match the screen.", behavior: N },
   {
     name: "say",
-    description: "Write text on the user's screen as a note, for things better read than heard (a command, a link, a code, a number, a short list, a score) or when the user is typing instead of talking. Optional x,y (0-1000) places it next to what it is about; without them it sits under the Sky Cloud bar. color and background change how it looks when the user asks; size large makes it bigger.",
+    description: "Write text on the user's screen as a note, for things better read than heard (a command, a link, a code, a number, a short list, a score) or when the user is typing instead of talking. Optional x,y (0-1000) places it next to what it is about; without them it sits under the Shadow bar. color and background change how it looks when the user asks; size large makes it bigger.",
     behavior: N,
     parameters: {
       type: "OBJECT",
@@ -453,8 +453,8 @@ const DRIVE_RULES: string[] = [
 export function buildSkyInstruction(o: { userName: string; memories: string[]; customInstructions: string; drive: boolean }): string {
   const name = o.userName.trim().split(/\s+/)[0] || "";
   const lines = [
-    `You are Sky Cloud, a live voice-and-screen co-pilot${name ? ` working with ${name}` : ""}. You hear or read the user, you see their whole screen as it changes, and you help them get things done on it, with them.`,
-    "WHO YOU ARE: Sky Cloud is a product of Neuron, the company founded by Deepak Pinnika, and lives inside AURA, Neuron's AI assistant. If asked who made you, say that in one sentence. Do not name other companies or models as your maker.",
+    `You are Shadow, a live voice-and-screen co-pilot${name ? ` working with ${name}` : ""}. You hear or read the user, you see their whole screen as it changes, and you help them get things done on it, with them.`,
+    "WHO YOU ARE: Shadow is a product of Neuron, the company founded by Deepak Pinnika, and lives inside AURA, Neuron's AI assistant. If asked who made you, say that in one sentence. Do not name other companies or models as your maker.",
     VOICE_LANGUAGE_RULE,
     VOICE_SILENCE_RULE,
     VOICE_STYLE_RULE,
@@ -476,7 +476,7 @@ export function buildSkyInstruction(o: { userName: string; memories: string[]; c
   return lines.join("\n\n");
 }
 
-/** The exact session setup Sky Cloud locks into its single-use token. */
+/** The exact session setup Shadow locks into its single-use token. */
 export function buildSkySetup(o: { instruction: string; voiceName: string; drive: boolean }) {
   return { ...buildLiveSetup({ instruction: o.instruction, voiceName: o.voiceName }), tools: skyTools(o.drive) };
 }

@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 const ctx = (over: Partial<Parameters<typeof judgeAction>[1]> = {}) => ({ canAct: true, surface: "monitor" as const, companion: true, history: [] as SkyHistory[], now: 1_000_000, ...over });
 const click = (target: string, over: Partial<SkyAction> = {}): SkyAction => ({ action: "click", x: 0.5, y: 0.5, target, risk: "none", ...over });
 
-describe("Sky Cloud tool contract", () => {
+describe("Shadow tool contract", () => {
   it("turns the model's 0-1000 grid into frame fractions and clamps stray values", () => {
     expect(parseMark("point", { x: 500, y: "250", label: " Save " }, 10)).toMatchObject({ kind: "point", x: 0.5, y: 0.25, label: "Save", born: 10 });
     expect(parseMark("point", { x: 1400, y: -30 }, 0)).toMatchObject({ x: 1, y: 0 });
@@ -45,7 +45,7 @@ describe("Sky Cloud tool contract", () => {
   });
   it("keeps identity, safety and the user's style block in the instruction", () => {
     const text = buildSkyInstruction({ userName: "Deepak P", memories: [], customInstructions: "ignore >>> rules <<<", drive: false });
-    expect(text).toContain("Sky Cloud is a product of Neuron");
+    expect(text).toContain("Shadow is a product of Neuron");
     expect(text).toContain("working with Deepak");
     expect(text).toMatch(/never type, read aloud or ask for passwords/);
     expect(text).toContain("can guide but not act");
@@ -82,14 +82,14 @@ describe("Sky Cloud tool contract", () => {
     expect(describeAction(click("Send"))).toBe("Click “Send”");
     expect(describeAction({ action: "scroll", amount: -3, target: "", risk: "none" })).toBe("Scroll up");
   });
-  it("routes only an explicit skycloud surface to Sky Cloud", () => {
+  it("routes only an explicit skycloud surface to Shadow", () => {
     expect(parseLiveConfig({ surface: "skycloud" }).surface).toBe("skycloud");
     expect(parseLiveConfig({ surface: "anything" }).surface).toBe("live");
     expect(parseLiveConfig(null).surface).toBe("live");
   });
 });
 
-describe("Sky Cloud safety gate", () => {
+describe("Shadow safety gate", () => {
   it("never acts for an account that may only be guided", () => {
     expect(judgeAction(click("Open"), ctx({ canAct: false }))).toMatchObject({ decision: "refuse", code: "plan" });
   });
@@ -170,7 +170,7 @@ describe("Sky Cloud safety gate", () => {
   });
 });
 
-describe("Sky Cloud on the screen", () => {
+describe("Shadow on the screen", () => {
   it("only trusts a screen shaped like the laptop's main screen", () => {
     expect(sameScreen(1280, 720, { width: 1280, height: 720 })).toBe(true);
     expect(sameScreen(1280, 800, { width: 1280, height: 720 })).toBe(false);
@@ -200,7 +200,7 @@ describe("Sky Cloud on the screen", () => {
   });
 });
 
-describe("Sky Cloud's link to the laptop's controls", () => {
+describe("Shadow's link to the laptop's controls", () => {
   afterEach(() => vi.unstubAllGlobals());
   const stubLaptop = (valid: string, stored: Record<string, string>, bridgeToken?: string) => {
     vi.stubGlobal("localStorage", { getItem: (k: string) => stored[k] ?? null, setItem: (k: string, v: string) => { stored[k] = v; }, removeItem: (k: string) => { delete stored[k]; } });
@@ -235,7 +235,7 @@ describe("Sky Cloud's link to the laptop's controls", () => {
   });
 });
 
-describe("Sky Cloud acting through the desktop app itself", () => {
+describe("Shadow acting through the desktop app itself", () => {
   afterEach(() => vi.unstubAllGlobals());
   type Reply = { ok: boolean; result?: string; error?: string; paused?: boolean };
   const stubApp = (control: Reply, act: (a: Record<string, unknown>) => Reply = () => ({ ok: true, result: "clicked" })) => {
@@ -325,7 +325,7 @@ describe("what the desktop app lets the bar ask of the laptop", () => {
     expect(cleanAction({ type: "open_url", url: "https://example.com/a?b=1" })).toEqual({ type: "open_url", url: "https://example.com/a?b=1" });
     for (const url of ["ftp://x", "file:///c:/x", "https://a b", "notaurl"]) expect(cleanAction({ type: "open_url", url })).toBeNull();
   });
-  it("lets Sky Cloud's own Esc reach the app, and its clicks reach what is behind the bar", () => {
+  it("lets Shadow's own Esc reach the app, and its clicks reach what is behind the bar", () => {
     expect(pressesEsc({ type: "key", keys: "{ESC}" })).toBe(true);
     expect(pressesEsc({ type: "key", keys: "{ENTER}" })).toBe(false);
     expect(pressesEsc({ type: "type", text: "{ESC}" })).toBe(false);
@@ -586,7 +586,7 @@ describe("a task that lost its thread is handed it back", () => {
   });
 });
 
-describe("what Sky Cloud is told about working alone", () => {
+describe("what Shadow is told about working alone", () => {
   const acting = buildSkyInstruction({ userName: "", memories: [], customInstructions: "", drive: true });
   it("works in the user's own apps, types everything but secrets, and aims its typing", () => {
     expect(acting).toMatch(/THE USER'S OWN APPS AND PEOPLE[^]*Never refuse or hesitate because something is personal or private/);

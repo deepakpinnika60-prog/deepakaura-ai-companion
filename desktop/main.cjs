@@ -1,7 +1,7 @@
 // AURA Desktop: opens AURA in its own window, runs the bundled companion silently and pairs it
-// automatically. It also hosts Sky Cloud: a small bar that floats over every app, screen capture
-// with no picker (after the user turned Sky Cloud on once), a see-through layer for ink and
-// Sky Cloud's own pointer, a global shortcut, and Esc / mouse watching while Sky Cloud is acting.
+// automatically. It also hosts Shadow: a small bar that floats over every app, screen capture
+// with no picker (after the user turned Shadow on once), a see-through layer for ink and
+// Shadow's own pointer, a global shortcut, and Esc / mouse watching while Shadow is acting.
 const { app, BrowserWindow, shell, screen, ipcMain, globalShortcut, session, desktopCapturer, Tray, Menu } = require("electron");
 const { fork } = require("child_process");
 const path = require("path");
@@ -27,7 +27,7 @@ let barReady = false, overlaySolid = false, busy = false, quietUntil = 0, watch 
 // The app's own gate: approvals the user gave on the card, how many steps a minute, and the card being shown.
 const grants = new policy.Grants(), rate = new policy.RateGate();
 let pendingReview = null, reviewSeq = 0, lastInk = null, lastSeen = "";
-// While Sky Cloud is pressing something, its own layer lets everything through: a drawing or note under the
+// While Shadow is pressing something, its own layer lets everything through: a drawing or note under the
 // pointer must never take the click that was meant for the app beneath it.
 let layerLocked = false, followTimer = null;
 function lockLayer(on) {
@@ -38,7 +38,7 @@ function lockLayer(on) {
     else if (!overlaySolid) overlay.setIgnoreMouseEvents(true, { forward: true });
   } catch { /* the layer is optional */ }
 }
-/** Sky Cloud's pointer on the layer rides on the real pointer while a step is moving it. */
+/** Shadow's pointer on the layer rides on the real pointer while a step is moving it. */
 function followPointer(on) {
   clearInterval(followTimer); followTimer = null;
   if (!on) return;
@@ -65,7 +65,7 @@ const fromSite = (e) => { try { return new URL(e.senderFrame.url).origin === ORI
 const fromBar = (e) => alive(bar) && e.sender === bar.webContents && fromSite(e);
 const fromOverlay = (e) => alive(overlay) && e.sender === overlay.webContents;
 const tellBar = (event) => { if (alive(bar)) bar.webContents.send("sky:event", event); };
-const info = () => ({ version: 12, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
+const info = () => ({ version: 13, platform: process.platform, consent: sky.consent, shortcut: sky.shortcut, shortcutOk, canAct: CAN_ACT });
 
 // The helper that moves the mouse and types. The app owns it and talks to it directly, so there is
 // no pairing to lose; if it ever stops, it is started again.
@@ -97,9 +97,9 @@ const askCompanion = (msg, ms) => new Promise((done) => {
   try { companion.send({ kind: "sky", id, ...msg }); } catch { asks.delete(id); clearTimeout(timer); done({ ok: false, error: "helper" }); }
 });
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-/** The title of the window that was in front after Sky Cloud's last step. */
+/** The title of the window that was in front after Shadow's last step. */
 let lastFront = "";
-/** A window's own handle, so the helper can tell Sky Cloud's windows from the user's. */
+/** A window's own handle, so the helper can tell Shadow's windows from the user's. */
 const handle = (w) => { try { const b = w.getNativeWindowHandle(); return b.length >= 8 ? Number(b.readBigInt64LE(0)) : b.readInt32LE(0); } catch { return 0; } };
 
 // ── The see-through layer ────────────────────────────────────────────────────────────────
@@ -115,7 +115,7 @@ function ensureOverlay() {
   // Passing mouse movement is still reported, so the layer can show the × on a drawing under the pointer.
   overlay.setIgnoreMouseEvents(true, { forward: true });
   overlay.setAlwaysOnTop(true, "screen-saver");
-  // Sky Cloud must not see (or act on) its own drawings: keep them out of every screen capture.
+  // Shadow must not see (or act on) its own drawings: keep them out of every screen capture.
   overlay.setContentProtection(true);
   overlay.loadFile(path.join(__dirname, "overlay.html"));
   return overlay;
@@ -217,7 +217,7 @@ function createBar() {
   barReady = false;
   bar = new BrowserWindow({
     ...barSpot(barSlot, BAR_MIN), show: false, frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false,
-    fullscreenable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true, title: "Sky Cloud", backgroundColor: "#00000000",
+    fullscreenable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true, title: "Shadow", backgroundColor: "#00000000",
     webPreferences: { contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, "preload.cjs") },
   });
   bar.setAlwaysOnTop(true, "screen-saver");
@@ -255,7 +255,7 @@ function openSetup() {
 }
 
 // ── Stop keys and "your mouse wins" ──────────────────────────────────────────────────────
-// Esc is taken from other apps only while Sky Cloud is acting or waiting on a review.
+// Esc is taken from other apps only while Shadow is acting or waiting on a review.
 const escOn = () => { try { globalShortcut.register("Escape", () => { settleReview("declined"); tellBar({ type: "escape" }); }); } catch { /* Stop on the bar still works */ } };
 const escOff = () => { try { globalShortcut.unregister("Escape"); } catch { /* was not registered */ } };
 function setBusy(on) {
@@ -310,14 +310,14 @@ async function carryOut(a) {
       // Files and the clipboard leave the screen as it was; a command or a moved window may not.
       const changes = (a.type === "run" && (a.op === "run" || a.op === "start")) || (a.type === "window" && a.op !== "list");
       if (!changes) return out;
-      await pause(350);
+      // The command already returned its exit/output; observe now rather than sleeping unconditionally.
       const s = await scan(4000);
       if (s.front) lastFront = s.front;
       return s.seen ? { ...out, seen: s.seen, changed: sawChange(s) } : out;
     }
     const esc = busy && pressesEsc(a);
     let done;
-    // The bar is invisible to Sky Cloud's eyes; a click aimed behind it must reach what is behind it.
+    // The bar is invisible to Shadow's eyes; a click aimed behind it must reach what is behind it.
     const through = alive(bar) && bar.isVisible() && hits(a, bar.getBounds(), screen.getPrimaryDisplay().bounds);
     quietUntil = Date.now() + 8000;
     if (esc) escOff();
@@ -328,7 +328,7 @@ async function carryOut(a) {
     try {
       const r = await askCompanion({ op: "act", action: a, own }, 30000);
       if (!r.ok) return { ok: false, error: text(r.error, 300) };
-      // Where the click really landed, so Sky Cloud's own pointer is drawn there.
+      // Where the click really landed, so Shadow's own pointer is drawn there.
       const at = r.at && typeof r.at.nx === "number" && typeof r.at.ny === "number" ? { at: { x: num(r.at.nx), y: num(r.at.ny) } } : {};
       done = { ok: true, result: text(r.result, 600), ...at, settled: true };
     } finally {
@@ -338,6 +338,9 @@ async function carryOut(a) {
       if (esc && busy) escOn();
     }
     if (a.type === "wait") return done;
+    // Select/copy changes neither layout nor the controls list. These are executed, NOT verified:
+    // clipboard read or a final look must prove the result. Never skip navigation, paste or mixed chords.
+    if (a.type === "key" && /^(?:\^a|\^c)+$/.test(a.keys || "")) return done;
     // The helper has already read the field back. Typing alone needs no whole-window scan;
     // submitting or a failed read-back still follows the full observation path below.
     if (a.type === "type" && !a.keys && /the field shows the text/.test(done.result)) return done;
@@ -428,7 +431,7 @@ function wireIpc() {
     const verdict = policy.judge(a);
     if (verdict.level === "refuse") { audit(a, "refuse", "refused", verdict.why); return { ok: false, error: "policy", detail: verdict.why }; }
     const at = typeof a.nx === "number" && typeof a.ny === "number" ? { x: a.nx, y: a.ny } : null;
-    const answer = await askUser(`${policy.describe(a)}. ${verdict.why || "Sky Cloud asked you to look at this step first."}`, at);
+    const answer = await askUser(`${policy.describe(a)}. ${verdict.why || "Shadow asked you to look at this step first."}`, at);
     audit(a, verdict.level, answer);
     if (answer !== "approved") return { ok: false, error: answer };
     grants.issue(a, Date.now());
@@ -438,7 +441,7 @@ function wireIpc() {
   ipcMain.on("overlay:idle", (e) => { if (fromOverlay(e)) hideOverlay(); });
 }
 
-/** The main screen goes straight to Sky Cloud's bar, with no picker, and to nothing else. */
+/** The main screen goes straight to Shadow's bar, with no picker, and to nothing else. */
 function wireCapture() {
   session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
     let allowed = false;
@@ -470,7 +473,7 @@ async function createWindow(page = "/") {
     icon: path.join(__dirname, "icon.png"),
     webPreferences: { contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, "preload.cjs") },
   });
-  // Closing AURA closes Sky Cloud with it; nothing keeps watching the screen afterwards.
+  // Closing AURA closes Shadow with it; nothing keeps watching the screen afterwards.
   win.on("closed", () => { win = null; for (const w of [bar, overlay]) { try { if (alive(w)) w.destroy(); } catch { /* already gone */ } } });
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: "deny" }; });
   const code = companion ? await waitForPairCode() : "";
@@ -482,7 +485,7 @@ function createTray() {
     tray = new Tray(path.join(__dirname, "icon.png"));
     tray.setToolTip("AURA");
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: "Open Sky Cloud", click: () => openBar() },
+      { label: "Open Shadow", click: () => openBar() },
       { label: "Open AURA", click: () => (alive(win) ? (win.show(), win.focus()) : createWindow()) },
       { type: "separator" },
       { label: "Quit", click: () => app.quit() },
