@@ -29,7 +29,7 @@ function fixture(response: { data: unknown; error: unknown }) {
   q["maybeSingle"] = vi.fn(async () => response);
   q["single"] = vi.fn(async () => response);
   q["then"] = vi.fn((resolve: (v: unknown) => unknown) => Promise.resolve(response).then(resolve));
-  const from = vi.fn(() => q);
+  const from = vi.fn((_table: string) => q);
   return {
     user: { userId: uid, email: "", token: "", sb: { from } } as unknown as RequestUser,
     q,
