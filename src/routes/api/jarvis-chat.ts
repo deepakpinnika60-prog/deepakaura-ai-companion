@@ -148,7 +148,7 @@ export const Route = createFileRoute("/api/jarvis-chat")({
         body.knowledge = [];
         if (signedIn && useMemory) {
           try {
-            const { data } = await signedIn.sb.from("memories").select("content").eq("user_id", signedIn.userId).order("created_at", { ascending: false }).limit(60);
+            const { data } = await signedIn.sb.from("memories").select("content").eq("user_id", signedIn.userId).not("content", "like", "[MAX Workspace] %").order("created_at", { ascending: false }).limit(60);
             body.memories = (data ?? []).map((row: { content?: unknown }) => (typeof row.content === "string" ? row.content.slice(0, 4000) : "")).filter(Boolean);
           } catch { /* memory is optional context: an unreadable store means none */ }
         }

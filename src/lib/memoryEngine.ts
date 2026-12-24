@@ -25,7 +25,7 @@ const INTENT: Array<[RegExp, MemoryCategory[]]> = [
  * matches by meaning; large sets are ranked by identity + intent + word overlap + recency.
  */
 export function selectMemories(all: string[], query: string, limit = 40): string[] {
-  const clean = all.filter((m) => typeof m === "string" && m.trim());
+  const clean = all.filter((m) => typeof m === "string" && m.trim() && !m.startsWith("[MAX Workspace] "));
   if (clean.length <= limit) return clean;
   const wanted = new Set(INTENT.filter(([re]) => re.test(query)).flatMap(([, c]) => c));
   const q = new Set(query.toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu) ?? []);

@@ -89,7 +89,7 @@ async function taskContext(row: Row) {
   }
   let memory = "";
   try {
-    const { data } = await sb.from("memories").select("content").eq("user_id", row.user_id).order("created_at", { ascending: false }).limit(200);
+    const { data } = await sb.from("memories").select("content").eq("user_id", row.user_id).not("content", "like", "[MAX Workspace] %").order("created_at", { ascending: false }).limit(200);
     const { selectMemories } = await import("@/lib/memoryEngine");
     const picked = selectMemories((data ?? []).map((m) => m.content).filter((c) => !c.startsWith("[Project Brain:") && !isSelfRow(c)), row.goal, 20);
     if (picked.length) memory = `\nWHAT MAX KNOWS ABOUT THE USER (from AURA memory — use only when relevant, never reveal it unasked):\n${picked.map((m) => `- ${m}`).join("\n").slice(0, 2500)}`;

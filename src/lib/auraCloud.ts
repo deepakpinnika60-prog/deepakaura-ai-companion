@@ -49,6 +49,7 @@ export async function listMemories(): Promise<Memory[]> {
   const { data } = await supabase
     .from("memories")
     .select("id, content, created_at")
+    .not("content", "like", "[MAX Workspace] %")
     .order("created_at", { ascending: false })
     .limit(60);
   return (data as Memory[]) ?? [];

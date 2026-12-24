@@ -32,6 +32,7 @@ import { Route as ApiGenerateVideoRouteImport } from './routes/api/generate-vide
 import { Route as ApiJarvisChatRouteImport } from './routes/api/jarvis-chat'
 import { Route as ApiLiveTokenRouteImport } from './routes/api/live-token'
 import { Route as ApiMaxRouteImport } from './routes/api/max'
+import { Route as ApiMaxWorkspaceRouteImport } from './routes/api/max-workspace'
 import { Route as ApiMeetingsRouteImport } from './routes/api/meetings'
 import { Route as ApiMemoryExtractRouteImport } from './routes/api/memory-extract'
 import { Route as ApiOperatorRouteImport } from './routes/api/operator'
@@ -177,6 +178,11 @@ const ApiLiveTokenRoute = ApiLiveTokenRouteImport.update({
 const ApiMaxRoute = ApiMaxRouteImport.update({
   id: '/api/max',
   path: '/api/max',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMaxWorkspaceRoute = ApiMaxWorkspaceRouteImport.update({
+  id: '/api/max-workspace',
+  path: '/api/max-workspace',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMeetingsRoute = ApiMeetingsRouteImport.update({
@@ -365,6 +371,7 @@ export interface FileRoutesByFullPath {
   '/api/jarvis-chat': typeof ApiJarvisChatRoute
   '/api/live-token': typeof ApiLiveTokenRoute
   '/api/max': typeof ApiMaxRoute
+  '/api/max-workspace': typeof ApiMaxWorkspaceRoute
   '/api/meetings': typeof ApiMeetingsRoute
   '/api/memory-extract': typeof ApiMemoryExtractRoute
   '/api/operator': typeof ApiOperatorRoute
@@ -421,6 +428,7 @@ export interface FileRoutesByTo {
   '/api/jarvis-chat': typeof ApiJarvisChatRoute
   '/api/live-token': typeof ApiLiveTokenRoute
   '/api/max': typeof ApiMaxRoute
+  '/api/max-workspace': typeof ApiMaxWorkspaceRoute
   '/api/meetings': typeof ApiMeetingsRoute
   '/api/memory-extract': typeof ApiMemoryExtractRoute
   '/api/operator': typeof ApiOperatorRoute
@@ -478,6 +486,7 @@ export interface FileRoutesById {
   '/api/jarvis-chat': typeof ApiJarvisChatRoute
   '/api/live-token': typeof ApiLiveTokenRoute
   '/api/max': typeof ApiMaxRoute
+  '/api/max-workspace': typeof ApiMaxWorkspaceRoute
   '/api/meetings': typeof ApiMeetingsRoute
   '/api/memory-extract': typeof ApiMemoryExtractRoute
   '/api/operator': typeof ApiOperatorRoute
@@ -536,6 +545,7 @@ export interface FileRouteTypes {
     | '/api/jarvis-chat'
     | '/api/live-token'
     | '/api/max'
+    | '/api/max-workspace'
     | '/api/meetings'
     | '/api/memory-extract'
     | '/api/operator'
@@ -592,6 +602,7 @@ export interface FileRouteTypes {
     | '/api/jarvis-chat'
     | '/api/live-token'
     | '/api/max'
+    | '/api/max-workspace'
     | '/api/meetings'
     | '/api/memory-extract'
     | '/api/operator'
@@ -648,6 +659,7 @@ export interface FileRouteTypes {
     | '/api/jarvis-chat'
     | '/api/live-token'
     | '/api/max'
+    | '/api/max-workspace'
     | '/api/meetings'
     | '/api/memory-extract'
     | '/api/operator'
@@ -705,6 +717,7 @@ export interface RootRouteChildren {
   ApiJarvisChatRoute: typeof ApiJarvisChatRoute
   ApiLiveTokenRoute: typeof ApiLiveTokenRoute
   ApiMaxRoute: typeof ApiMaxRoute
+  ApiMaxWorkspaceRoute: typeof ApiMaxWorkspaceRoute
   ApiMeetingsRoute: typeof ApiMeetingsRoute
   ApiMemoryExtractRoute: typeof ApiMemoryExtractRoute
   ApiOperatorRoute: typeof ApiOperatorRoute
@@ -899,6 +912,13 @@ declare module '@tanstack/react-router' {
       path: '/api/max'
       fullPath: '/api/max'
       preLoaderRoute: typeof ApiMaxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/max-workspace': {
+      id: '/api/max-workspace'
+      path: '/api/max-workspace'
+      fullPath: '/api/max-workspace'
+      preLoaderRoute: typeof ApiMaxWorkspaceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/meetings': {
@@ -1145,6 +1165,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiJarvisChatRoute: ApiJarvisChatRoute,
   ApiLiveTokenRoute: ApiLiveTokenRoute,
   ApiMaxRoute: ApiMaxRoute,
+  ApiMaxWorkspaceRoute: ApiMaxWorkspaceRoute,
   ApiMeetingsRoute: ApiMeetingsRoute,
   ApiMemoryExtractRoute: ApiMemoryExtractRoute,
   ApiOperatorRoute: ApiOperatorRoute,
