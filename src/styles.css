@@ -1536,7 +1536,7 @@ a[href*="lovable.app/?utm"] {
 .max-workspace .mx-history-more {display:flex;gap:10px;align-items:center;justify-content:center;color:var(--muted-foreground);margin:24px 0 0;}
 .max-workspace .mx-history-more small {font-size:9px;}
 .max-workspace .mx-error-banner {display:flex;gap:10px;justify-content:center;align-items:center;padding:10px 16px;background:var(--destructive);color:var(--destructive-foreground);font-size:11px;}
-.max-workspace.mx-dialog {width:calc(100vw - 28px);max-height:90dvh;overflow:auto;color:var(--foreground);border-radius:18px;border-color:var(--border);padding:28px;transition-property:opacity,transform;}
+.max-workspace.mx-dialog {background:var(--background);animation:none!important;opacity:1;width:calc(100vw - 28px);max-height:90dvh;overflow:auto;color:var(--foreground);border-radius:18px;border-color:var(--border);padding:28px;transition-property:opacity,transform;}
 .max-workspace .mx-field {display:flex;flex-direction:column;gap:8px;font-size:11px;color:var(--muted-foreground);}
 .max-workspace .mx-field input,.max-workspace .mx-field textarea {width:100%;border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--card);font-size:13px;color:var(--foreground);color-scheme:dark;resize:vertical;}
 .light .max-workspace .mx-field input {color-scheme:light;}
@@ -1772,3 +1772,14 @@ a[href*="lovable.app/?utm"] {
  .max-workspace .mx-breadcrumb {display:flex;}
 }
 @media(prefers-reduced-motion:reduce) {.max-workspace .mx-home-apps button,.max-workspace .mx-connector-card {transition:none;}.max-workspace .mx-home-apps button:hover,.max-workspace .mx-connector-card:hover {transform:none;}}
+
+/* MAX reminders and voice retain the workspace's scoped visual contract. */
+.max-workspace .mx-reminders {margin:18px 0 28px;padding:18px;border:1px solid var(--border);border-radius:16px;background:var(--card);}
+.max-workspace .mx-reminders-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}
+.max-workspace .mx-reminders-heading h3 {display:flex;align-items:center;gap:8px;margin:0;font-size:16px;}
+.max-workspace .mx-reminder-item {display:grid;grid-template-columns:18px minmax(0,1fr) repeat(3,auto);align-items:center;gap:8px;padding:14px 0;border-top:1px solid var(--border);}
+.max-workspace .mx-reminder-item>div {min-width:0;}.max-workspace .mx-reminder-item strong {display:block;font-size:12px;overflow-wrap:anywhere;}.max-workspace .mx-reminder-item small {display:block;font-size:10px;color:var(--muted-foreground);margin-top:5px;line-height:1.7;}
+.max-workspace .mx-reminder-form {display:flex;flex-direction:column;gap:16px;}
+.max-workspace.mx-voice {max-width:560px;}.max-workspace .mx-voice-agent {display:flex;align-items:center;flex-direction:column;gap:15px;padding:20px;}.max-workspace .mx-voice-agent span {font-size:12px;color:var(--muted-foreground);}
+.max-workspace .mx-voice-actions {display:flex;flex-wrap:wrap;gap:8px;justify-content:center;}.max-workspace .mx-voice-caption {font-size:13px;line-height:1.8;padding:14px;border-radius:14px;background:var(--muted);max-height:150px;overflow:auto;}
+@media(max-width:600px) {.max-workspace .mx-reminders {padding:14px;}.max-workspace .mx-reminder-item {grid-template-columns:18px minmax(0,1fr);}.max-workspace .mx-reminder-item>button {grid-row:2;}.max-workspace .mx-reminders-heading {align-items:flex-start;}.max-workspace .mx-header-actions {gap:1px;}}

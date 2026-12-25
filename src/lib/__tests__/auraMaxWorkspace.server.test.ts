@@ -14,6 +14,7 @@ function fixture(response: { data: unknown; error: unknown }) {
     "select",
     "eq",
     "like",
+    "lte",
     "not",
     "or",
     "order",

@@ -1,4 +1,9 @@
 # Current completion tasks
+## MAX remaining implementation and verification (25 Dec, current)
+- [x] Private timed reminders use existing Cloud workspace storage: future-time validation, owner read/cron due processing, compare-and-set, Upcoming/Feed, edit/complete/cancel and regression tests. No new paid scheduler or device-only storage.
+- [x] MAX voice entry uses existing Live transport and quota/auth checks, server-locked MAX identity without action tools, explicit Start consent, mute/speaker/interrupt/end/cleanup and reviewed transcript handoff; startup cancellation and stale callback tests passed.
+- [x] Full regression 1657 passed / 5 skipped; final changed-area 44 passed. Real password-gated Chromium desktop/compact/phone checks, reminders/voice unsigned denial, APIs/cron 401, five tabs, goals/connectors/browser/space/install, AURA isolation and opaque dialog backgrounds passed. Android preparation Python test passed. Latest build OK.
+- [ ] Live account/persistence/voice/provider and published-device validation blocked: Cloud is confirmed paused; no paid services or provider test calls approved. Persistent personal desktop, mailbox/vault and vendor-approved connector parity cannot be provisioned under current limits.
 ## MAX complete presentation rebuild (25 Dec, current)
 - [x] Replaced old MAX presentation with a dark messaging workspace, centered status, app strip/vector marks and six goal category entries; preserved tasks, Cloud storage, account gates, AURA and Shadow.
 - [x] Owner confirmed Meta Muse; inspected actual public chat/menu/goals/feed captures and official tour transcript. No copied Meta brand assets or unverified pixel-perfect claim.

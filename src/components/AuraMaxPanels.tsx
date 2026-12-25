@@ -570,6 +570,7 @@ export function MaxStatusHub({
   onOpen,
   onStart,
   activity,
+  reminderPanel,
 }: {
   open: boolean;
   onClose: () => void;
@@ -583,6 +584,7 @@ export function MaxStatusHub({
   onOpen: (id: string) => void;
   onStart: (g: string) => void;
   activity: ReactNode;
+  reminderPanel?: ReactNode;
 }) {
   const [text, setText] = useState("");
   const [id, setId] = useState<string>();
@@ -658,6 +660,7 @@ export function MaxStatusHub({
           )}
           {tab === "upcoming" && (
             <>
+              {reminderPanel}
               {repeats.length ? (
                 repeats.map((t) => (
                   <div key={t.id} className="mx-upcoming">

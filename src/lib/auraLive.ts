@@ -24,7 +24,7 @@ export type LiveConfig = {
   customInstructions?: string;
   history?: { role: "user" | "assistant"; content: string }[];
   /** Which product opens the session; Sky Cloud gets its own instructions and tools from the server. */
-  surface?: "live" | "skycloud";
+  surface?: "live" | "skycloud" | "max";
 };
 
 /** What a product-specific tool handler gives back to the model. `silent` keeps the model from talking about it. */

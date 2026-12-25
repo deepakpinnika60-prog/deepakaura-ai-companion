@@ -1,4 +1,5 @@
 import type { RequestUser } from "./requestAuth.server";
+import { reminderSaveError } from "./auraMaxReminders";
 import {
   decodeWorkspace,
   encodeWorkspace,
@@ -80,6 +81,8 @@ export async function workspaceRequest(user: RequestUser, raw: unknown): Promise
         });
   }
   if (body.op === "list") {
+    const { settleMaxReminders } = await import("./auraMaxReminders.server");
+    try { await settleMaxReminders(db, user.userId); } catch { return fail(); }
     const { data, error } = await db
       .from("memories")
       .select("id,content,created_at")
@@ -186,6 +189,10 @@ export async function workspaceRequest(user: RequestUser, raw: unknown): Promise
       .eq("user_id", user.userId)
       .eq("id", body.id);
     return error ? fail() : Response.json({ ok: true });
+  }
+  if (body.op === "save") {
+    const message = reminderSaveError(body.record, prior, Date.now());
+    if (message) return Response.json({ error: message }, { status: 400 });
   }
   const content = body.op === "rule" ? MAX_RULE_PREFIX + body.text : encodeWorkspace(body.record);
   const write =

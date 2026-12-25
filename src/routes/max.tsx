@@ -15,6 +15,7 @@ import {
   taskLink,
   type MaxConversation,
   type MaxObjective,
+  type MaxReminder,
   type MaxTaskLink,
   type MaxWorkspaceData,
   type WorkspaceRecord,
@@ -29,6 +30,8 @@ import {
   ChevronRight,
   Target,
   Activity,
+  Bell,
+  Phone,
   ArrowRight,
   Briefcase,
   Cpu,
@@ -77,6 +80,8 @@ import { AuraMaxConnectors } from "@/components/AuraMaxConnectors";
 import { AuraMaxBrowser } from "@/components/AuraMaxBrowser";
 import { AuraMaxBrand } from "@/components/AuraMaxBrand";
 import { AuraMaxAppIcon } from "@/components/AuraMaxAppIcon";
+import { AuraMaxVoice } from "@/components/AuraMaxVoice";
+import { AuraMaxReminders } from "@/components/AuraMaxReminders";
 import { MaxIdeaArtwork } from "@/components/MaxIdeaArtwork";
 import { RichAnswer } from "@/components/RichAnswer";
 import { FactCheckCard, SourceCards } from "@/components/MaxSources";
@@ -411,6 +416,8 @@ function MaxPage() {
   const [goalId, setGoalId] = useState<string | null>(null);
   const [fresh, setFresh] = useState(false);
   const [hub, setHub] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  useEffect(() => setVoiceOpen(false), [pane]);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [browserGoal, setBrowserGoal] = useState("");
   const [browserVisited, setBrowserVisited] = useState(false);
@@ -1217,6 +1224,9 @@ function MaxPage() {
         <Plus size={18} />
         Create a space
       </button>
+      <button type="button" className="mx-rail-connectors" onClick={() => { setShowList(false); openHub("upcoming"); }}>
+        <Bell size={18} />Reminders<ChevronRight size={14} />
+      </button>
       <div className="mx-rail-divider" />
       <div className="mx-rail-caption">
         YOUR SPACES
@@ -1360,6 +1370,7 @@ function MaxPage() {
             </button>
           </div>
           <div className="mx-header-actions">
+            <Button variant="ghost" size="icon" aria-label="Talk to MAX" onClick={() => setVoiceOpen(true)}><Phone size={18} /></Button>
             <Button
               variant="ghost"
               size="icon"
@@ -1612,11 +1623,10 @@ function MaxPage() {
                   )}
                 </div>
               ) : pane === "feed" ? (
-                <MaxFeed
-                  tasks={tasks}
-                  onOpen={openTask}
-                  onBrief={() => pickIdea(IDEAS[3]?.g ?? "")}
-                />
+                <>
+                  <MaxFeed tasks={tasks} onOpen={openTask} onBrief={() => pickIdea(IDEAS[3]?.g ?? "")} />
+                  <AuraMaxReminders reminders={records.filter((r): r is MaxReminder => r.kind === "reminder")} signedIn={signedIn === true} onSave={saveRecord} onDelete={deleteRecord} />
+                </>
               ) : pane === "goals" ? (
                 <MaxGoals
                   goals={objectives}
@@ -1855,6 +1865,7 @@ function MaxPage() {
         onDelete={deleteRecord}
         onOpen={openTask}
         onStart={pickIdea}
+        reminderPanel={<AuraMaxReminders reminders={records.filter((r): r is MaxReminder => r.kind === "reminder")} signedIn={signedIn === true} onSave={saveRecord} onDelete={deleteRecord} />}
         activity={
           <>
             <MissionControl tasks={tasks} onOpen={openTask} act={taskAction} />
@@ -1872,6 +1883,7 @@ function MaxPage() {
           </>
         }
       />
+      <AuraMaxVoice open={voiceOpen} signedIn={signedIn === true} onClose={() => setVoiceOpen(false)} onUse={(text) => { setPane("chat"); setGoal(text); inputRef.current?.focus(); }} />
       <Dialog open={conversationDialog} onOpenChange={setConversationDialog}>
         <DialogContent className="max-workspace mx-dialog">
           <DialogTitle>Create a space</DialogTitle>

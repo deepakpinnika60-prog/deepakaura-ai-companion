@@ -9,6 +9,7 @@ import { buildSkyInstruction, buildSkySetup } from "@/lib/skycloud/skyProtocol";
 import { LIVE_TIMING } from "@/lib/auraLiveControl";
 import { liveCredentials, mintLiveToken, signLiveReceipt, verifyLiveReceipt, type LiveReceipt } from "@/lib/auraLiveKeys.server";
 import { LIVE_RECOVERY } from "@/lib/auraLiveRecovery";
+import { buildMaxVoiceSetup } from "@/lib/auraMaxVoice";
 
 /**
  * AURA Live (Gemini Live API).
@@ -51,6 +52,7 @@ export const Route = createFileRoute("/api/live-token")({
           const settings = await getAppSettings();
           if (!settings.live_enabled) return Response.json({ error: "LIVE_DISABLED", message: "AURA Live is paused for maintenance right now. Please continue in chat." }, { status: 503 });
           if (sky && !settings.skycloud_enabled) return Response.json({ error: "LIVE_DISABLED", message: "Shadow is paused by the owner right now. Please try again later." }, { status: 503 });
+          if (body.surface === "max" && !settings.max_enabled) return Response.json({ error: "LIVE_DISABLED", message: "MAX is paused by the owner right now. Please try again later." }, { status: 503 });
         }
         let receipt: LiveReceipt = existing ?? { id: crypto.randomUUID(), owner: user.userId, expires: Date.now() + LIVE_RECOVERY.sessionMs, tier, slot: "", failed: [], reconnects: 0 };
         if (existing && existing.tier !== tier) return Response.json({ error: "LIVE_SESSION_EXPIRED", message: "Your Live access changed. Start a new conversation." }, { status: 409 });
@@ -76,7 +78,7 @@ export const Route = createFileRoute("/api/live-token")({
           const claimed = await user.sb.rpc("claim_aura_live_recovery", { _session: existing.id, _revision: existing.reconnects });
           if (claimed.error || !claimed.data) return Response.json({ error: "LIVE_SESSION_EXPIRED", message: "This connection was already resumed or expired. Please start a new conversation." }, { status: 409 });
         }
-        const setup = sky ? buildSkySetup({ instruction: text, voiceName: liveVoiceFor(persona.id), drive }) : buildLiveSetup({ instruction: text, voiceName: liveVoiceFor(persona.id) });
+        const setup = sky ? buildSkySetup({ instruction: text, voiceName: liveVoiceFor(persona.id), drive }) : body.surface === "max" ? buildMaxVoiceSetup() : buildLiveSetup({ instruction: text, voiceName: liveVoiceFor(persona.id) });
         // Resumption handles belong to the original credential/project. A key switch starts a fresh provider session.
         const result = await mintLiveToken(credentials, (credentialSlot: string) => ({ ...setup, sessionResumption: handle && credentialSlot === receipt.slot ? { handle } : {} }), AbortSignal.any([request.signal, AbortSignal.timeout(LIVE_TIMING.setupMs)]));
         receipt = { ...receipt, failed: [...new Set([...receipt.failed, ...result.failed])], slot: result.slot ?? receipt.slot };

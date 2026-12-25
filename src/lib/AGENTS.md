@@ -77,3 +77,6 @@
 - Owner feature switches (app builder, MAX, Web Operator, pictures, videos) are enforced server-side with featurePaused; MAX pauses only new tasks and the Operator still lets a session be closed — a pause must never strand running work or an open cloud browser.
 - App pictures come from /api/public/app-photo (appPhoto.server: Openverse photographs, then Wikimedia Commons, then Wikipedia; keyless, fixed hosts, unsafe subjects refused, gradient when nothing is found) — the route is public because built apps run in a frame with no session, so it must never use a paid or keyed source.
 - kit.game drives its loop with animation frames plus a 40 ms timer fallback, and the check frame sits on screen but invisible — browsers stop animation frames in off-screen or hidden frames, which made every game look frozen to the automatic checks.
+
+- MAX reminders are owner-private workspace records, dueAt-first canonical UTC JSON, settled by compare-and-set in owner reads and the existing authenticated MAX cron; no extra scheduler or third-party delivery, preserving quota and privacy.
+- MAX voice uses the existing Live transport with a server-locked MAX identity and no action tools; reviewed transcript handoff never starts tasks automatically, preserving approvals and AURA/Shadow behavior.

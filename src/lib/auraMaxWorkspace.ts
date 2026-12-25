@@ -6,6 +6,12 @@ export const MAX_RULE_PREFIX = "[MAX Rule] ";
 export const workspaceRecordSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("conversation"), title: z.string().trim().min(1).max(120) }),
   z.object({
+    kind: z.literal("reminder"),
+    title: z.string().trim().min(1).max(200),
+    dueAt: z.string().datetime(),
+    status: z.enum(["scheduled", "due", "done", "cancelled"]),
+  }),
+  z.object({
     kind: z.literal("goal"),
     title: z.string().trim().min(1).max(200),
     notes: z.string().max(2000),
@@ -32,6 +38,7 @@ export type WorkspaceRecord = z.infer<typeof workspaceRecordSchema>;
 export type WorkspaceRow = WorkspaceRecord & { id: string; created_at: string };
 export type MaxConversation = Extract<WorkspaceRow, { kind: "conversation" }>;
 export type MaxObjective = Extract<WorkspaceRow, { kind: "goal" }>;
+export type MaxReminder = Extract<WorkspaceRow, { kind: "reminder" }>;
 export type MaxTaskLink = Extract<WorkspaceRow, { kind: "link" }>;
 export type MaxRule = { id: string; text: string; created_at: string };
 export type MaxWorkspaceData = { records: WorkspaceRow[]; rules: MaxRule[]; hasMore: boolean };
@@ -71,7 +78,12 @@ export const workspaceBodySchema = z.discriminatedUnion("op", [
   }),
 ]);
 export function encodeWorkspace(record: WorkspaceRecord) {
-  return MAX_WORKSPACE_PREFIX + JSON.stringify(workspaceRecordSchema.parse(record));
+  const parsed = workspaceRecordSchema.parse(record);
+  if (parsed.kind === "reminder") {
+    const { dueAt, ...rest } = parsed;
+    return MAX_WORKSPACE_PREFIX + JSON.stringify({ dueAt: new Date(dueAt).toISOString(), ...rest });
+  }
+  return MAX_WORKSPACE_PREFIX + JSON.stringify(parsed);
 }
 export function decodeWorkspace(row: {
   id: string;

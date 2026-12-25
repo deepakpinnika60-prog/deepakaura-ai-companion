@@ -13,6 +13,6 @@ export function parseLiveConfig(value: unknown) {
   }
   const handle = text(obj['handle'], 200);
   const sessionTicket = text(obj['sessionTicket'], 2001);
-  const surface = obj['surface'] === "skycloud" ? "skycloud" as const : "live" as const;
+  const surface = obj['surface'] === "skycloud" ? "skycloud" as const : obj['surface'] === "max" ? "max" as const : "live" as const;
   return { surface, persona: text(obj['persona'], 60), userName: text(obj['userName'], 60), customInstructions: text(obj['customInstructions'], 1500), memories, history, failover: obj['failover'] === true, ...(sessionTicket ? { sessionTicket } : {}), ...(handle && handle.length < 200 ? { handle } : {}) };
 }
