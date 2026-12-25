@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
-import { GoogleApps } from "./MaxExtras";
+import { AuraMaxConnectors } from "./AuraMaxConnectors";
 import { MaxSelfPanel } from "./MaxSelfPanel";
 import { ApprovalQueue } from "./MaxEmployees";
 import { splitHandoffs, employeeLabel } from "@/lib/maxEmployees";
@@ -593,7 +593,7 @@ export function MaxStatusHub({
             ["approvals", "Approvals"],
             ["upcoming", "Upcoming"],
             ["memory", "Memory"],
-            ["apps", "Apps"],
+            ["apps", "Connectors"],
           ].map(([k, label]) => (
             <button
               type="button"
@@ -753,20 +753,7 @@ export function MaxStatusHub({
               <MaxSelfPanel onStart={onStart} />
             </>
           )}
-          {tab === "apps" && (
-            <>
-              <h3>Connected tools, clear boundaries.</h3>
-              <p className="mx-footnote">
-                MAX reads your connected apps for research. Changing actions remain separate and
-                require approval.
-              </p>
-              <GoogleApps rows />
-              <p className="mx-footnote">
-                Additional connected services are managed in AURA Plugins. Connection availability
-                is reported by each service, not invented by MAX.
-              </p>
-            </>
-          )}
+          {tab === "apps" && <AuraMaxConnectors />}
         </div>
       </DialogContent>
     </Dialog>

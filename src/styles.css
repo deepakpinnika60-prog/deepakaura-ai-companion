@@ -1543,7 +1543,7 @@ a[href*="lovable.app/?utm"] {
 .max-workspace .mx-history-more {display:flex;gap:10px;align-items:center;justify-content:center;color:var(--muted-foreground);margin:24px 0 0;}
 .max-workspace .mx-history-more small {font-size:9px;}
 .max-workspace .mx-error-banner {display:flex;gap:10px;justify-content:center;align-items:center;padding:10px 16px;background:var(--destructive);color:var(--destructive-foreground);font-size:11px;}
-.max-workspace.mx-dialog {width:calc(100vw - 28px);max-height:90dvh;overflow:auto;color:var(--foreground);border-radius:18px;border-color:var(--border);padding:28px;}
+.max-workspace.mx-dialog {width:calc(100vw - 28px);max-height:90dvh;overflow:auto;color:var(--foreground);border-radius:18px;border-color:var(--border);padding:28px;transition-property:opacity,transform;}
 .max-workspace .mx-field {display:flex;flex-direction:column;gap:8px;font-size:11px;color:var(--muted-foreground);}
 .max-workspace .mx-field input,.max-workspace .mx-field textarea {width:100%;border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--card);font-size:13px;color:var(--foreground);color-scheme:dark;resize:vertical;}
 .light .max-workspace .mx-field input {color-scheme:light;}
@@ -1607,3 +1607,32 @@ a[href*="lovable.app/?utm"] {
 .max-workspace .mx-content:has(.mx-welcome) .mx-chat {display:flex;flex-direction:column;flex:1;}
 .max-workspace .mx-content:has(.mx-welcome) .mx-welcome {margin:auto;flex-shrink:0;padding:35px 0;}
 .max-workspace.mx-app :is(.mx-task-icon.mx-live>svg,.mx-upcoming .lucide-loader) {animation:none;}
+
+/* MAX-only connector workspace; AURA and Shadow retain their own styles. */
+.max-workspace .mx-connect-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+.max-workspace .mx-connect-heading h3 {margin:0;font-size:20px;letter-spacing:-.025em;}
+.max-workspace .mx-connection-summary {display:flex;align-items:center;gap:8px;margin:16px 0;padding:12px;border:1px solid var(--border);border-radius:12px;color:var(--muted-foreground);font-size:12px;}
+.max-workspace .mx-connector-notice {padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--muted);color:var(--foreground);font-size:12px;line-height:1.6;}
+.max-workspace .mx-connector-search {display:flex;align-items:center;gap:9px;margin-top:16px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;}
+.max-workspace .mx-connector-search input {width:100%;min-width:0;background:none;outline:none;font-size:13px;}
+.max-workspace .mx-connector-search:focus-within {outline:2px solid var(--primary);outline-offset:2px;}
+.max-workspace .mx-connector-filters {display:flex;flex-wrap:wrap;gap:6px;margin:14px 0;}
+.max-workspace .mx-connector-filters button {padding:7px 10px;border:1px solid var(--border);border-radius:20px;font-size:11px;color:var(--muted-foreground);}
+.max-workspace .mx-connector-filters button[aria-pressed=true] {background:var(--primary);color:var(--primary-foreground);border-color:var(--primary);}
+.max-workspace .mx-connector-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.max-workspace .mx-connector-card {display:grid;grid-template-columns:34px minmax(0,1fr) 15px;align-items:center;gap:10px;text-align:left;padding:14px 12px;border:1px solid var(--border);border-radius:13px;background:var(--card);transition:border-color .15s;}
+.max-workspace .mx-connector-card:hover {border-color:var(--primary);}
+.max-workspace .mx-connector-monogram {display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--muted);font-size:15px;font-weight:600;}
+.max-workspace .mx-connector-card strong {display:block;font-size:13px;}
+.max-workspace .mx-connector-card span>span {display:block;font-size:11px;color:var(--muted-foreground);margin:4px 0;line-height:1.5;}
+.max-workspace .mx-connector-card small {font-size:10px;color:var(--primary);}
+.max-workspace .mx-connector-detail {display:flex;flex-direction:column;align-items:flex-start;gap:12px;}
+.max-workspace .mx-connector-detail h3 {font-size:25px;}
+.max-workspace .mx-connector-tools {width:100%;border:1px solid var(--border);border-radius:12px;padding:8px 12px;}
+.max-workspace .mx-connector-tools li {display:flex;justify-content:space-between;gap:12px;padding:9px 0;font-size:12px;}
+.max-workspace .mx-connector-tools small {color:var(--muted-foreground);flex-shrink:0;}
+.max-workspace .mx-google-connectors {margin:16px 0;padding:12px 14px;border:1px solid var(--border);border-radius:12px;}
+.max-workspace .mx-google-connectors h4 {font-size:12px;font-weight:600;}
+.max-workspace .mx-connector-boundary {display:flex;align-items:flex-start;gap:8px;margin-top:20px;}
+.max-workspace .mx-connector-boundary svg {flex-shrink:0;margin-top:2px;}
+@media(max-width:600px) {.max-workspace .mx-connector-grid {grid-template-columns:1fr;} .max-workspace .mx-connector-tools li {flex-direction:column;gap:4px;} .max-workspace .mx-hub-tabs {overflow-x:auto;flex-shrink:0;} .max-workspace .mx-hub-tabs button {white-space:nowrap;}}

@@ -50,6 +50,9 @@ const CATALOG: CatalogApp[] = [
 
 const CATEGORIES: CatalogApp["category"][] = ["Popular", "Productivity", "Developer", "Learning"];
 
+/** Shared catalog; MAX supplies its own connector interface. */
+export const MCP_APP_CATALOG = CATALOG;
+
 async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
   return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
@@ -226,14 +229,21 @@ export function McpApps({ initialOpen }: { initialOpen?: string } = {}) {
   };
 
   const disconnect = async (c: Connection) => {
-    await fetch("/api/mcp/disconnect", {
+    try {
+    const response = await fetch("/api/mcp/disconnect", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({ id: c.id }),
     });
+    if (!response.ok) throw new Error("Could not disconnect the app. Please retry.");
     setConnections((l) => l.filter((x) => x.id !== c.id));
     window.dispatchEvent(new Event("aura-apps-changed"));
     toast.success(`${c.name} disconnected`);
+    return true;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not disconnect the app.");
+      return false;
+    }
   };
 
   const runTool = async (c: Connection, t: McpTool) => {
@@ -331,7 +341,7 @@ export function McpApps({ initialOpen }: { initialOpen?: string } = {}) {
           <button type="button" onClick={() => setOpenId(null)} aria-label={`Back from ${name}`} className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground/10 text-foreground"><ArrowLeft className="h-5 w-5" /></button>
           <span className="text-sm font-semibold text-foreground">{name}</span>
           {c ? (
-            <button type="button" aria-label={`Disconnect ${name}`} onClick={() => { void disconnect(c); setOpenId(null); }} className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground/10 text-foreground"><Trash2 className="h-4 w-4" /></button>
+            <button type="button" aria-label={`Disconnect ${name}`} onClick={() => { void disconnect(c).then((ok) => { if (ok) setOpenId(null); }); }} className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground/10 text-foreground"><Trash2 className="h-4 w-4" /></button>
           ) : <span className="h-10 w-10" />}
         </div>
         <AppIcon name={name} color={color} domain={domain} size={64} />
@@ -359,7 +369,7 @@ export function McpApps({ initialOpen }: { initialOpen?: string } = {}) {
                 <p className="text-[12px] text-muted-foreground">{c.status === "connected" ? "Connected" : c.status === "pending" ? "Waiting for sign-in" : "Needs reconnect"}</p>
               </div>
               {c.status !== "connected" && (
-                <button type="button" onClick={async () => { await disconnect(c); await connect(name, url); }} className="flex items-center gap-1 text-[12px] text-primary"><RefreshCw className="h-3 w-3" /> Reconnect</button>
+                <button type="button" onClick={async () => { if (await disconnect(c)) await connect(name, url); }} className="flex items-center gap-1 text-[12px] text-primary"><RefreshCw className="h-3 w-3" /> Reconnect</button>
               )}
             </div>
           </div>

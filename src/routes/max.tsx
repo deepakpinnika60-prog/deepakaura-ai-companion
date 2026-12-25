@@ -24,6 +24,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MessageSquare,
+  Link2,
   Menu,
   ChevronRight,
   Target,
@@ -1298,6 +1299,9 @@ function MaxPage() {
             <strong>{MAX_NAV.find((x) => x.id === pane)?.label ?? "Chat"}</strong>
           </div>
           <div className="mx-header-actions">
+            <Button variant="ghost" size="icon" aria-label="Open MAX connectors" onClick={() => { setHubTab("apps"); setHub(true); }}>
+              <Link2 size={18} />
+            </Button>
             <span className="mx-private">
               <ShieldCheck size={13} />
               {signedIn ? "Private workspace" : "Testing preview"}

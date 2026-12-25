@@ -1,4 +1,12 @@
 # Current completion tasks
+## MAX connector experience and Muse comparison (25 Dec)
+- [ ] Full Muse app/action parity is the owner's target. Public connector inventories conflict; exact in-app availability and account/service provisioning remain unverified. No invented integrations or purchases enabled.
+- [x] Restore original orange Bot identity in MAX, shared results and install icons; existing shared-result component uses the same identity (real share link not exercised).
+- [x] Bring existing 20-service catalog into MAX with search/categories, connected/pending/error states, permission labels, OAuth connection and explicit disconnect-before-reconnect. Google ready states render configured Gmail/Calendar/Drive controls. Preserve AURA and account gates; shared list/disconnect handlers no longer silently succeed on storage failure.
+- [x] Official Muse chat/connector/browser/productivity/finance/VM documentation researched; sourced comparison in .lovable/reviews/max-muse-comparison.md distinguishes verified capabilities from contradictory public directories and MAX partial/service-dependent gaps.
+- [x] Chromium: real current-password entry, unsigned connector mutation refusal, orange icon, search/empty result, phone dialog bounds; controlled signed-in responses exercised configured Google controls, pending vs connected, read/write labels, failed/successful disconnect, OAuth popup and outage refusal. 1619 tests passed / 5 skipped; final 31 targeted tests passed after final UI change. Build OK. Real provider authorization/execution and published-domain flow not tested.
+- [ ] Live account connections/task execution wait on active Cloud and verified account; persistent VM, purchases, mailbox and full voice need separate provisioned services and permission decisions.
+
 ## Temporary website password gate (25 Dec)
 - [x] Server-only shared password, encrypted 24-hour versioned cookie, fail-closed missing secrets, global page/API gate and Lock; existing account/paid checks unchanged.
 - [x] Full regression: 1612 passed / 5 skipped; 11 changed-area tests passed again. Real browser verified missing-secret fail-closed, phone/no overflow, wrong password, real encrypted fixture-session unlock/reload, Lock, tamper rejection, both AURA/MAX, and unchanged account-required API denial. No paid-provider calls or real owner sign-in.

@@ -1,0 +1,303 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link2, RefreshCw, Search, ShieldCheck, Loader2, ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "./ui/button";
+import { MCP_APP_CATALOG } from "./McpApps";
+import { GoogleApps } from "./MaxExtras";
+import { authHeaders } from "@/lib/authHeaders";
+import {
+  maxConnectionState,
+  maxConnectionUrl,
+  parseMaxConnections,
+  type MaxConnection,
+} from "@/lib/auraMaxConnections";
+
+/** Uses the same owner-scoped app connections as MAX's research engine. */
+export function AuraMaxConnectors() {
+  const [connections, setConnections] = useState<MaxConnection[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "signed-out" | "error">("loading");
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("All");
+  const [selected, setSelected] = useState<string>();
+  const [busy, setBusy] = useState<string>();
+  const [googleReady, setGoogleReady] = useState(false);
+  const [googleError, setGoogleError] = useState("");
+  const load = useCallback(async () => {
+    setState("loading");
+    setError("");
+    setGoogleReady(false);
+    setGoogleError("");
+    try {
+      const headers = await authHeaders();
+      if (!headers.Authorization) {
+        setConnections([]);
+        setState("signed-out");
+        return;
+      }
+      const res = await fetch("/api/mcp/list", { headers });
+      if (!res.ok)
+        throw new Error(
+          "Your connections could not be loaded. Retry when your account service is available.",
+        );
+      setConnections(parseMaxConnections(await res.json()));
+      setState("ready");
+      try {
+        const google = await fetch("/api/max", {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "google", op: "status" }),
+        });
+        if (!google.ok) throw new Error();
+        const data: unknown = await google.json();
+        const ready = data && typeof data === "object" && "ready" in data ? data.ready : null;
+        if (!Array.isArray(ready)) throw new Error();
+        setGoogleReady(ready.length > 0);
+        if (!ready.length)
+          setGoogleError("Google connections are not configured for this app yet.");
+      } catch {
+        setGoogleError(
+          "Google connection availability could not be checked. Retry before connecting.",
+        );
+      }
+    } catch (e) {
+      setConnections([]);
+      setState("error");
+      setError(e instanceof Error ? e.message : "Connections are unavailable.");
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+    const refresh = () => {
+      void load();
+    };
+    const message = (ev: MessageEvent) => {
+      if (ev.origin === window.location.origin && ev.data?.type === "aura-mcp") refresh();
+    };
+    window.addEventListener("aura-apps-changed", refresh);
+    window.addEventListener("message", message);
+    return () => {
+      window.removeEventListener("aura-apps-changed", refresh);
+      window.removeEventListener("message", message);
+    };
+  }, [load]);
+
+  async function change(name: string, url: string, connection?: MaxConnection) {
+    if (state !== "ready") return;
+    const popup = connection
+      ? null
+      : window.open("", "max-app-signin", "width=520,height=720,popup=yes");
+    if (!connection && !popup) {
+      toast.error("Allow the sign-in popup, then connect again.");
+      return;
+    }
+    setBusy(url);
+    try {
+      const headers = await authHeaders();
+      if (!headers.Authorization)
+        throw new Error("A verified account is required to connect apps.");
+      const res = await fetch(connection ? "/api/mcp/disconnect" : "/api/mcp/connect", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify(connection ? { id: connection.id } : { name, url }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        status?: string;
+        authorizationUrl?: string;
+      };
+      if (!res.ok) throw new Error(data.error || "The service could not complete this request.");
+      if (connection) toast.success(`${name} disconnected`);
+      else if (data.status === "oauth" && data.authorizationUrl && popup) {
+        popup.location.href = data.authorizationUrl;
+        toast.info(`Finish ${name} sign-in in the popup. MAX will refresh after authorization.`);
+      } else {
+        popup?.close();
+        if (data.status === "api_key_required")
+          throw new Error(`${name} needs official sign-in configuration before it can connect.`);
+        toast.info(`${name} connection requested. Check its status below.`);
+      }
+      window.dispatchEvent(new Event("aura-apps-changed"));
+    } catch (e) {
+      popup?.close();
+      toast.error(e instanceof Error ? e.message : "Could not update this connection.");
+    } finally {
+      setBusy(undefined);
+    }
+  }
+  const app = MCP_APP_CATALOG.find((a) => a.id === selected);
+  const conn = app
+    ? connections.find((c) => maxConnectionUrl(c.url) === maxConnectionUrl(app.url))
+    : connections.find((c) => c.id === selected);
+  const connected = connections.filter((c) => c.status === "connected").length;
+  const matches = MCP_APP_CATALOG.filter(
+    (a) =>
+      (filter === "All" ||
+        (filter === "Connected" &&
+          connections.some(
+            (c) => c.status === "connected" && maxConnectionUrl(c.url) === maxConnectionUrl(a.url),
+          )) ||
+        a.category === filter) &&
+      `${a.name} ${a.tagline}`.toLowerCase().includes(query.toLowerCase().trim()),
+  );
+  return (
+    <section className="mx-connectors">
+      <div className="mx-connect-heading">
+        <div>
+          <h3>Your apps, working together.</h3>
+          <p className="mx-footnote">
+            Research across your accounts. Review changes before they happen.
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Refresh MAX connectors"
+          onClick={() => void load()}
+          disabled={state === "loading" || !!busy}
+        >
+          <RefreshCw size={16} />
+        </Button>
+      </div>
+      <div className="mx-connection-summary">
+        <Link2 size={16} />
+        <span>
+          {state === "ready"
+            ? `${connected} connected · ${connections.filter((c) => c.status === "pending").length} awaiting sign-in`
+            : state === "loading"
+              ? "Checking your connections…"
+              : "Account connections unavailable"}
+        </span>
+      </div>
+      {state === "signed-out" && (
+        <p role="status" className="mx-connector-notice">
+          The website password opens screens only. A verified account and active Lovable Cloud are
+          required to connect private apps.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mx-error-banner">
+          {error}
+        </p>
+      )}
+      {selected && (app || conn) ? (
+        <div className="mx-connector-detail">
+          <Button variant="ghost" onClick={() => setSelected(undefined)}>
+            <ArrowLeft size={15} /> All connectors
+          </Button>
+          <h3>{app?.name ?? conn?.name}</h3>
+          <p className="mx-footnote">{app?.about ?? "A service connected to your own account."}</p>
+          <strong>{maxConnectionState(conn)}</strong>
+          <p className="mx-footnote">
+            MAX background tasks use read-only actions. Sending, publishing and other changes wait
+            for your approval. No access is granted just by opening this screen.
+          </p>
+          {conn && (
+            <ul className="mx-connector-tools">
+              {conn.tools.map((t) => (
+                <li key={t.name}>
+                  <span>{t.title ?? t.name}</span>
+                  <small>{t.readOnly ? "Read-only" : "Approval required"}</small>
+                </li>
+              ))}
+              {!conn.tools.length && <li>Actions appear after successful authorization.</li>}
+            </ul>
+          )}
+          <Button
+            disabled={state !== "ready" || !!busy}
+            onClick={() => void change(app?.name ?? conn!.name, app?.url ?? conn!.url, conn)}
+          >
+            {busy ? <Loader2 size={15} className="animate-spin" /> : null}
+            {conn ? "Disconnect" : "Connect account"}
+          </Button>
+          {conn && conn.status !== "connected" && (
+            <p className="mx-footnote">
+              To reconnect, disconnect this incomplete connection, then connect again. No existing
+              authorization is removed automatically.
+            </p>
+          )}
+        </div>
+      ) : (
+        <>
+          <label className="mx-connector-search">
+            <Search size={16} />
+            <input
+              aria-label="Search MAX connectors"
+              placeholder="Find an app or a capability"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <div className="mx-connector-filters">
+            {["All", "Connected", "Popular", "Productivity", "Developer", "Learning"].map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={filter === f}
+                onClick={() => setFilter(f)}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+          {(filter === "All" || filter === "Popular") && (
+            <div className="mx-google-connectors">
+              <h4>Email, calendar & files</h4>
+              {googleReady ? (
+                <ul>
+                  <GoogleApps rows q={query} />
+                </ul>
+              ) : (
+                <p className="mx-footnote">
+                  {googleError ||
+                    "Gmail, Google Calendar and Google Drive require a verified account and configured Google connections."}
+                </p>
+              )}
+            </div>
+          )}
+          <div className="mx-connector-grid">
+            {matches.map((a) => {
+              const c = connections.find(
+                (x) => maxConnectionUrl(x.url) === maxConnectionUrl(a.url),
+              );
+              return (
+                <button
+                  type="button"
+                  key={a.id}
+                  className="mx-connector-card"
+                  onClick={() => setSelected(a.id)}
+                  aria-label={`Manage ${a.name}`}
+                >
+                  <span className="mx-connector-monogram" aria-hidden="true">
+                    {a.name.slice(0, 1)}
+                  </span>
+                  <span>
+                    <strong>{a.name}</strong>
+                    <span>{a.tagline}</span>
+                    <small>{maxConnectionState(c)}</small>
+                  </span>
+                  <Link2 size={15} />
+                </button>
+              );
+            })}
+          </div>
+          {!matches.length && <p className="mx-footnote">No matching connectors.</p>}
+          {connections
+            .filter(
+              (c) =>
+                !MCP_APP_CATALOG.some((a) => maxConnectionUrl(c.url) === maxConnectionUrl(a.url)),
+            )
+            .map((c) => (
+              <Button variant="outline" key={c.id} onClick={() => setSelected(c.id)}>
+                {c.name} · {maxConnectionState(c)}
+              </Button>
+            ))}
+        </>
+      )}
+      <p className="mx-footnote mx-connector-boundary">
+        <ShieldCheck size={14} /> Catalog entries are connection options, not proof of
+        authorization. Service permissions and configuration determine which actions can run.
+      </p>
+    </section>
+  );
+}
