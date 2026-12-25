@@ -1,4 +1,9 @@
 # Current completion tasks
+## MAX hard failure and concurrency verification (25 Dec, latest request)
+- [x] Approval value identity preserves edits/decisions through parent refreshes; synchronous send lock, failure-closed history/retry, stale task/history cancellation, explicit uncertain outcomes and batch-stop rules. Gmail task-card sends reserve the same owner/task/address history as fallback mail; unknown results retain their guard. No real mail sent.
+- [x] Shared actual-instant schedule ordering across Feed, Upcoming and overview; timezone offsets, invalid dates, ties, 350-generation ancestry/cycles and multilingual/corrupt records tested. Rapid tab navigation no longer closes newly opened MAX voice through a delayed effect; explicit navigation closes it.
+- [x] Full regression 1712 passed / 5 skipped across 167 passing files; final changed-area 98 passed. Repeatable browser check retained in src/test/auraMaxWorkspace.browser.py. Actual password-gated Chromium 1280×1800, 890×582, 390×844: five tabs, unsigned voice/reminder/API refusal, controlled email history failure/retry/uncertain result, one edited send/no fallback, phone card and AURA isolation passed. Platform build OK; no live account/provider evidence implied.
+- [ ] Real account/provider delivery, Cloud persistence and permanent computer/mailbox/vault still require available services; do not provision paid services or bypass accounts.
 ## MAX non-Cloud gap closure (25 Dec, latest request)
 - [x] Employee preferences use owner-private existing workspace records, explicit save, retained failed drafts, bounded validated settings and account/load guards. No new table or device storage.
 - [x] MAX working rules load independently of fact ranking for every engine step; bounded owner-only reads fail closed before model calls. General AURA facts exclude MAX rules on this path.

@@ -40,7 +40,7 @@ import {
 } from "@/lib/auraMaxWorkspace";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { maxFeedPulse } from "@/lib/auraMaxFeed";
+import { maxFeedPulse, maxScheduledTasks } from "@/lib/auraMaxFeed";
 
 export function MaxSectionTitle({
   eyebrow,
@@ -615,9 +615,7 @@ export function MaxStatusHub({
   const queued = tasks.filter(
     (t) => t.status === "done" && splitHandoffs(t.result ?? "").actions.length > 0,
   );
-  const repeats = tasks
-    .filter((t) => t.repeat && t.next_run_at)
-    .sort((a, b) => (a.next_run_at ?? "").localeCompare(b.next_run_at ?? ""));
+  const repeats = maxScheduledTasks(tasks);
   return (
     <Dialog
       open={open}

@@ -61,6 +61,7 @@ const Body = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("google_run"),
+    id: z.string().uuid().optional(),
     tool: z.string().max(60),
     args: z.record(z.string(), z.unknown()),
   }),
@@ -265,12 +266,18 @@ export const Route = createFileRoute("/api/max")({
           const { GOOGLE_TOOLS, runGoogleTool } = await import("@/lib/googleTools.server");
           const tool = GOOGLE_TOOLS.find((t) => t.name === body.tool && !t.readOnly);
           if (!tool) return Response.json({ error: "Unknown Google action." }, { status: 400 });
+          if (body.id && body.tool === "gmail_send") {
+            const { sendApprovedMaxGoogleMail } = await import("@/lib/auraMaxMailApproval.server");
+            const result = await sendApprovedMaxGoogleMail(user, supabaseAdmin, body.id, body.args, (args) => runGoogleTool(user.userId, tool, args));
+            return result.ok ? Response.json({ text: result.text }) : Response.json({ error: result.error, canFallback: result.canFallback }, { status: result.status });
+          }
           try {
             return Response.json({ text: await runGoogleTool(user.userId, tool, body.args) });
           } catch (e) {
             const m = e instanceof Error ? e.message : "";
             return Response.json(
               {
+                canFallback: m === "reconnect_required" || m === "not_connected",
                 error:
                   m === "reconnect_required" || m === "not_connected"
                     ? "Reconnect this Google app on the MAX page."
@@ -320,7 +327,7 @@ export const Route = createFileRoute("/api/max")({
           });
           return r.ok
             ? Response.json({ text: r.text })
-            : Response.json({ error: r.error }, { status: r.status });
+            : Response.json({ error: r.error, canFallback: r.status === 503 || r.status === 429 }, { status: r.status });
         }
         if (body.action === "push") {
           // One phone belongs to one account: re-registering moves it to whoever is signed in now.

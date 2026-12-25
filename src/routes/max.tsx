@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { maxScheduledTasks } from "@/lib/auraMaxFeed";
 import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -387,7 +388,10 @@ function MaxPage() {
   const fileType = ["all", "documents", "data", "images"].includes(search.type ?? "")
     ? (search.type ?? "all")
     : "all";
-  const setPane = (tab: string) => void navigate({ to: ".", search: (prev) => ({ ...prev, tab }) });
+  const setPane = (tab: string) => {
+    setVoiceOpen(false);
+    void navigate({ to: ".", search: (prev) => ({ ...prev, tab }) });
+  };
   const setSel = (task: string | null) =>
     void navigate({ to: ".", search: (prev) => ({ ...prev, task: task ?? undefined }) });
   const setConversationId = (chat: string | null) =>
@@ -417,7 +421,6 @@ function MaxPage() {
   const [fresh, setFresh] = useState(false);
   const [hub, setHub] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
-  useEffect(() => setVoiceOpen(false), [pane]);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [browserGoal, setBrowserGoal] = useState("");
   const [browserVisited, setBrowserVisited] = useState(false);
@@ -1077,7 +1080,7 @@ function MaxPage() {
     groupingError || !linksReady ? [] : conversationTasks(tasks, links, conversationId);
   const active = tasks.filter((t) => isActive(t.status));
   const finished = tasks.filter((t) => t.status === "done");
-  const upcoming = tasks.filter((t) => t.repeat && t.next_run_at);
+  const upcoming = maxScheduledTasks(tasks);
   const openHub = (tab: string) => {
     if (tab === "apps") {
       setPane("connectors");
@@ -1171,7 +1174,7 @@ function MaxPage() {
           search={(prev) => ({ ...prev, tab: id })}
           className={pane === id ? "mx-nav-active" : ""}
           aria-current={pane === id ? "page" : undefined}
-          onClick={() => setShowList(false)}
+          onClick={() => { setVoiceOpen(false); setShowList(false); }}
         >
           <Icon size={19} />
           <span>{label}</span>

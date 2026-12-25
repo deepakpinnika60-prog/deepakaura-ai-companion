@@ -1,10 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { maxFeedPulse } from "./auraMaxFeed";
+import { maxFeedPulse, maxScheduledTasks } from "./auraMaxFeed";
 import type { AuraMaxTask, MaxObjective, MaxTaskLink } from "./auraMaxWorkspace";
 const task = (id: string, patch: Partial<AuraMaxTask> = {}): AuraMaxTask => ({ id, goal: id, status: "done", result: "Report", plan: [], log: [], error: null, created_at: "2026-12-25", updated_at: "2026-12-25", parent_id: null, artifacts: [], notes: [], inputs: [], suggestions: [], repeat: null, next_run_at: null, share_id: null, ...patch });
 const goal = (id: string, target: string, status: MaxObjective["status"] = "active"): MaxObjective => ({ kind: "goal", id, title: id, notes: "", created_at: "today", target, status });
 const now = new Date(2026, 11, 25, 12);
 describe("MAX personal pulse", () => {
+  it("orders by actual instant across timezone offsets with deterministic ties", () => {
+    const pulse = maxScheduledTasks([
+      task("late", { repeat: "daily", next_run_at: "2026-12-25T10:00:00-08:00" }),
+      task("early", { repeat: "daily", next_run_at: "2026-12-25T15:00:00+05:30" }),
+      task("tie-z", { repeat: "weekly", next_run_at: "2026-12-25T09:30:00Z" }),
+      task("tie-a", { repeat: "weekly", next_run_at: "2026-12-25T09:30:00.000Z" }),
+      task("invalid", { repeat: "daily", next_run_at: "not a date" }),
+    ]);
+    expect(pulse.map((t) => t.id)).toEqual(["early", "tie-a", "tie-z", "late"]);
+  });
   it("surfaces overdue and today's active goals, never completed, paused or undated goals", () => {
     const pulse = maxFeedPulse([], [goal("today", "2026-12-25"), goal("overdue", "2026-12-20"), goal("future", "2026-12-26"), goal("done", "2026-12-20", "done"), goal("paused", "2026-12-20", "paused"), goal("empty", "")], [], now);
     expect(pulse.objectives.map((x) => [x.goal.id, x.overdue])).toEqual([["overdue", true], ["today", false]]);
