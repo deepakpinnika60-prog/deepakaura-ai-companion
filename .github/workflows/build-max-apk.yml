@@ -1,0 +1,71 @@
+name: Build MAX APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/build-max-apk.yml
+      - .github/scripts/*max*android*
+      - capacitor.config.ts
+      - src/routes/max.tsx
+      - src/components/AuraMax*
+      - src/lib/auraMax*
+      - public/max*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: max-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CAP_APP_VARIANT: max
+      CAP_SERVER_URL: https://deepakaura-ai-companion.lovable.app/max
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Verify isolated MAX preparation
+        run: python3 .github/scripts/test_prepare_max_android.py
+      - name: Prepare independent MAX application
+        run: |
+          python3 .github/scripts/prepare-max-android.py
+          mkdir -p dist
+          printf '<!doctype html><html><body>MAX requires an internet connection.</body></html>' > dist/index.html
+      - name: Install Android SDK platform
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SM" --licenses > /dev/null 2>&1 || true
+          "$SM" "platforms;android-36" "build-tools;36.0.0" "platform-tools" > /dev/null
+          echo "sdk.dir=$SDK" > android/local.properties
+      - name: Sync MAX and verify published workspace target
+        run: |
+          bunx cap sync android
+          node -e 'const c=require("./android/app/src/main/assets/capacitor.config.json"); if(c.appId!=="com.neuron.max" || c.server.url!==process.env.CAP_SERVER_URL) throw new Error("MAX identity or URL mismatch")'
+      - name: Build signed debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace --max-workers=2
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/MAX-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MAX-apk
+          path: android/app/build/outputs/apk/debug/MAX-debug.apk
+          if-no-files-found: error

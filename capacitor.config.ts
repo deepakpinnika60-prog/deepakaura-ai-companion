@@ -1,8 +1,9 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
+const maxApp = process.env["CAP_APP_VARIANT"] === "max";
 const config: CapacitorConfig = {
-  appId: "com.jarvis.voiceassistant",
-  appName: "AURA",
+  appId: maxApp ? "com.neuron.max" : "com.jarvis.voiceassistant",
+  appName: maxApp ? "MAX" : "AURA",
   webDir: "dist",
   server: {
     androidScheme: "https",

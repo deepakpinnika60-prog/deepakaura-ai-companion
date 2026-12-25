@@ -77,8 +77,129 @@ export type MaxCatalogApp = {
   about: string;
   source?: string;
   setup?: string;
+  mode?: "google" | "website";
+  website?: string;
+  googleId?: "google_mail" | "google_calendar" | "google_drive";
 };
-export const MAX_CONNECTOR_CATALOG: readonly MaxCatalogApp[] = [...MCP_APP_CATALOG, ...additions];
+const personalApps: MaxCatalogApp[] = [
+  {
+    id: "gmail",
+    name: "Gmail",
+    url: "",
+    category: "Google",
+    tagline: "Read emails and review draft replies",
+    about: "Use MAX's existing per-user Gmail authorization. Sending still requires approval.",
+    mode: "google",
+    googleId: "google_mail",
+    website: "https://mail.google.com/",
+  },
+  {
+    id: "google-calendar",
+    name: "Google Calendar",
+    url: "",
+    category: "Google",
+    tagline: "Meetings, schedules and open slots",
+    about:
+      "Use MAX's existing per-user Calendar connection. Review proposed changes before approval.",
+    mode: "google",
+    googleId: "google_calendar",
+    website: "https://calendar.google.com/",
+  },
+  {
+    id: "google-drive",
+    name: "Google Drive",
+    url: "",
+    category: "Google",
+    tagline: "Find documents and read your files",
+    about:
+      "Connect your Drive through MAX's existing Google connection. Available actions depend on your granted permissions.",
+    mode: "google",
+    googleId: "google_drive",
+    website: "https://drive.google.com/",
+  },
+  {
+    id: "google-sheets",
+    name: "Google Sheets",
+    url: "",
+    category: "Google",
+    tagline: "Read spreadsheets through your Drive connection",
+    about:
+      "MAX's Drive tools can read Sheets. This is not a separate cell-editing integration; new Sheets API actions are not enabled here.",
+    mode: "google",
+    googleId: "google_drive",
+    website: "https://sheets.google.com/",
+    source: "https://developers.google.com/workspace/sheets/api/scopes",
+  },
+  {
+    id: "google-contacts",
+    name: "Google Contacts",
+    url: "",
+    category: "Google",
+    tagline: "Open and manage contacts yourself",
+    about:
+      "Open Google Contacts yourself. MAX does not have a People API integration or access to your contact list.",
+    mode: "website",
+    website: "https://contacts.google.com/",
+    setup: "Contacts API integration not configured",
+  },
+  {
+    id: "zomato",
+    name: "Zomato",
+    url: "",
+    category: "Food & shopping",
+    tagline: "Explore restaurants on the website",
+    about:
+      "Open Zomato yourself or describe a browser research task. MAX has no authorized ordering integration. Final orders and payments remain yours.",
+    mode: "website",
+    website: "https://www.zomato.com/",
+    source: "https://www.zomato.com/policies/api-policy/",
+    setup: "No direct account integration",
+  },
+  {
+    id: "swiggy",
+    name: "Swiggy",
+    url: "https://mcp.swiggy.com/food",
+    category: "Food & shopping",
+    tagline: "Food discovery with official partner setup",
+    about:
+      "Swiggy's official food MCP requires allowlisting and delegated user authorization for agent platforms. MAX is not registered with Swiggy. You can open its website yourself.",
+    website: "https://www.swiggy.com/",
+    source: "https://mcp.swiggy.com/builders/docs/start/enterprise/",
+    setup: "Requires Swiggy platform onboarding",
+  },
+  ...[
+    { id: "instagram", name: "Instagram", website: "https://www.instagram.com/" },
+    { id: "facebook", name: "Facebook", website: "https://www.facebook.com/" },
+    { id: "threads", name: "Threads", website: "https://www.threads.com/" },
+  ].map((app) => ({
+    ...app,
+    url: "",
+    category: "Social",
+    tagline: "Open your account on the official website",
+    about: `${app.name} account reading and publishing require a registered Meta app and approved permissions. Those direct actions are not enabled in MAX. You can open the website yourself; no account access is granted.`,
+    mode: "website" as const,
+    setup: "Requires registered Meta app permissions",
+    source: "https://developers.facebook.com/documentation/development/permissions",
+  })),
+];
+export const MAX_CONNECTOR_CATALOG: readonly MaxCatalogApp[] = [
+  ...personalApps,
+  ...MCP_APP_CATALOG,
+  ...additions,
+];
+
+/** Website and Google entries never masquerade as MCP authorization, especially with empty URLs. */
+export function maxCatalogConnection<T extends { url: string }>(
+  app: MaxCatalogApp,
+  rows: readonly T[],
+): T | undefined {
+  if (!app.url || app.mode) return undefined;
+  const normalize = (url: string) =>
+    (url === "https://mcp.canva.com/mcp" ? "https://api.canva.com/connect/v1/mcp" : url)
+      .replace(/\/+$/, "")
+      .toLowerCase();
+  return rows.find((row) => normalize(row.url) === normalize(app.url));
+}
 
 /** No credentials in connection URLs; the server independently rejects unsafe hosts. */
 export function maxCustomConnection(name: string, raw: string) {

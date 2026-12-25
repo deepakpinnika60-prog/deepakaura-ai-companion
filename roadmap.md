@@ -1,4 +1,11 @@
 # Current completion tasks
+## MAX connected workspace navigation (25 Dec, current)
+- [x] Full-page Connectors with 36 options, local code-only app marks, requested-service availability, accessible compact menu with Create a space and supervised browser entry. Website/Google entries never match MCP connections; no account gates changed.
+- [x] Chromium passed real password entry, desktop 1280×1800, 890×582 and phone 390×844, menu/space account refusal, connector search and setup boundaries, browser prefill/unsigned refusal, install guidance and other MAX tabs. 46 related tests and one isolated Android-preparation test pass; workflow YAML verified; build OK. No real provider calls.
+- [x] Separate Android MAX CI workflow prepared: distinct com.neuron.max identity, published /max target, orange icon, no phone-control plugin/contact/call permissions, no AURA Firebase reuse; existing AURA workflow/tree preserved.
+- [ ] Actual MAX APK awaits GitHub Actions Build MAX APK run after code sync; Android SDK compile/device launch not exercised here. Published website changes still require Publish.
+- [ ] Actual service authorization/persistent computer/credential vault parity depends on active Cloud, registered providers and real validation; no fake integrations or paid provisioning.
+
 ## MAX spacious workspace and expanded connectors (25 Dec, latest)
 - [x] Rework MAX into a spacious orange/charcoal workspace with real activity overview and direct approval/upcoming controls; preserve AURA/Shadow and password/account boundaries.
 - [x] Expand MAX-only connector options from official sources, clearly separate registration-dependent services, and add custom remote connection with validation.

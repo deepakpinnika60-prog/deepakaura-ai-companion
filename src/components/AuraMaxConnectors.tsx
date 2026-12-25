@@ -8,11 +8,15 @@ import {
   ArrowLeft,
   Plus,
   ExternalLink,
-  Blocks,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
-import { MAX_CONNECTOR_CATALOG, maxCustomConnection } from "@/lib/auraMaxCatalog";
+import {
+  MAX_CONNECTOR_CATALOG,
+  maxCustomConnection,
+  maxCatalogConnection,
+} from "@/lib/auraMaxCatalog";
+import { AuraMaxAppIcon } from "./AuraMaxAppIcon";
 import { GoogleApps } from "./MaxExtras";
 import { authHeaders } from "@/lib/authHeaders";
 import {
@@ -23,7 +27,7 @@ import {
 } from "@/lib/auraMaxConnections";
 
 /** Uses the same owner-scoped app connections as MAX's research engine. */
-export function AuraMaxConnectors() {
+export function AuraMaxConnectors({ onBrowse }: { onBrowse?: (goal: string) => void }) {
   const [connections, setConnections] = useState<MaxConnection[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "signed-out" | "error">("loading");
   const [error, setError] = useState("");
@@ -141,16 +145,13 @@ export function AuraMaxConnectors() {
   }
   const app = MAX_CONNECTOR_CATALOG.find((a) => a.id === selected);
   const conn = app
-    ? connections.find((c) => maxConnectionUrl(c.url) === maxConnectionUrl(app.url))
+    ? maxCatalogConnection(app, connections)
     : connections.find((c) => c.id === selected);
   const connected = connections.filter((c) => c.status === "connected").length;
   const matches = MAX_CONNECTOR_CATALOG.filter(
     (a) =>
       (filter === "All" ||
-        (filter === "Connected" &&
-          connections.some(
-            (c) => c.status === "connected" && maxConnectionUrl(c.url) === maxConnectionUrl(a.url),
-          )) ||
+        (filter === "Connected" && maxCatalogConnection(a, connections)?.status === "connected") ||
         a.category === filter) &&
       `${a.name} ${a.tagline} ${a.setup ?? ""}`.toLowerCase().includes(query.toLowerCase().trim()),
   );
@@ -158,9 +159,9 @@ export function AuraMaxConnectors() {
     <section className="mx-connectors">
       <div className="mx-connect-heading">
         <div>
-          <h3>Your apps, working together.</h3>
+          <h3>Connect your world.</h3>
           <p className="mx-footnote">
-            Research across your accounts. Review changes before they happen.
+            One workspace for your apps. Choose what MAX can read, and review what it changes.
           </p>
         </div>
         <Button
@@ -256,9 +257,16 @@ export function AuraMaxConnectors() {
           <Button variant="ghost" onClick={() => setSelected(undefined)}>
             <ArrowLeft size={15} /> All connectors
           </Button>
+          <AuraMaxAppIcon id={app?.id ?? "custom"} name={app?.name ?? conn?.name ?? "App"} />
           <h3>{app?.name ?? conn?.name}</h3>
           <p className="mx-footnote">{app?.about ?? "A service connected to your own account."}</p>
-          <strong>{maxConnectionState(conn)}</strong>
+          <strong>
+            {app?.mode === "website"
+              ? "Website access · not an account connection"
+              : app?.mode === "google"
+                ? "Uses Google authorization"
+                : maxConnectionState(conn)}
+          </strong>
           {app?.setup && !conn && (
             <p className="mx-connector-notice">{app.setup}. This is not enabled in MAX yet.</p>
           )}
@@ -288,13 +296,52 @@ export function AuraMaxConnectors() {
               {!conn.tools.length && <li>Actions appear after successful authorization.</li>}
             </ul>
           )}
-          <Button
-            disabled={state !== "ready" || !!busy || (!!app?.setup && !conn)}
-            onClick={() => void change(app?.name ?? conn!.name, app?.url ?? conn!.url, conn)}
-          >
-            {busy ? <Loader2 size={15} className="animate-spin" /> : null}
-            {conn ? "Disconnect" : "Connect account"}
-          </Button>
+          {app?.mode === "google" ? (
+            googleReady ? (
+              <ul className="mx-google-connectors">
+                <GoogleApps rows only={[app.googleId!]} />
+              </ul>
+            ) : (
+              <p className="mx-connector-notice">
+                {googleError ||
+                  "Google authorization requires a verified account and configured Google connections."}
+              </p>
+            )
+          ) : app?.mode !== "website" ? (
+            <Button
+              disabled={state !== "ready" || !!busy || (!!app?.setup && !conn)}
+              onClick={() => void change(app?.name ?? conn!.name, app?.url ?? conn!.url, conn)}
+            >
+              {busy ? <Loader2 size={15} className="animate-spin" /> : <Link2 size={15} />}
+              {conn ? "Disconnect" : "Connect account"}
+            </Button>
+          ) : null}
+          {app?.website && (
+            <div className="mx-service-actions">
+              <a
+                className="mx-website-link"
+                href={app.website}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ExternalLink size={15} />
+                Open {app.name} website
+              </a>
+              {onBrowse && (
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    onBrowse(
+                      `Research ${app.website} for me. ${app.tagline}. Do not sign in, publish, order or pay without my involvement.`,
+                    )
+                  }
+                >
+                  <Search size={15} />
+                  Plan a browser task
+                </Button>
+              )}
+            </div>
+          )}
           {conn && conn.status !== "connected" && (
             <p className="mx-footnote">
               To reconnect, disconnect this incomplete connection, then connect again. No existing
@@ -314,7 +361,17 @@ export function AuraMaxConnectors() {
             />
           </label>
           <div className="mx-connector-filters">
-            {["All", "Connected", "Popular", "Productivity", "Developer", "Learning"].map((f) => (
+            {[
+              "All",
+              "Connected",
+              "Google",
+              "Food & shopping",
+              "Social",
+              "Popular",
+              "Productivity",
+              "Developer",
+              "Learning",
+            ].map((f) => (
               <button
                 key={f}
                 type="button"
@@ -332,26 +389,9 @@ export function AuraMaxConnectors() {
               Add another app
             </Button>
           </div>
-          {(filter === "All" || filter === "Popular") && (
-            <div className="mx-google-connectors">
-              <h4>Email, calendar & files</h4>
-              {googleReady ? (
-                <ul>
-                  <GoogleApps rows q={query} />
-                </ul>
-              ) : (
-                <p className="mx-footnote">
-                  {googleError ||
-                    "Gmail, Google Calendar and Google Drive require a verified account and configured Google connections."}
-                </p>
-              )}
-            </div>
-          )}
           <div className="mx-connector-grid">
             {matches.map((a) => {
-              const c = connections.find(
-                (x) => maxConnectionUrl(x.url) === maxConnectionUrl(a.url),
-              );
+              const c = maxCatalogConnection(a, connections);
               return (
                 <button
                   type="button"
@@ -360,13 +400,19 @@ export function AuraMaxConnectors() {
                   onClick={() => setSelected(a.id)}
                   aria-label={`Manage ${a.name}`}
                 >
-                  <span className="mx-connector-monogram" aria-hidden="true">
-                    <Blocks size={20} />
-                  </span>
+                  <AuraMaxAppIcon id={a.id} name={a.name} />
                   <span>
                     <strong>{a.name}</strong>
                     <span>{a.tagline}</span>
-                    <small>{!c && a.setup ? "Setup required" : maxConnectionState(c)}</small>
+                    <small>
+                      {a.mode === "google"
+                        ? "Google authorization"
+                        : a.mode === "website"
+                          ? "Website · no direct integration"
+                          : !c && a.setup
+                            ? "Setup required"
+                            : maxConnectionState(c)}
+                    </small>
                   </span>
                   <Link2 size={15} />
                 </button>
@@ -377,9 +423,7 @@ export function AuraMaxConnectors() {
           {connections
             .filter(
               (c) =>
-                !MAX_CONNECTOR_CATALOG.some(
-                  (a) => maxConnectionUrl(c.url) === maxConnectionUrl(a.url),
-                ) &&
+                !MAX_CONNECTOR_CATALOG.some((a) => maxCatalogConnection(a, [c]) !== undefined) &&
                 `${c.name} ${c.url}`.toLowerCase().includes(query.toLowerCase().trim()) &&
                 (filter === "All" || (filter === "Connected" && c.status === "connected")),
             )

@@ -73,6 +73,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { authHeaders, requireAccountHeaders } from "@/lib/authHeaders";
 import { Button } from "@/components/ui/button";
 import { DictationMic } from "@/components/DictationMic";
+import { AuraMaxConnectors } from "@/components/AuraMaxConnectors";
+import { AuraMaxBrowser } from "@/components/AuraMaxBrowser";
 import { AuraMaxBrand } from "@/components/AuraMaxBrand";
 import { MaxIdeaArtwork } from "@/components/MaxIdeaArtwork";
 import { RichAnswer } from "@/components/RichAnswer";
@@ -357,7 +359,7 @@ async function api(body: object) {
 }
 
 const MAX_NAV = [
-  { id: "chat", label: "Chat", Icon: MessageSquare },
+  { id: "chat", label: "Main chat", Icon: MessageSquare },
   { id: "feed", label: "Feed", Icon: Activity },
   { id: "ideas", label: "Ideas", Icon: Sparkles },
   { id: "goals", label: "Goals", Icon: Target },
@@ -367,7 +369,9 @@ type InstallPrompt = Event & { prompt: () => Promise<void> };
 function MaxPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const pane = MAX_NAV.some((x) => x.id === search.tab) ? (search.tab ?? "chat") : "chat";
+  const pane = [...MAX_NAV.map((x) => x.id), "connectors", "browser"].includes(search.tab ?? "chat")
+    ? (search.tab ?? "chat")
+    : "chat";
   const sel = search.task ?? null;
   const conversationId = search.chat ?? null;
   const detail = ["simple", "steps", "logs"].includes(search.detail ?? "")
@@ -406,6 +410,17 @@ function MaxPage() {
   const [goalId, setGoalId] = useState<string | null>(null);
   const [fresh, setFresh] = useState(false);
   const [hub, setHub] = useState(false);
+  const [browserGoal, setBrowserGoal] = useState("");
+  const [browserVisited, setBrowserVisited] = useState(false);
+  useEffect(() => {
+    if (pane === "browser") setBrowserVisited(true);
+  }, [pane]);
+  const openBrowser = (value = "") => {
+    setBrowserGoal(value);
+    setBrowserVisited(true);
+    setPane("browser");
+    setShowList(false);
+  };
   const [hubTab, setHubTab] = useState("activity");
   const [conversationDialog, setConversationDialog] = useState(false);
   const [conversationTitle, setConversationTitle] = useState("");
@@ -669,9 +684,7 @@ function MaxPage() {
   const steering = !!current && isActive(current.status);
   async function send() {
     if (signedIn !== true) {
-      toast.info(
-        "Starting tasks requires a verified account. Account sign-in is on hold.",
-      );
+      toast.info("Starting tasks requires a verified account. Account sign-in is on hold.");
       return;
     }
     if (loadError || workspaceError || groupingError || !workspaceReady || !linksReady) {
@@ -1057,6 +1070,11 @@ function MaxPage() {
   const finished = tasks.filter((t) => t.status === "done");
   const upcoming = tasks.filter((t) => t.repeat && t.next_run_at);
   const openHub = (tab: string) => {
+    if (tab === "apps") {
+      setPane("connectors");
+      setShowList(false);
+      return;
+    }
     setHubTab(tab);
     setHub(true);
   };
@@ -1168,14 +1186,38 @@ function MaxPage() {
         New task<span>↗</span>
       </Button>
       {navigation}
-      <button type="button" className="mx-rail-connectors" onClick={() => openHub("apps")}>
+      <button
+        type="button"
+        className={`mx-rail-connectors ${pane === "connectors" ? "mx-nav-active" : ""}`}
+        onClick={() => openHub("apps")}
+      >
         <Link2 size={18} />
         Connectors
         <ChevronRight size={14} />
       </button>
+      <button
+        type="button"
+        className={`mx-rail-connectors ${pane === "browser" ? "mx-nav-active" : ""}`}
+        onClick={() => openBrowser()}
+      >
+        <Globe size={18} />
+        Open browser
+        <ChevronRight size={14} />
+      </button>
+      <button
+        type="button"
+        className="mx-create-space"
+        onClick={() => {
+          setConversationDialog(true);
+          setShowList(false);
+        }}
+      >
+        <Plus size={18} />
+        Create a space
+      </button>
       <div className="mx-rail-divider" />
       <div className="mx-rail-caption">
-        CONVERSATIONS
+        YOUR SPACES
         <button
           type="button"
           aria-label="New side chat"
@@ -1307,17 +1349,17 @@ function MaxPage() {
           <div className="mx-breadcrumb">
             <span>Personal workspace</span>
             <ChevronRight size={12} />
-            <strong>{MAX_NAV.find((x) => x.id === pane)?.label ?? "Chat"}</strong>
+            <strong>
+              {MAX_NAV.find((x) => x.id === pane)?.label ??
+                (pane === "browser" ? "Browser" : "Connectors")}
+            </strong>
           </div>
           <div className="mx-header-actions">
             <Button
               variant="ghost"
               size="icon"
               aria-label="Open MAX connectors"
-              onClick={() => {
-                setHubTab("apps");
-                setHub(true);
-              }}
+              onClick={() => openHub("apps")}
             >
               <Link2 size={18} />
             </Button>
@@ -1368,8 +1410,10 @@ function MaxPage() {
         )}
         <div className="mx-work-area">
           <div className="mx-body">
-            <div className="mx-content" key={pane}>
-              {pane === "chat" ? (
+            <div className="mx-content">
+              {pane === "connectors" ? (
+                <AuraMaxConnectors onBrowse={openBrowser} />
+              ) : pane === "browser" ? null : pane === "chat" ? (
                 <div className="mx-chat">
                   <div className="mx-chat-heading">
                     <div>
@@ -1496,9 +1540,9 @@ function MaxPage() {
                       </div>
                       <span className="mx-eyebrow">YOUR PERSONAL AI WORKSPACE</span>
                       <h1>
-                        Big ideas.
+                        Less busywork.
                         <br />
-                        <span>Meet your MAX.</span>
+                        <span>More possibility.</span>
                       </h1>
                       <p>
                         A little more headspace. A lot more done.
@@ -1632,6 +1676,11 @@ function MaxPage() {
                   )}
                 </>
               )}
+              {(browserVisited || pane === "browser") && (
+                <div hidden={pane !== "browser"}>
+                  <AuraMaxBrowser signedIn={signedIn === true} initialGoal={browserGoal} />
+                </div>
+              )}
               {tasks.length > 0 && (
                 <div className="mx-history-more">
                   <small>Showing {tasks.length} saved tasks</small>
@@ -1759,22 +1808,15 @@ function MaxPage() {
         </div>
         <div className="mx-mobile-nav">{navigation}</div>
       </main>
-      {showList && (
-        <div className="mx-mobile-overlay" onClick={() => setShowList(false)}>
-          <aside className="mx-mobile-rail" onClick={(e) => e.stopPropagation()}>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Close MAX menu"
-              onClick={() => setShowList(false)}
-              className="mx-close-menu"
-            >
-              <X size={18} />
-            </Button>
-            {rail}
-          </aside>
-        </div>
-      )}
+      <Dialog open={showList} onOpenChange={setShowList}>
+        <DialogContent
+          className="max-workspace mx-dialog mx-menu-dialog"
+          aria-describedby={undefined}
+        >
+          <DialogTitle className="sr-only">MAX menu</DialogTitle>
+          <div className="mx-mobile-rail">{rail}</div>
+        </DialogContent>
+      </Dialog>
       <MaxStatusHub
         open={hub}
         onClose={() => setHub(false)}
@@ -1806,12 +1848,13 @@ function MaxPage() {
       />
       <Dialog open={conversationDialog} onOpenChange={setConversationDialog}>
         <DialogContent className="max-workspace mx-dialog">
-          <DialogTitle>A little space for a new topic</DialogTitle>
+          <DialogTitle>Create a space</DialogTitle>
           <DialogDescription>
-            Side chats keep topics separate. Your saved working preferences are still available.
+            A space is a dedicated conversation for a topic or project. Tasks stay linked to it;
+            your working preferences remain shared. Requires a verified account and active Cloud.
           </DialogDescription>
           <label className="mx-field">
-            Conversation name
+            Space name
             <input
               aria-label="Side chat name"
               value={conversationTitle}
@@ -1824,10 +1867,10 @@ function MaxPage() {
             />
           </label>
           <Button
-            disabled={!conversationTitle.trim() || workspaceBusy}
+            disabled={signedIn !== true || !conversationTitle.trim() || workspaceBusy}
             onClick={() => void createConversation()}
           >
-            {workspaceBusy ? <Loader2 size={15} /> : <Plus size={15} />}Create side chat
+            {workspaceBusy ? <Loader2 size={15} /> : <Plus size={15} />}Create space
           </Button>
         </DialogContent>
       </Dialog>
@@ -1860,9 +1903,29 @@ function MaxPage() {
               </p>
             </div>
           )}
+          <div className="mx-install-instructions">
+            <p>
+              <strong>Separate Android MAX:</strong> in GitHub Actions, open Build MAX APK. After a
+              successful run, download MAX-apk and install MAX-debug.apk. MAX installs alongside
+              AURA and opens the published MAX workspace.
+            </p>
+            <a
+              className="mx-website-link"
+              href="https://github.com/deepakpinnika60-prog/deepakaura-ai-companion/actions/workflows/build-max-apk.yml"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open MAX Android downloads
+              <Download size={15} />
+            </a>
+            <p className="mx-footnote">
+              The Android job must finish before an APK exists. This is a debug APK for testing, not
+              a Play Store release. Publish the website changes first.
+            </p>
+          </div>
           <p className="mx-footnote">
-            Uses your AURA account. Requires internet. This is a separate home-screen web app, not
-            an App Store or Play Store release.
+            Uses your existing AURA account and requires internet. Account access, task storage and
+            private app connections still need active Lovable Cloud.
           </p>
         </DialogContent>
       </Dialog>
