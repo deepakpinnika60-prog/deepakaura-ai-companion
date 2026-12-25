@@ -8,6 +8,12 @@ import {
   Circle,
   FileText,
   FolderOpen,
+  Heart,
+  Users,
+  Wallet,
+  Briefcase,
+  Lightbulb,
+  ListChecks,
   Loader2,
   Plus,
   Search,
@@ -247,7 +253,7 @@ export function MaxGoals({
     <>
       <MaxSectionTitle
         eyebrow="THE BIGGER PICTURE"
-        title="Good intentions. Real progress."
+        title="Goals"
         description="Give your long-term objectives a home. Link work to a goal and decide when it's truly complete."
       >
         <Button onClick={() => edit(null)}>
@@ -346,6 +352,24 @@ export function MaxGoals({
           })}
         </div>
       )}
+      <section className="mx-goal-categories" aria-label="Goal categories">
+        <h2>Create a goal</h2>
+        <p>Pick a part of your life. Give your goal a name, then refine it with MAX.</p>
+        {[
+          { name: "Health", Icon: Heart },
+          { name: "Relationships", Icon: Users },
+          { name: "Finance", Icon: Wallet },
+          { name: "Career", Icon: Briefcase },
+          { name: "Interests", Icon: Lightbulb },
+          { name: "Productivity", Icon: ListChecks },
+        ].map(({ name, Icon }) => (
+          <button type="button" key={name} onClick={() => { edit(null); setTitle(`${name} goal`); }}>
+            <Icon size={18} />
+            <span>{name}</span>
+            <Plus size={16} />
+          </button>
+        ))}
+      </section>
       <Dialog
         open={editing !== undefined}
         onOpenChange={(v) => {

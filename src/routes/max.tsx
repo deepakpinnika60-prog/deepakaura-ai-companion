@@ -76,6 +76,7 @@ import { DictationMic } from "@/components/DictationMic";
 import { AuraMaxConnectors } from "@/components/AuraMaxConnectors";
 import { AuraMaxBrowser } from "@/components/AuraMaxBrowser";
 import { AuraMaxBrand } from "@/components/AuraMaxBrand";
+import { AuraMaxAppIcon } from "@/components/AuraMaxAppIcon";
 import { MaxIdeaArtwork } from "@/components/MaxIdeaArtwork";
 import { RichAnswer } from "@/components/RichAnswer";
 import { FactCheckCard, SourceCards } from "@/components/MaxSources";
@@ -133,7 +134,7 @@ export const Route = createFileRoute("/max")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "theme-color", content: "#11151d" },
+      { name: "theme-color", content: "#090909" },
       { name: "apple-mobile-web-app-title", content: "MAX" },
     ],
     links: [
@@ -410,6 +411,7 @@ function MaxPage() {
   const [goalId, setGoalId] = useState<string | null>(null);
   const [fresh, setFresh] = useState(false);
   const [hub, setHub] = useState(false);
+  const [overviewOpen, setOverviewOpen] = useState(false);
   const [browserGoal, setBrowserGoal] = useState("");
   const [browserVisited, setBrowserVisited] = useState(false);
   useEffect(() => {
@@ -1316,7 +1318,7 @@ function MaxPage() {
       </div>
     );
   return (
-    <div className="max-workspace mx-app">
+    <div className="max-workspace mx-app" data-pane={pane}>
       <AuraUpgradeModal
         open={upgrade !== null}
         initial="AURA Ultra"
@@ -1347,14 +1349,26 @@ function MaxPage() {
             <Menu size={19} />
           </Button>
           <div className="mx-breadcrumb">
-            <span>Personal workspace</span>
-            <ChevronRight size={12} />
-            <strong>
-              {MAX_NAV.find((x) => x.id === pane)?.label ??
-                (pane === "browser" ? "Browser" : "Connectors")}
-            </strong>
+            <button
+              type="button"
+              className="mx-agent-status"
+              aria-label="Open MAX status"
+              onClick={() => { setHubTab("activity"); setHub(true); }}
+            >
+              <AuraMaxBrand size={46} />
+              <span>MAX {active.length > 0 && <small>{active.length} working</small>}</span>
+            </button>
           </div>
           <div className="mx-header-actions">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Show workspace overview"
+              aria-expanded={overviewOpen}
+              onClick={() => setOverviewOpen((open) => !open)}
+            >
+              <LayoutGrid size={18} />
+            </Button>
             <Button
               variant="ghost"
               size="icon"
@@ -1375,18 +1389,6 @@ function MaxPage() {
             >
               <Download size={18} />
             </Button>
-            <button
-              type="button"
-              className="mx-avatar-button"
-              aria-label="Open MAX status"
-              onClick={() => {
-                setHubTab("activity");
-                setHub(true);
-              }}
-            >
-              <AuraMaxBrand size={30} />
-              {active.length > 0 && <span />}
-            </button>
           </div>
         </header>
         {(loadError || workspaceError || groupingError) && (
@@ -1417,7 +1419,7 @@ function MaxPage() {
                 <div className="mx-chat">
                   <div className="mx-chat-heading">
                     <div>
-                      <span className="mx-eyebrow">A PLACE TO THINK & DO</span>
+                      <span className="mx-eyebrow">YOUR CONVERSATION</span>
                       <h2>{title}</h2>
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => setConversationDialog(true)}>
@@ -1535,20 +1537,19 @@ function MaxPage() {
                     </div>
                   ) : (
                     <div className="mx-welcome">
-                      <div className="mx-welcome-emblem">
-                        <AuraMaxBrand size={72} />
+                      <div className="mx-agent-intro">
+                        <h1>Hi, I’m MAX.</h1>
+                        <p>Your personal agent for research, plans and projects.</p>
                       </div>
-                      <span className="mx-eyebrow">YOUR PERSONAL AI WORKSPACE</span>
-                      <h1>
-                        Less busywork.
-                        <br />
-                        <span>More possibility.</span>
-                      </h1>
-                      <p>
-                        A little more headspace. A lot more done.
-                        <br className="hidden sm:block" /> Research, plan and create — with your
-                        work in one place.
-                      </p>
+                      <div className="mx-agent-intro">
+                        <p>A few things we can do together:</p>
+                        <ul>
+                          <li>Research a question and compare sources.</li>
+                          <li>Work through data, charts and documents.</li>
+                          <li>Keep tasks and goals in your workspace.</li>
+                        </ul>
+                        <p>What would you like to work on?</p>
+                      </div>
                       <div className="mx-starter-grid">
                         {[
                           {
@@ -1577,6 +1578,31 @@ function MaxPage() {
                             <ArrowRight size={14} />
                           </button>
                         ))}
+                      </div>
+                      <div className="mx-home-apps">
+                        <span>Connect your apps</span>
+                        <div>
+                          {[
+                            { id: "gmail", name: "Gmail" },
+                            { id: "google-calendar", name: "Google Calendar" },
+                            { id: "google-drive", name: "Google Drive" },
+                            { id: "notion", name: "Notion" },
+                            { id: "github", name: "GitHub" },
+                            { id: "slack", name: "Slack" },
+                          ].map((app) => (
+                            <button
+                              type="button"
+                              key={app.id}
+                              aria-label={`Explore ${app.name} connection`}
+                              onClick={() => openHub("apps")}
+                            >
+                              <AuraMaxAppIcon id={app.id} name={app.name} />
+                            </button>
+                          ))}
+                          <button type="button" aria-label="Explore all connectors" onClick={() => openHub("apps")}>
+                            <Plus size={19} />
+                          </button>
+                        </div>
                       </div>
                       <p className="mx-welcome-note">
                         <ShieldCheck size={13} />
@@ -1723,7 +1749,7 @@ function MaxPage() {
               </div>
             )}
           </div>
-          <aside className="mx-overview" aria-label="Workspace overview">
+          <aside className="mx-overview" aria-label="Workspace overview" hidden={!overviewOpen}>
             <div className="mx-overview-title">
               <span className="mx-eyebrow">THE BIG PICTURE</span>
               <h2>Your workspace</h2>

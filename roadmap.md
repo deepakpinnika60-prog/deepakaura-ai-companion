@@ -1,4 +1,9 @@
 # Current completion tasks
+## MAX complete presentation rebuild (25 Dec, current)
+- [x] Replaced old MAX presentation with a dark messaging workspace, centered status, app strip/vector marks and six goal category entries; preserved tasks, Cloud storage, account gates, AURA and Shadow.
+- [x] Owner confirmed Meta Muse; inspected actual public chat/menu/goals/feed captures and official tour transcript. No copied Meta brand assets or unverified pixel-perfect claim.
+- [x] Chromium passed actual password entry, desktop/compact/phone, five tabs, status and overview, Gmail entry, goal category prefill, Figma setup boundary, unsigned browser/space refusal, Android link, menu and overflow. 81 related tests passed; full regression 1638 passed / 5 skipped; final browser replay and build OK. Unsigned MAX API returned 401 and AURA stayed outside MAX styles.
+- [ ] Full Meta parity (persistent computer, mailbox, credential vault, live voice, every connector/action) needs provisioned services and live authorization; no paid provisioning, account bypass or pretend functionality. Website changes await Publish; new Android package requires a subsequent workflow run.
 ## MAX connected workspace navigation (25 Dec, current)
 - [x] Full-page Connectors with 36 options, local code-only app marks, requested-service availability, accessible compact menu with Create a space and supervised browser entry. Website/Google entries never match MCP connections; no account gates changed.
 - [x] Chromium passed real password entry, desktop 1280×1800, 890×582 and phone 390×844, menu/space account refusal, connector search and setup boundaries, browser prefill/unsigned refusal, install guidance and other MAX tabs. 46 related tests and one isolated Android-preparation test pass; workflow YAML verified; build OK. No real provider calls.
