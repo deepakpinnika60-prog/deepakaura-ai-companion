@@ -69,7 +69,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { authHeaders } from "@/lib/authHeaders";
+import { authHeaders, requireAccountHeaders } from "@/lib/authHeaders";
 import { Button } from "@/components/ui/button";
 import { DictationMic } from "@/components/DictationMic";
 import { AuraMaxBrand } from "@/components/AuraMaxBrand";
@@ -421,9 +421,13 @@ function MaxPage() {
   }, []);
   const workspace = useCallback(
     async (body: object): Promise<MaxWorkspaceData & { record?: WorkspaceRow; rule?: MaxRule }> => {
+      const headers = await requireAccountHeaders().catch((error: Error) => {
+        toast.info(error.message);
+        throw error;
+      });
       const r = await fetch("/api/max-workspace", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+        headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify(body),
       });
       const j = await r.json();
@@ -482,6 +486,7 @@ function MaxPage() {
   const [upgrade, setUpgrade] = useState<string | null>(null);
   const [ultra, setUltra] = useState(true);
   useEffect(() => {
+    if (signedIn !== true) return;
     void supabase
       .from("aura_subscriptions")
       .select("id")
@@ -491,7 +496,7 @@ function MaxPage() {
       .limit(1)
       .maybeSingle()
       .then(({ data }) => setUltra(!!data));
-  }, []);
+  }, [signedIn]);
   const [need, setNeed] = useState<string[]>([]);
   const [files, setFiles] = useState<MaxInput[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -583,9 +588,16 @@ function MaxPage() {
         if (data.session) {
           void load();
           void loadWorkspace(true);
+        } else {
+          setWorkspaceReady(true);
+          setLinksReady(true);
         }
       })
-      .catch(() => setSignedIn(false));
+      .catch(() => {
+        setSignedIn(false);
+        setWorkspaceReady(true);
+        setLinksReady(true);
+      });
     const t = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(t);
   }, [load, loadWorkspace]);
@@ -655,8 +667,11 @@ function MaxPage() {
 
   const steering = !!current && isActive(current.status);
   async function send() {
+    if (signedIn !== true) {
+      toast.info("Testing preview: starting tasks requires a verified account. Sign-in is on hold.");
+      return;
+    }
     if (
-      signedIn !== true ||
       loadError ||
       workspaceError ||
       groupingError ||
@@ -1250,23 +1265,6 @@ function MaxPage() {
         <Loader2 size={18} />
       </div>
     );
-  if (signedIn === false)
-    return (
-      <div className="max-workspace mx-signin">
-        <AuraMaxBrand size={100} />
-        <span className="mx-eyebrow">NEURON / MAX</span>
-        <h1>
-          Your ambition.
-          <br />A little more possible.
-        </h1>
-        <p>A personal workspace for research, analysis and work that moves forward.</p>
-        <Link to="/" className="mx-signin-button">
-          Continue with your AURA account
-          <ArrowRight size={17} />
-        </Link>
-        <small>One account. Your MAX tasks, kept privately.</small>
-      </div>
-    );
   return (
     <div className="max-workspace mx-app">
       <AuraUpgradeModal
@@ -1279,6 +1277,11 @@ function MaxPage() {
       />
       <aside className="mx-sidebar">{rail}</aside>
       <main className="mx-main">
+        {signedIn === false && (
+          <div role="status" className="border-b border-border bg-card px-5 py-3 text-sm text-muted-foreground">
+            Testing preview · Sign-in is on hold. Explore all tabs; starting tasks and saving work require a verified account.
+          </div>
+        )}
         <header className="mx-header">
           <Button
             variant="ghost"
@@ -1297,7 +1300,7 @@ function MaxPage() {
           <div className="mx-header-actions">
             <span className="mx-private">
               <ShieldCheck size={13} />
-              Private workspace
+              {signedIn ? "Private workspace" : "Testing preview"}
             </span>
             <Button
               variant="ghost"

@@ -1,4 +1,7 @@
 # Current completion tasks
+## Temporary login hold (25 Dec)
+- [x] Open AURA and MAX screens without sign-in; no fake account, private data access or server auth changes. Signed-in accounts retain their existing behavior.
+- [x] Chromium verified unsigned AURA entry, blocked chat submission, all five MAX tabs, blocked task start/side-chat save without API mutations, reload and phone preview. 29 targeted tests passed; current build OK, reported utils TS2554 not present in current code. Live AI/data and real signed-in flow not exercised.
 ## MAX independent app (24 Dec)
 - [x] Full independent Chat / Feed / Ideas / Goals / Library shell, original artwork, responsive side rail/bottom nav and five-section status hub; no generated media or AURA/Shadow restyling.
 - [x] Side chats, editable objectives/rules and task association in tagged existing owner-private memories records; metadata excluded from model context. No migration applied (Cloud unavailable). Linked tasks become queued only after metadata saves. Continuous messages inherit their conversation, New task detaches; bounded record/history pagination.
