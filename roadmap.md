@@ -1,4 +1,9 @@
 # Current completion tasks
+## Temporary website password gate (25 Dec)
+- [x] Server-only shared password, encrypted 24-hour versioned cookie, fail-closed missing secrets, global page/API gate and Lock; existing account/paid checks unchanged.
+- [x] Full regression: 1612 passed / 5 skipped; 11 changed-area tests passed again. Real browser verified missing-secret fail-closed, phone/no overflow, wrong password, real encrypted fixture-session unlock/reload, Lock, tamper rejection, both AURA/MAX, and unchanged account-required API denial. No paid-provider calls or real owner sign-in.
+- [ ] Owner must set OWNER_ACCESS_PASSWORD (12+ characters), then publish for the website; actual chosen-password/published flow waits on that secret.
+- [ ] Remove temporary gate after January 1, 2027 by owner request; no automatic public opening.
 ## Temporary login hold (25 Dec)
 - [x] Open AURA and MAX screens without sign-in; no fake account, private data access or server auth changes. Signed-in accounts retain their existing behavior.
 - [x] Chromium verified unsigned AURA entry, blocked chat submission, all five MAX tabs, blocked task start/side-chat save without API mutations, reload and phone preview. 29 targeted tests passed; current build OK, reported utils TS2554 not present in current code. Live AI/data and real signed-in flow not exercised.

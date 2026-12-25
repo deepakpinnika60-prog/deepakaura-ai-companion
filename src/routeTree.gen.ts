@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccessRouteImport } from './routes/access'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AppsRouteImport } from './routes/apps'
 import { Route as DesktopRouteImport } from './routes/desktop'
@@ -68,6 +69,11 @@ import { Route as ApiPublicAppsAppIdManifestDotwebmanifestRouteImport } from './
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccessRoute = AccessRouteImport.update({
+  id: '/access',
+  path: '/access',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -349,6 +355,7 @@ const ApiPublicAppsAppIdManifestDotwebmanifestRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/access': typeof AccessRoute
   '/admin': typeof AdminRoute
   '/apps': typeof AppsRoute
   '/desktop': typeof DesktopRoute
@@ -406,6 +413,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/access': typeof AccessRoute
   '/admin': typeof AdminRoute
   '/apps': typeof AppsRoute
   '/desktop': typeof DesktopRoute
@@ -464,6 +472,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/access': typeof AccessRoute
   '/admin': typeof AdminRoute
   '/apps': typeof AppsRoute
   '/desktop': typeof DesktopRoute
@@ -523,6 +532,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/access'
     | '/admin'
     | '/apps'
     | '/desktop'
@@ -580,6 +590,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/access'
     | '/admin'
     | '/apps'
     | '/desktop'
@@ -637,6 +648,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/access'
     | '/admin'
     | '/apps'
     | '/desktop'
@@ -695,6 +707,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccessRoute: typeof AccessRoute
   AdminRoute: typeof AdminRoute
   AppsRoute: typeof AppsRoute
   DesktopRoute: typeof DesktopRoute
@@ -758,6 +771,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/access': {
+      id: '/access'
+      path: '/access'
+      fullPath: '/access'
+      preLoaderRoute: typeof AccessRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -1143,6 +1163,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccessRoute: AccessRoute,
   AdminRoute: AdminRoute,
   AppsRoute: AppsRoute,
   DesktopRoute: DesktopRoute,

@@ -48,3 +48,5 @@
 - Shadow (src/lib/skycloud, desktop/) runs only in the AURA desktop bar on Gemini Live; /api/live-token adds act/execute only for paid accounts. execute uses bounded /api/sky-brain next decisions (current Gemini screenshot or native file results) and delegates writing/research/code through existing think/drafts; all steps still pass skyGuard and main-process sky-policy with one-use approvals. Stop/Pause invalidate pending plans. Native stroke is a bounded held-button path, released in finally; files organize previews top-level files, excludes private files/links, never overwrites and verifies each move. Internal routes/IPC stay stable; desktop capabilities are version-gated. Why: voice turns must not micromanage long tasks or bypass safety, and missing canvas/file primitives caused repeated slow actions. More: src/lib/skycloud/AGENTS.md.
 
 - MAX side chats/goals use owner-scoped tagged `memories` via `/api/max-workspace`; exclude metadata from model memory and queue linked tasks only after metadata saves. Keeps existing storage and engine safe.
+
+- auraAccess uses encrypted versioned cookies, not account/admin identity; remove explicitly, never by date.
