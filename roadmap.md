@@ -2,7 +2,8 @@
 ## Temporary website password gate (25 Dec)
 - [x] Server-only shared password, encrypted 24-hour versioned cookie, fail-closed missing secrets, global page/API gate and Lock; existing account/paid checks unchanged.
 - [x] Full regression: 1612 passed / 5 skipped; 11 changed-area tests passed again. Real browser verified missing-secret fail-closed, phone/no overflow, wrong password, real encrypted fixture-session unlock/reload, Lock, tamper rejection, both AURA/MAX, and unchanged account-required API denial. No paid-provider calls or real owner sign-in.
-- [ ] Owner must set OWNER_ACCESS_PASSWORD (12+ characters), then publish for the website; actual chosen-password/published flow waits on that secret.
+- [x] Owner saved OWNER_ACCESS_PASSWORD; actual saved-password unlock and Lock passed in the running preview without exposing the secret.
+- [ ] Publish for the website; published-domain unlock is not checked before publication.
 - [ ] Remove temporary gate after January 1, 2027 by owner request; no automatic public opening.
 ## Temporary login hold (25 Dec)
 - [x] Open AURA and MAX screens without sign-in; no fake account, private data access or server auth changes. Signed-in accounts retain their existing behavior.
