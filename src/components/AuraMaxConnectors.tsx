@@ -1,8 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link2, RefreshCw, Search, ShieldCheck, Loader2, ArrowLeft } from "lucide-react";
+import {
+  Link2,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Loader2,
+  ArrowLeft,
+  Plus,
+  ExternalLink,
+  Blocks,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
-import { MCP_APP_CATALOG } from "./McpApps";
+import { MAX_CONNECTOR_CATALOG, maxCustomConnection } from "@/lib/auraMaxCatalog";
 import { GoogleApps } from "./MaxExtras";
 import { authHeaders } from "@/lib/authHeaders";
 import {
@@ -23,6 +33,10 @@ export function AuraMaxConnectors() {
   const [busy, setBusy] = useState<string>();
   const [googleReady, setGoogleReady] = useState(false);
   const [googleError, setGoogleError] = useState("");
+  const [custom, setCustom] = useState(false);
+  const [customName, setCustomName] = useState("");
+  const [customUrl, setCustomUrl] = useState("");
+  const [customError, setCustomError] = useState("");
   const load = useCallback(async () => {
     setState("loading");
     setError("");
@@ -125,12 +139,12 @@ export function AuraMaxConnectors() {
       setBusy(undefined);
     }
   }
-  const app = MCP_APP_CATALOG.find((a) => a.id === selected);
+  const app = MAX_CONNECTOR_CATALOG.find((a) => a.id === selected);
   const conn = app
     ? connections.find((c) => maxConnectionUrl(c.url) === maxConnectionUrl(app.url))
     : connections.find((c) => c.id === selected);
   const connected = connections.filter((c) => c.status === "connected").length;
-  const matches = MCP_APP_CATALOG.filter(
+  const matches = MAX_CONNECTOR_CATALOG.filter(
     (a) =>
       (filter === "All" ||
         (filter === "Connected" &&
@@ -138,7 +152,7 @@ export function AuraMaxConnectors() {
             (c) => c.status === "connected" && maxConnectionUrl(c.url) === maxConnectionUrl(a.url),
           )) ||
         a.category === filter) &&
-      `${a.name} ${a.tagline}`.toLowerCase().includes(query.toLowerCase().trim()),
+      `${a.name} ${a.tagline} ${a.setup ?? ""}`.toLowerCase().includes(query.toLowerCase().trim()),
   );
   return (
     <section className="mx-connectors">
@@ -180,7 +194,64 @@ export function AuraMaxConnectors() {
           {error}
         </p>
       )}
-      {selected && (app || conn) ? (
+      {custom ? (
+        <form
+          className="mx-connector-detail"
+          onSubmit={(event) => {
+            event.preventDefault();
+            try {
+              const value = maxCustomConnection(customName, customUrl);
+              setCustomError("");
+              void change(value.name, value.url);
+            } catch (error) {
+              setCustomError(
+                error instanceof Error ? error.message : "Check the connection details.",
+              );
+            }
+          }}
+        >
+          <Button type="button" variant="ghost" onClick={() => setCustom(false)}>
+            <ArrowLeft size={15} />
+            All connectors
+          </Button>
+          <h3>Connect another app</h3>
+          <p className="mx-footnote">
+            Use a remote MCP link published by the service. You will review its sign-in permissions
+            before access is granted. Never paste a private key here.
+          </p>
+          <label className="mx-field">
+            App name
+            <input
+              aria-label="Custom app name"
+              maxLength={60}
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+            />
+          </label>
+          <label className="mx-field">
+            Official connection link
+            <input
+              aria-label="Custom connection link"
+              type="url"
+              value={customUrl}
+              onChange={(e) => setCustomUrl(e.target.value)}
+              placeholder="https://service.example/mcp"
+            />
+          </label>
+          {customError && (
+            <p role="alert" className="mx-connector-notice">
+              {customError}
+            </p>
+          )}
+          <Button
+            type="submit"
+            disabled={state !== "ready" || !!busy || !customName.trim() || !customUrl.trim()}
+          >
+            <Link2 size={15} />
+            Continue to authorization
+          </Button>
+        </form>
+      ) : selected && (app || conn) ? (
         <div className="mx-connector-detail">
           <Button variant="ghost" onClick={() => setSelected(undefined)}>
             <ArrowLeft size={15} /> All connectors
@@ -188,6 +259,20 @@ export function AuraMaxConnectors() {
           <h3>{app?.name ?? conn?.name}</h3>
           <p className="mx-footnote">{app?.about ?? "A service connected to your own account."}</p>
           <strong>{maxConnectionState(conn)}</strong>
+          {app?.setup && !conn && (
+            <p className="mx-connector-notice">{app.setup}. This is not enabled in MAX yet.</p>
+          )}
+          {app?.source && (
+            <a
+              className="mx-source-link"
+              href={app.source}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Official setup guide
+              <ExternalLink size={13} />
+            </a>
+          )}
           <p className="mx-footnote">
             MAX background tasks use read-only actions. Sending, publishing and other changes wait
             for your approval. No access is granted just by opening this screen.
@@ -204,7 +289,7 @@ export function AuraMaxConnectors() {
             </ul>
           )}
           <Button
-            disabled={state !== "ready" || !!busy}
+            disabled={state !== "ready" || !!busy || (!!app?.setup && !conn)}
             onClick={() => void change(app?.name ?? conn!.name, app?.url ?? conn!.url, conn)}
           >
             {busy ? <Loader2 size={15} className="animate-spin" /> : null}
@@ -240,6 +325,13 @@ export function AuraMaxConnectors() {
               </button>
             ))}
           </div>
+          <div className="mx-catalog-caption">
+            <span>{matches.length} options · authorization required</span>
+            <Button variant="outline" size="sm" onClick={() => setCustom(true)}>
+              <Plus size={14} />
+              Add another app
+            </Button>
+          </div>
           {(filter === "All" || filter === "Popular") && (
             <div className="mx-google-connectors">
               <h4>Email, calendar & files</h4>
@@ -269,12 +361,12 @@ export function AuraMaxConnectors() {
                   aria-label={`Manage ${a.name}`}
                 >
                   <span className="mx-connector-monogram" aria-hidden="true">
-                    {a.name.slice(0, 1)}
+                    <Blocks size={20} />
                   </span>
                   <span>
                     <strong>{a.name}</strong>
                     <span>{a.tagline}</span>
-                    <small>{maxConnectionState(c)}</small>
+                    <small>{!c && a.setup ? "Setup required" : maxConnectionState(c)}</small>
                   </span>
                   <Link2 size={15} />
                 </button>
@@ -285,7 +377,11 @@ export function AuraMaxConnectors() {
           {connections
             .filter(
               (c) =>
-                !MCP_APP_CATALOG.some((a) => maxConnectionUrl(c.url) === maxConnectionUrl(a.url)),
+                !MAX_CONNECTOR_CATALOG.some(
+                  (a) => maxConnectionUrl(c.url) === maxConnectionUrl(a.url),
+                ) &&
+                `${c.name} ${c.url}`.toLowerCase().includes(query.toLowerCase().trim()) &&
+                (filter === "All" || (filter === "Connected" && c.status === "connected")),
             )
             .map((c) => (
               <Button variant="outline" key={c.id} onClick={() => setSelected(c.id)}>

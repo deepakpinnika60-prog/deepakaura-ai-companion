@@ -1,4 +1,10 @@
 # Current completion tasks
+## MAX spacious workspace and expanded connectors (25 Dec, latest)
+- [x] Rework MAX into a spacious orange/charcoal workspace with real activity overview and direct approval/upcoming controls; preserve AURA/Shadow and password/account boundaries.
+- [x] Expand MAX-only connector options from official sources, clearly separate registration-dependent services, and add custom remote connection with validation.
+- [x] Chromium exercised actual password gate, desktop/phone, all five tabs, suggestion/unsigned refusal, direct decisions, expanded search/setup limits and custom validation; controlled account responses checked custom OAuth, disconnect failures/success, Google rows and outage refusal. Sources/limitations updated. Full regression: 1630 passed, 5 skipped; final targeted 43 passed. Build OK. Also checked current 890×582 preview menu/dialog/composer bounds.
+- [ ] Full live Muse parity waits on active Cloud/account, provider registrations and owner decision on recurring infrastructure costs; do not buy/provision services.
+
 ## MAX connector experience and Muse comparison (25 Dec)
 - [ ] Full Muse app/action parity is the owner's target. Public connector inventories conflict; exact in-app availability and account/service provisioning remain unverified. No invented integrations or purchases enabled.
 - [x] Restore original orange Bot identity in MAX, shared results and install icons; existing shared-result component uses the same identity (real share link not exercised).

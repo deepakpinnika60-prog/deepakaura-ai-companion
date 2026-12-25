@@ -65,3 +65,24 @@ Meta productivity పేజీ email organizing/sending, calendar rescheduling, 
 - Notifications/voice: existing task alerts/dictation != guaranteed proactive agent/full-duplex voice.
 
 ఈ turnలో నిజంగా మారినది: పాత orange identity, MAXలోనే existing connector management, failure/permission visibility. కొత్త external accounts provision చేయలేదు; paid provider calls చేయలేదు.
+
+## తాజా మెరుగుదల — 25 డిసెంబర్ 2026
+
+మళ్లీ చదివిన అధికారిక మూలాలు: [Muse ప్రారంభ మార్గదర్శకం](https://www.meta.com/help/superintelligence/1331373868832401/), [Connectors](https://www.meta.com/help/superintelligence/1687253048996149/), [అనుమతులు](https://www.meta.com/help/superintelligence/1385290430137537/), [ప్రత్యేక మెయిల్ చిరునామా](https://www.meta.com/help/superintelligence/1149305437517250/), [Macలో చర్యలు](https://www.meta.com/help/superintelligence/1126304576638594/), [Muse](https://muse.ai/). ఈ మూలాలు పూర్తి Muse connector inventory ఇవ్వలేదు. ఖచ్చితమైన మొత్తం సంఖ్య లేదా అన్నీ సమానంగా పనిచేస్తున్నాయనే వాదన చేయలేదు.
+
+MAX రూపాన్ని ఆరెంజ్–చార్కోల్ రంగుల్లో విస్తరించాం: పెద్ద శీర్షిక, పెద్ద రచన పెట్టె, స్పష్టమైన చాట్/Feed/Ideas/Goals/Library, నేరుగా Connectors, పెద్ద తెరలో నిజమైన loaded-task activity, decisions, upcoming repeats, recent work. Signed-out స్థితిలో గణాంకాలకు ‘—’; పని పూర్తి అయినట్టు కల్పిత సమాచారం లేదు. AURA/Shadow రూపం మార్చలేదు.
+
+MAX-only catalog: 20 ప్రస్తుత ఎంపికలకు Todoist, Intercom US, Intercom EU, Figma, Slack, Box చేర్చాం — మొత్తం 26 ఎంపికలు; అవన్నీ enable అయినవి కాదు. Todoist/Intercom తమ అధికారిక endpoints ద్వారా existing authenticated connection flow వాడతాయి. Figma client approval, Slack registered app, Box admin credentials అవసరంగా చూపించాం; అవి Connect button ద్వారా bypass కావు. Gmail/Calendar/Drive configured rows వేరు. అధికారిక HTTPS MCP linkతో మరో app చేర్చవచ్చు; keys/passwords/query parameters/local addresses తిరస్కరిస్తుంది, server host validation అలాగే ఉంటుంది.
+
+కొత్త సేవల మూలాలు:
+- [Todoist](https://developer.todoist.com/api/v1/todoist-mcp.md)
+- [Intercom US/EU](https://developers.intercom.com/docs/guides/mcp)
+- [Figma client approval](https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/)
+- [Slack registration requirement](https://docs.slack.dev/ai/slack-mcp-server/connect-to-harnesses/)
+- [Box admin setup](https://developer.box.com/guides/box-mcp/setup)
+
+ప్రస్తుత Lovable Cloud స్థితిని toolతో తనిఖీ చేశాం: నిలిపివేయబడింది. దాంతో real account authorization/private tasks/persistence పరీక్షలు జరగవు. ప్రత్యేక persistent VM, పూర్తి voice, independent mailbox, exact scheduled reminder delivery, purchases/payment cards, Muse పూర్తి connector parity పూర్తి కాలేదు. ఇవి పేరు/రూపం చేర్చి పని చేస్తున్నట్టు చెప్పలేం; provider provisioning, account/Cloud availability, cost approval మరియు నిజమైన service verification అవసరం. చెల్లింపు సేవలు ఆన్ చేయలేదు.
+
+తాజా Chromium పరీక్ష: నిజమైన saved-password gate, desktop 1280×1800, phone 390×844, అన్ని ఐదు ట్యాబ్‌లు, task suggestion, unsigned start refusal, direct decisions panel, expanded connector search, setup-required disabled state, custom unsafe-link refusal. నియంత్రిత account responsesతో connected/pending/action-permission labels, failed and successful disconnect, custom authorization popup, Google configured rows, service outage refusal పరీక్షించాం. ఇవి నిజమైన Todoist/Intercom/Google authorization విజయంగా పరిగణించకూడదు. Agent screenshotsను స్వయంగా చూసింది; బాహ్య మానవ సమీక్ష జరగలేదు. ప్రచురించిన వెబ్‌సైట్ ఈ మార్పులతో పరీక్షించలేదు.
+
+పూర్తి regression: 1,630 పాస్, 5 skipped; చివరి సంబంధిత 43 పాస్. తాజా build OK. 890×582 ప్రివ్యూలో మెనూ, connector dialog, composer bounds కూడా పాస్.

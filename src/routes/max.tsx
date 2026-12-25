@@ -669,16 +669,12 @@ function MaxPage() {
   const steering = !!current && isActive(current.status);
   async function send() {
     if (signedIn !== true) {
-      toast.info("Testing preview: starting tasks requires a verified account. Sign-in is on hold.");
+      toast.info(
+        "Starting tasks requires a verified account. Account sign-in is on hold.",
+      );
       return;
     }
-    if (
-      loadError ||
-      workspaceError ||
-      groupingError ||
-      !workspaceReady ||
-      !linksReady
-    ) {
+    if (loadError || workspaceError || groupingError || !workspaceReady || !linksReady) {
       toast.error("Wait for your workspace to load, or retry its connection.");
       return;
     }
@@ -1058,6 +1054,12 @@ function MaxPage() {
   const visibleTasks =
     groupingError || !linksReady ? [] : conversationTasks(tasks, links, conversationId);
   const active = tasks.filter((t) => isActive(t.status));
+  const finished = tasks.filter((t) => t.status === "done");
+  const upcoming = tasks.filter((t) => t.repeat && t.next_run_at);
+  const openHub = (tab: string) => {
+    setHubTab(tab);
+    setHub(true);
+  };
   const title = conversations.find((c) => c.id === conversationId)?.title ?? "Main conversation";
   async function createConversation() {
     setFresh(false);
@@ -1159,13 +1161,18 @@ function MaxPage() {
           <strong>MAX</strong>
           <small>by Neuron</small>
         </span>
-        <span className="mx-product-tag">WORKSPACE</span>
+        <span className="mx-product-tag">PERSONAL AI</span>
       </Link>
       <Button className="mx-new" variant="outline" onClick={newTask}>
         <Plus size={16} />
         New task<span>↗</span>
       </Button>
       {navigation}
+      <button type="button" className="mx-rail-connectors" onClick={() => openHub("apps")}>
+        <Link2 size={18} />
+        Connectors
+        <ChevronRight size={14} />
+      </button>
       <div className="mx-rail-divider" />
       <div className="mx-rail-caption">
         CONVERSATIONS
@@ -1279,8 +1286,12 @@ function MaxPage() {
       <aside className="mx-sidebar">{rail}</aside>
       <main className="mx-main">
         {signedIn === false && (
-          <div role="status" className="border-b border-border bg-card px-5 py-3 text-sm text-muted-foreground">
-            Testing preview · Sign-in is on hold. Explore all tabs; starting tasks and saving work require a verified account.
+          <div role="status" className="mx-account-notice">
+            <ShieldCheck size={15} />
+            <span>
+              Account sign-in is on hold. You can explore MAX; private apps, tasks and saved work
+              still require a verified account.
+            </span>
           </div>
         )}
         <header className="mx-header">
@@ -1299,12 +1310,20 @@ function MaxPage() {
             <strong>{MAX_NAV.find((x) => x.id === pane)?.label ?? "Chat"}</strong>
           </div>
           <div className="mx-header-actions">
-            <Button variant="ghost" size="icon" aria-label="Open MAX connectors" onClick={() => { setHubTab("apps"); setHub(true); }}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Open MAX connectors"
+              onClick={() => {
+                setHubTab("apps");
+                setHub(true);
+              }}
+            >
               <Link2 size={18} />
             </Button>
             <span className="mx-private">
               <ShieldCheck size={13} />
-              {signedIn ? "Private workspace" : "Testing preview"}
+              {signedIn ? "Private workspace" : "Account on hold"}
             </span>
             <Button
               variant="ghost"
@@ -1347,303 +1366,396 @@ function MaxPage() {
             </Button>
           </div>
         )}
-        <div className="mx-body">
-          <div className="mx-content" key={pane}>
-            {pane === "chat" ? (
-              <div className="mx-chat">
-                <div className="mx-chat-heading">
-                  <div>
-                    <span className="mx-eyebrow">A PLACE TO THINK & DO</span>
-                    <h2>{title}</h2>
+        <div className="mx-work-area">
+          <div className="mx-body">
+            <div className="mx-content" key={pane}>
+              {pane === "chat" ? (
+                <div className="mx-chat">
+                  <div className="mx-chat-heading">
+                    <div>
+                      <span className="mx-eyebrow">A PLACE TO THINK & DO</span>
+                      <h2>{title}</h2>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => setConversationDialog(true)}>
+                      <Plus size={14} />
+                      Side chat
+                    </Button>
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => setConversationDialog(true)}>
-                    <Plus size={14} />
-                    Side chat
-                  </Button>
-                </div>
-                {current ? (
-                  <>
-                    <div className="mx-selected-toolbar">
-                      <Button variant="ghost" size="sm" onClick={() => setSel(null)}>
-                        <ArrowLeft size={14} />
-                        Conversation
-                      </Button>
-                      <div className="mx-segment" aria-label="Progress detail">
-                        {["simple", "steps", "logs"].map((d) => (
-                          <button
-                            type="button"
-                            key={d}
-                            aria-pressed={detail === d}
-                            onClick={() => setDetail(d)}
-                          >
-                            {d}
+                  {current ? (
+                    <>
+                      <div className="mx-selected-toolbar">
+                        <Button variant="ghost" size="sm" onClick={() => setSel(null)}>
+                          <ArrowLeft size={14} />
+                          Conversation
+                        </Button>
+                        <div className="mx-segment" aria-label="Progress detail">
+                          {["simple", "steps", "logs"].map((d) => (
+                            <button
+                              type="button"
+                              key={d}
+                              aria-pressed={detail === d}
+                              onClick={() => setDetail(d)}
+                            >
+                              {d}
+                            </button>
+                          ))}
+                        </div>
+                        {isActive(current.status) ? (
+                          <>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                void taskAction(isPaused(current) ? "resume" : "pause", current.id)
+                              }
+                            >
+                              {isPaused(current) ? <Play size={13} /> : <Pause size={13} />}{" "}
+                              {isPaused(current) ? "Resume" : "Pause"}
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => void stop(current.id)}>
+                              <Square size={13} />
+                              Stop
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Share task"
+                              disabled={current.status !== "done"}
+                              onClick={() => void share(current)}
+                            >
+                              <Share2 size={15} />
+                            </Button>
+                            {current.share_id && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={async () => {
+                                  const r = await api({
+                                    action: "share",
+                                    id: current.id,
+                                    on: false,
+                                  });
+                                  if (r.ok) {
+                                    toast.success("Sharing turned off.");
+                                    void load();
+                                  } else toast.error("Couldn't stop sharing.");
+                                }}
+                              >
+                                Revoke link
+                              </Button>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Delete task"
+                              onClick={() => {
+                                if (window.confirm("Delete this task and its files?"))
+                                  void remove(current.id);
+                              }}
+                            >
+                              <Trash2 size={15} />
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                      <Thread
+                        task={current}
+                        parent={tasks.find((t) => t.id === current.parent_id) ?? null}
+                        onOpen={openTask}
+                        onSuggest={pickIdea}
+                        onRepeat={setRepeat}
+                        onLink={() => shareLink(current)}
+                        detail={detail}
+                      />
+                    </>
+                  ) : groupingError ? (
+                    <div className="mx-empty">
+                      <h3>Conversation history is temporarily unavailable</h3>
+                      <p>
+                        Your saved tasks have not changed. Retry to restore their correct
+                        conversations.
+                      </p>
+                    </div>
+                  ) : visibleTasks.length ? (
+                    <div className="mx-conversation-history">
+                      <p className="mx-history-note">
+                        <MessageSquare size={13} />
+                        Your work stays here. Open a task to see its result or add a follow-up.
+                      </p>
+                      {visibleTasks.map((t) => (
+                        <MaxTaskCard key={t.id} task={t} onOpen={openTask} />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="mx-welcome">
+                      <div className="mx-welcome-emblem">
+                        <AuraMaxBrand size={72} />
+                      </div>
+                      <span className="mx-eyebrow">YOUR PERSONAL AI WORKSPACE</span>
+                      <h1>
+                        Big ideas.
+                        <br />
+                        <span>Meet your MAX.</span>
+                      </h1>
+                      <p>
+                        A little more headspace. A lot more done.
+                        <br className="hidden sm:block" /> Research, plan and create — with your
+                        work in one place.
+                      </p>
+                      <div className="mx-starter-grid">
+                        {[
+                          {
+                            Icon: Globe,
+                            title: "Go deeper",
+                            text: "Research with sources",
+                            goal: IDEAS[5]?.g ?? "",
+                          },
+                          {
+                            Icon: BarChart3,
+                            title: "Make it add up",
+                            text: "Analyse data & create charts",
+                            goal: IDEAS[10]?.g ?? "",
+                          },
+                          {
+                            Icon: CalendarDays,
+                            title: "Clear my day",
+                            text: "Your personal morning brief",
+                            goal: IDEAS[3]?.g ?? "",
+                          },
+                        ].map((x) => (
+                          <button type="button" key={x.title} onClick={() => pickIdea(x.goal)}>
+                            <x.Icon size={19} />
+                            <strong>{x.title}</strong>
+                            <small>{x.text}</small>
+                            <ArrowRight size={14} />
                           </button>
                         ))}
                       </div>
-                      {isActive(current.status) ? (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              void taskAction(isPaused(current) ? "resume" : "pause", current.id)
-                            }
-                          >
-                            {isPaused(current) ? <Play size={13} /> : <Pause size={13} />}{" "}
-                            {isPaused(current) ? "Resume" : "Pause"}
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={() => void stop(current.id)}>
-                            <Square size={13} />
-                            Stop
-                          </Button>
-                        </>
-                      ) : (
-                        <>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Share task"
-                            disabled={current.status !== "done"}
-                            onClick={() => void share(current)}
-                          >
-                            <Share2 size={15} />
-                          </Button>
-                          {current.share_id && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={async () => {
-                                const r = await api({ action: "share", id: current.id, on: false });
-                                if (r.ok) {
-                                  toast.success("Sharing turned off.");
-                                  void load();
-                                } else toast.error("Couldn't stop sharing.");
-                              }}
-                            >
-                              Revoke link
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Delete task"
-                            onClick={() => {
-                              if (window.confirm("Delete this task and its files?"))
-                                void remove(current.id);
-                            }}
-                          >
-                            <Trash2 size={15} />
-                          </Button>
-                        </>
-                      )}
+                      <p className="mx-welcome-note">
+                        <ShieldCheck size={13} />
+                        Built around your ambition. Important actions stay in your hands.
+                      </p>
                     </div>
-                    <Thread
-                      task={current}
-                      parent={tasks.find((t) => t.id === current.parent_id) ?? null}
-                      onOpen={openTask}
-                      onSuggest={pickIdea}
-                      onRepeat={setRepeat}
-                      onLink={() => shareLink(current)}
-                      detail={detail}
-                    />
-                  </>
-                ) : groupingError ? (
-                  <div className="mx-empty">
-                    <h3>Conversation history is temporarily unavailable</h3>
-                    <p>
-                      Your saved tasks have not changed. Retry to restore their correct
-                      conversations.
-                    </p>
-                  </div>
-                ) : visibleTasks.length ? (
-                  <div className="mx-conversation-history">
-                    <p className="mx-history-note">
-                      <MessageSquare size={13} />
-                      Your work stays here. Open a task to see its result or add a follow-up.
-                    </p>
-                    {visibleTasks.map((t) => (
-                      <MaxTaskCard key={t.id} task={t} onOpen={openTask} />
+                  )}
+                </div>
+              ) : pane === "feed" ? (
+                <MaxFeed
+                  tasks={tasks}
+                  onOpen={openTask}
+                  onBrief={() => pickIdea(IDEAS[3]?.g ?? "")}
+                />
+              ) : pane === "goals" ? (
+                <MaxGoals
+                  goals={objectives}
+                  tasks={tasks}
+                  links={links}
+                  onSave={saveRecord}
+                  onDelete={deleteRecord}
+                  onOpen={openTask}
+                  onStart={(g) => {
+                    setFresh(true);
+                    setGoalId(g.id);
+                    void navigate({
+                      to: ".",
+                      search: (prev) => ({
+                        ...prev,
+                        chat: undefined,
+                        task: undefined,
+                        tab: "chat",
+                      }),
+                    });
+                    setGoal(
+                      `Help me make progress on this goal: ${g.title}\nContext: ${g.notes}\nSuggest and complete the next concrete research or planning task.`,
+                    );
+                  }}
+                />
+              ) : pane === "library" ? (
+                <MaxLibrary
+                  tasks={tasks}
+                  query={query}
+                  type={fileType}
+                  onQuery={setQuery}
+                  onType={setFileType}
+                  onOpen={openTask}
+                />
+              ) : (
+                <>
+                  <MaxSectionTitle
+                    eyebrow="A SPARK IS ALL IT TAKES"
+                    title="What could we do today?"
+                    description="Start with a direction. Make it yours. MAX does the work — you set the ambition."
+                  />
+                  <div className="mx-idea-tabs">
+                    {GROUPS.map((g) => (
+                      <button
+                        type="button"
+                        key={g.name}
+                        aria-pressed={group === g.name}
+                        onClick={() => setGroup(g.name)}
+                      >
+                        <g.Icon size={16} />
+                        {GROUP_INFO[g.name]?.label}
+                      </button>
                     ))}
                   </div>
-                ) : (
-                  <div className="mx-welcome">
-                    <div className="mx-welcome-emblem">
-                      <AuraMaxBrand size={72} />
+                  <p className="mx-idea-description">{GROUP_INFO[group]?.desc}</p>
+                  {group === "DIGITAL EMPLOYEES" ? (
+                    <EmployeeDesk onStart={pickIdea} />
+                  ) : (
+                    <div className="mx-ideas-grid">
+                      {IDEAS.filter((x) =>
+                        GROUPS.find((g) => g.name === group)?.items.includes(x.t),
+                      ).map((x, i) => {
+                        const Icon = [Globe, BarChart3, FileText, CalendarDays][i % 4] ?? Globe;
+                        return (
+                          <button
+                            type="button"
+                            key={x.t}
+                            className="mx-idea-card"
+                            onClick={() => pickIdea(x.g)}
+                          >
+                            <span className="mx-idea-number">0{i + 1}</span>
+                            <Icon size={26} />
+                            <h2>{x.t}</h2>
+                            <p>{IDEA_SUBTITLE[x.t]}</p>
+                            <span className="mx-idea-cta">
+                              Make this yours
+                              <ArrowRight size={16} />
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
-                    <span className="mx-eyebrow">YOUR IDEAS. IN GOOD HANDS.</span>
-                    <h1>
-                      Less busywork.
-                      <br />
-                      <span>More possibility.</span>
-                    </h1>
-                    <p>
-                      Find the answer. Make the plan. Bring an idea to life.
-                      <br className="hidden sm:block" /> Tell MAX what matters — it will work on the
-                      next step.
-                    </p>
-                    <div className="mx-starter-grid">
-                      {[
-                        {
-                          Icon: Globe,
-                          title: "Go deeper",
-                          text: "Research with sources",
-                          goal: IDEAS[5]?.g ?? "",
-                        },
-                        {
-                          Icon: BarChart3,
-                          title: "Make it add up",
-                          text: "Analyse data & create charts",
-                          goal: IDEAS[10]?.g ?? "",
-                        },
-                        {
-                          Icon: CalendarDays,
-                          title: "Clear my day",
-                          text: "Your personal morning brief",
-                          goal: IDEAS[3]?.g ?? "",
-                        },
-                      ].map((x) => (
-                        <button type="button" key={x.title} onClick={() => pickIdea(x.goal)}>
-                          <x.Icon size={19} />
-                          <strong>{x.title}</strong>
-                          <small>{x.text}</small>
-                          <ArrowRight size={14} />
-                        </button>
-                      ))}
-                    </div>
-                    <p className="mx-welcome-note">
-                      <ShieldCheck size={13} />
-                      You stay in control of actions. MAX handles the research.
-                    </p>
-                  </div>
-                )}
-              </div>
-            ) : pane === "feed" ? (
-              <MaxFeed
-                tasks={tasks}
-                onOpen={openTask}
-                onBrief={() => pickIdea(IDEAS[3]?.g ?? "")}
-              />
-            ) : pane === "goals" ? (
-              <MaxGoals
-                goals={objectives}
-                tasks={tasks}
-                links={links}
-                onSave={saveRecord}
-                onDelete={deleteRecord}
-                onOpen={openTask}
-                onStart={(g) => {
-                  setFresh(true);
-                  setGoalId(g.id);
-                  void navigate({
-                    to: ".",
-                    search: (prev) => ({ ...prev, chat: undefined, task: undefined, tab: "chat" }),
-                  });
-                  setGoal(
-                    `Help me make progress on this goal: ${g.title}\nContext: ${g.notes}\nSuggest and complete the next concrete research or planning task.`,
-                  );
-                }}
-              />
-            ) : pane === "library" ? (
-              <MaxLibrary
-                tasks={tasks}
-                query={query}
-                type={fileType}
-                onQuery={setQuery}
-                onType={setFileType}
-                onOpen={openTask}
-              />
-            ) : (
-              <>
-                <MaxSectionTitle
-                  eyebrow="A SPARK IS ALL IT TAKES"
-                  title="What could we do today?"
-                  description="Start with a direction. Make it yours. MAX does the work — you set the ambition."
-                />
-                <div className="mx-idea-tabs">
-                  {GROUPS.map((g) => (
+                  )}
+                </>
+              )}
+              {tasks.length > 0 && (
+                <div className="mx-history-more">
+                  <small>Showing {tasks.length} saved tasks</small>
+                  {hasMoreTasks && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={loadingMore}
+                      onClick={() => void loadMoreTasks()}
+                    >
+                      {loadingMore ? <Loader2 size={14} /> : <History size={14} />}Load older tasks
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+            {pane === "chat" && (
+              <div className="mx-composer-dock">
+                {goalId && (
+                  <div className="mx-goal-context">
+                    <Target size={13} />
+                    Working toward {objectives.find((g) => g.id === goalId)?.title ?? "your goal"}
                     <button
                       type="button"
-                      key={g.name}
-                      aria-pressed={group === g.name}
-                      onClick={() => setGroup(g.name)}
+                      aria-label="Remove goal context"
+                      onClick={() => setGoalId(null)}
                     >
-                      <g.Icon size={16} />
-                      {GROUP_INFO[g.name]?.label}
+                      <X size={13} />
                     </button>
-                  ))}
-                </div>
-                <p className="mx-idea-description">{GROUP_INFO[group]?.desc}</p>
-                {group === "DIGITAL EMPLOYEES" ? (
-                  <EmployeeDesk onStart={pickIdea} />
-                ) : (
-                  <div className="mx-ideas-grid">
-                    {IDEAS.filter((x) =>
-                      GROUPS.find((g) => g.name === group)?.items.includes(x.t),
-                    ).map((x, i) => {
-                      const Icon = [Globe, BarChart3, FileText, CalendarDays][i % 4] ?? Globe;
-                      return (
-                        <button
-                          type="button"
-                          key={x.t}
-                          className="mx-idea-card"
-                          onClick={() => pickIdea(x.g)}
-                        >
-                          <span className="mx-idea-number">0{i + 1}</span>
-                          <Icon size={26} />
-                          <h2>{x.t}</h2>
-                          <p>{IDEA_SUBTITLE[x.t]}</p>
-                          <span className="mx-idea-cta">
-                            Make this yours
-                            <ArrowRight size={16} />
-                          </span>
-                        </button>
-                      );
-                    })}
                   </div>
                 )}
-              </>
-            )}
-            {tasks.length > 0 && (
-              <div className="mx-history-more">
-                <small>Showing {tasks.length} saved tasks</small>
-                {hasMoreTasks && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={loadingMore}
-                    onClick={() => void loadMoreTasks()}
-                  >
-                    {loadingMore ? <Loader2 size={14} /> : <History size={14} />}Load older tasks
-                  </Button>
-                )}
+                {composer}
+                <div className="mx-composer-caption">
+                  <span>
+                    <span className="mx-status-dot" />
+                    Background work. Clear progress.
+                  </span>
+                  <span>Results can be imperfect. Check important details.</span>
+                </div>
               </div>
             )}
           </div>
-          {pane === "chat" && (
-            <div className="mx-composer-dock">
-              {goalId && (
-                <div className="mx-goal-context">
-                  <Target size={13} />
-                  Working toward {objectives.find((g) => g.id === goalId)?.title ?? "your goal"}
-                  <button
-                    type="button"
-                    aria-label="Remove goal context"
-                    onClick={() => setGoalId(null)}
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              )}
-              {composer}
-              <div className="mx-composer-caption">
-                <span>
-                  <span className="mx-status-dot" />
-                  Background work. Clear progress.
-                </span>
-                <span>Results can be imperfect. Check important details.</span>
+          <aside className="mx-overview" aria-label="Workspace overview">
+            <div className="mx-overview-title">
+              <span className="mx-eyebrow">THE BIG PICTURE</span>
+              <h2>Your workspace</h2>
+              <p>
+                {signedIn
+                  ? "A clear view of your loaded work."
+                  : "Your work appears after account sign-in."}
+              </p>
+            </div>
+            <div className="mx-overview-stats">
+              <div>
+                <strong>{signedIn ? active.length : "—"}</strong>
+                <span>In progress</span>
+              </div>
+              <div>
+                <strong>{signedIn ? finished.length : "—"}</strong>
+                <span>Completed</span>
               </div>
             </div>
-          )}
+            <button
+              type="button"
+              className="mx-overview-action"
+              onClick={() => openHub("approvals")}
+            >
+              <ShieldCheck size={20} />
+              <span>
+                <strong>Your decisions</strong>
+                <small>Review proposed actions</small>
+              </span>
+              <ArrowRight size={15} />
+            </button>
+            <button
+              type="button"
+              className="mx-overview-action"
+              onClick={() => openHub("upcoming")}
+            >
+              <CalendarDays size={20} />
+              <span>
+                <strong>On the horizon</strong>
+                <small>
+                  {signedIn ? `${upcoming.length} scheduled reruns` : "Repeats & goal dates"}
+                </small>
+              </span>
+              <ArrowRight size={15} />
+            </button>
+            <section className="mx-overview-recent">
+              <h3>Recent work</h3>
+              {tasks.length ? (
+                tasks.slice(0, 3).map((t) => (
+                  <button type="button" key={t.id} onClick={() => openTask(t.id)}>
+                    <span className="mx-status-dot" />
+                    <span>
+                      <strong>{employeeLabel(t.goal)}</strong>
+                      <small>{statusWord(t.status)}</small>
+                    </span>
+                    <ChevronRight size={14} />
+                  </button>
+                ))
+              ) : (
+                <p>
+                  No tasks to show yet.
+                  <br />
+                  Start with an idea that matters to you.
+                </p>
+              )}
+            </section>
+            <div className="mx-overview-connect">
+              <Blocks size={24} />
+              <h3>Bring your apps along.</h3>
+              <p>Find context across your connected accounts. Choose what MAX can access.</p>
+              <Button variant="outline" onClick={() => openHub("apps")}>
+                Explore connectors
+                <ArrowRight size={15} />
+              </Button>
+            </div>
+            <button type="button" className="mx-overview-memory" onClick={() => openHub("memory")}>
+              <Sparkles size={16} />
+              Make MAX more yours
+              <ArrowRight size={14} />
+            </button>
+          </aside>
         </div>
         <div className="mx-mobile-nav">{navigation}</div>
       </main>
