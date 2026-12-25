@@ -6,6 +6,14 @@ export const MAX_RULE_PREFIX = "[MAX Rule] ";
 export const workspaceRecordSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("conversation"), title: z.string().trim().min(1).max(120) }),
   z.object({
+    kind: z.literal("employee"),
+    employeeId: z.enum(["ecommerce", "recruitment", "support", "sdr", "finance", "travel", "marketing", "logistics"]),
+    config: z.object({
+      business: z.string().max(200), systems: z.string().max(200),
+      limit: z.string().max(200), rules: z.string().max(200), autopilot: z.boolean(),
+    }),
+  }),
+  z.object({
     kind: z.literal("reminder"),
     title: z.string().trim().min(1).max(200),
     dueAt: z.string().datetime(),
@@ -39,6 +47,7 @@ export type WorkspaceRow = WorkspaceRecord & { id: string; created_at: string };
 export type MaxConversation = Extract<WorkspaceRow, { kind: "conversation" }>;
 export type MaxObjective = Extract<WorkspaceRow, { kind: "goal" }>;
 export type MaxReminder = Extract<WorkspaceRow, { kind: "reminder" }>;
+export type MaxEmployeeSetup = Extract<WorkspaceRow, { kind: "employee" }>;
 export type MaxTaskLink = Extract<WorkspaceRow, { kind: "link" }>;
 export type MaxRule = { id: string; text: string; created_at: string };
 export type MaxWorkspaceData = { records: WorkspaceRow[]; rules: MaxRule[]; hasMore: boolean };

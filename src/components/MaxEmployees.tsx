@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { CYCLE, cycleDone, EMPLOYEES, employeeGoal, type Employee, type EmployeeConfig, type EmployeeId, type Handoff } from "@/lib/maxEmployees";
 import { MaxEmployeeArtwork } from "@/components/MaxEmployeeArtwork";
 import { MaxWebRun } from "@/components/MaxWebRun";
+import type { MaxEmployeeSetup, WorkspaceRecord } from "@/lib/auraMaxWorkspace";
 
 export const EMPLOYEE_ICON: Record<EmployeeId, typeof Globe> = {
   ecommerce: ShoppingBag, recruitment: UserSearch, support: Headphones, sdr: Target, finance: Receipt, travel: Plane, marketing: Megaphone, logistics: Truck,
@@ -15,18 +16,39 @@ const tone = (i: number) => (i % 3 === 0 ? "text-aura" : i % 3 === 1 ? "text-max
 const field = "w-full rounded-md border border-border bg-background px-3 py-2 text-xs outline-none placeholder:text-muted-foreground focus:border-aura/60";
 
 /** The eight Digital Employees: pick a role, set it up once, then hand it a task in the composer. */
-export function EmployeeDesk({ onStart }: { onStart: (goal: string) => void }) {
+export function EmployeeDesk({ onStart, setups, canSave, onSave }: {
+  onStart: (goal: string) => void;
+  setups: MaxEmployeeSetup[];
+  canSave: boolean;
+  onSave: (record: WorkspaceRecord, id?: string) => Promise<boolean>;
+}) {
   const [sel, setSel] = useState<EmployeeId>("ecommerce");
   const [cfg, setCfg] = useState<EmployeeConfig>({});
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const saved = setups.find((s) => s.employeeId === sel);
   const e = EMPLOYEES.find((x) => x.id === sel)!;
   useEffect(() => {
-    try { setCfg(JSON.parse(localStorage.getItem(`max-employee-${sel}`) ?? "{}") as EmployeeConfig); } catch { setCfg({}); }
-  }, [sel]);
-  const update = (k: keyof EmployeeConfig, v: string | boolean) => setCfg((c) => {
-    const next = { ...c, [k]: typeof v === "string" ? v.slice(0, 200) : v };
-    try { localStorage.setItem(`max-employee-${sel}`, JSON.stringify(next)); } catch { /* storage off */ }
-    return next;
-  });
+    setCfg(saved?.config ?? {});
+    setDirty(false);
+  }, [sel, saved]);
+  const update = (k: keyof EmployeeConfig, v: string | boolean) => {
+    setDirty(true);
+    setCfg((c) => ({ ...c, [k]: typeof v === "string" ? v.slice(0, 200) : v }));
+  };
+  async function saveSetup() {
+    if (!canSave || saving) return;
+    setSaving(true);
+    try {
+      const ok = await onSave({ kind: "employee", employeeId: sel, config: {
+        business: cfg.business ?? "", systems: cfg.systems ?? "", limit: cfg.limit ?? "",
+        rules: cfg.rules ?? "", autopilot: cfg.autopilot === true,
+      } }, saved?.id);
+      if (ok) { setDirty(false); toast.success("Employee preferences saved to your private workspace."); }
+      else toast.error("Preferences weren't saved. Your draft is still here.");
+    } catch { toast.error("Preferences weren't saved. Your draft is still here."); }
+    finally { setSaving(false); }
+  }
   const Icon = EMPLOYEE_ICON[e.id];
   const idx = EMPLOYEES.indexOf(e);
   return (
@@ -35,7 +57,7 @@ export function EmployeeDesk({ onStart }: { onStart: (goal: string) => void }) {
         {EMPLOYEES.map((x, i) => {
           const I = EMPLOYEE_ICON[x.id];
           return (
-            <Button key={x.id} variant="ghost" role="option" aria-selected={sel === x.id} onClick={() => setSel(x.id)}
+            <Button key={x.id} variant="ghost" role="option" disabled={saving} aria-selected={sel === x.id} onClick={() => setSel(x.id)}
               className={`max-employee h-auto flex-col items-start gap-2 whitespace-normal rounded-lg border p-3 text-left ${sel === x.id ? "border-aura/70 bg-aura/10" : "border-border bg-card"}`}>
               <span className={`max-employee-art ${tone(i)}`}><MaxEmployeeArtwork id={x.id} /></span>
               <span className="flex w-full items-center gap-2"><span className={`flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background ${tone(i)}`}><I className="!h-4 !w-4" /></span><span className="max-label ml-auto opacity-60">0{i + 1}</span></span>
@@ -69,8 +91,9 @@ export function EmployeeDesk({ onStart }: { onStart: (goal: string) => void }) {
         <p className="mt-3 flex items-start gap-1.5 text-[12px] text-muted-foreground"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-aura" />Always asks you before {e.approvals}.</p>
 
         <details className="max-emp-more group mt-5 border-t border-border pt-4">
-          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium"><Settings2 className="h-4 w-4 text-aura" />Personalise (optional)<span className="ml-auto text-[11px] font-normal text-muted-foreground">{cfg.autopilot ? "Autopilot on · " : ""}saved on this device</span><ChevronDown className="h-4 w-4 text-muted-foreground transition group-open:rotate-180" /></summary>
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium"><Settings2 className="h-4 w-4 text-aura" />Personalise (optional)<span className="ml-auto text-[11px] font-normal text-muted-foreground">{cfg.autopilot ? "Autopilot on · " : ""}{dirty ? "Unsaved draft" : saved ? "Private workspace" : "Not saved"}</span><ChevronDown className="h-4 w-4 text-muted-foreground transition group-open:rotate-180" /></summary>
           <div className="mt-4">
+          <fieldset disabled={saving}>
           <div className="grid gap-2 sm:grid-cols-2">
             <input aria-label="Business or account name" className={field} placeholder="Business / account (e.g. Pinnika Stores)" value={cfg.business ?? ""} onChange={(x) => update("business", x.target.value)} />
             <input aria-label="Systems you use" className={field} placeholder={`Systems you use (e.g. ${e.platforms.slice(0, 2).join(", ")})`} value={cfg.systems ?? ""} onChange={(x) => update("systems", x.target.value)} />
@@ -82,6 +105,11 @@ export function EmployeeDesk({ onStart }: { onStart: (goal: string) => void }) {
             <span><span className="flex items-center gap-1.5 text-[13px] font-medium"><Zap className="h-3.5 w-3.5 text-aura" />Autopilot</span>
               <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">When the work is done, email the people you name in the task straight away — no tap needed. Payments, bookings, website submits and anyone else still wait for you.</span></span>
           </label>
+          <Button className="mt-3" disabled={!canSave || !dirty || saving} onClick={() => void saveSetup()}>
+            {saving && <Loader2 className="h-4 w-4" />}Save employee preferences
+          </Button>
+          {!canSave && <p className="mt-2 text-xs text-muted-foreground">A verified account and fully loaded Cloud workspace are required to save. Load remaining items in Activity; drafts aren't stored on this device.</p>}
+          </fieldset>
           </div>
         </details>
 

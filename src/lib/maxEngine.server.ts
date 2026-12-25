@@ -12,6 +12,7 @@ import { isSelfRow, LESSON_TAG, MAX_LESSONS, MAX_SKILLS, parseReflection, parseS
 import { employeeOf, employeePlan, employeeReport, guardHandoffs, QUEUE_PROMPT, splitHandoffs, withVerifyStep } from "@/lib/maxEmployees";
 import { taskReportState } from "./auraTaskCompletion";
 import { excludesWebResearch } from "./auraRequestPolicy";
+import { maxPreferenceContext } from "./auraMaxPreferences.server";
 
 const LEASE_MS = 4 * 60_000;
 
@@ -79,6 +80,7 @@ async function claim(id: string): Promise<Row | null> {
 /** Everything every step should know besides the notes: earlier result, AURA memories, steering, files. */
 async function taskContext(row: Row) {
   const sb = await admin();
+  const preferences = await maxPreferenceContext(sb, row.user_id);
   let earlier = "";
   if (row.parent_id) {
     const { data } = await sb.from("max_tasks").select("goal,result,user_id").eq("id", row.parent_id).maybeSingle();
@@ -89,7 +91,7 @@ async function taskContext(row: Row) {
   }
   let memory = "";
   try {
-    const { data } = await sb.from("memories").select("content").eq("user_id", row.user_id).not("content", "like", "[MAX Workspace] %").order("created_at", { ascending: false }).limit(200);
+    const { data } = await sb.from("memories").select("content").eq("user_id", row.user_id).not("content", "like", "[MAX Workspace] %").not("content", "like", "[MAX Rule] %").order("created_at", { ascending: false }).limit(200);
     const { selectMemories } = await import("@/lib/memoryEngine");
     const picked = selectMemories((data ?? []).map((m) => m.content).filter((c) => !c.startsWith("[Project Brain:") && !isSelfRow(c)), row.goal, 20);
     if (picked.length) memory = `\nWHAT MAX KNOWS ABOUT THE USER (from AURA memory — use only when relevant, never reveal it unasked):\n${picked.map((m) => `- ${m}`).join("\n").slice(0, 2500)}`;
@@ -126,7 +128,7 @@ async function taskContext(row: Row) {
     const hits = await deepRetrieve(sb, row.user_id, modeOf(row.goal).text || row.goal, 6, true);
     if (hits.length) library = `\nFROM THE USER'S DOCUMENT LIBRARY (exact passages from their own files — quote names, numbers and dates exactly, cite as [name §n], and prefer these over the web for anything about the user's own business, policies or records):\n${hits.map((h) => `[${h.source}]\n${h.content}`).join("\n---\n").slice(0, 9000)}`;
   } catch { library = ""; }
-  return { ctx: `${earlier}${brain}${self}${memory}${library}${files}${steerText(arr<MaxNote>(row.notes))}`, inputs };
+  return { ctx: `${earlier}${brain}${self}${memory}${library}${files}${preferences}${steerText(arr<MaxNote>(row.notes))}`, inputs };
 }
 
 async function research(step: MaxStep, goal: string, ctx: string, userId: string): Promise<string> {

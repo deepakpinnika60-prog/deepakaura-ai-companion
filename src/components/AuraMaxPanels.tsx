@@ -40,6 +40,7 @@ import {
 } from "@/lib/auraMaxWorkspace";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { maxFeedPulse } from "@/lib/auraMaxFeed";
 
 export function MaxSectionTitle({
   eyebrow,
@@ -128,16 +129,20 @@ export function MaxFeed({
   tasks,
   onOpen,
   onBrief,
+  goals,
+  links,
+  onGoals,
+  loaded,
 }: {
   tasks: AuraMaxTask[];
   onOpen: (id: string) => void;
   onBrief: () => void;
+  goals: MaxObjective[];
+  links: MaxTaskLink[];
+  onGoals: () => void;
+  loaded: boolean;
 }) {
-  const live = tasks.filter((t) => isActive(t.status));
-  const done = tasks.filter((t) => t.status === "done");
-  const attention = tasks.filter(
-    (t) => t.status === "failed" || splitHandoffs(t.result ?? "").actions.length > 0,
-  );
+  const { live, done, attention, upcoming, objectives } = maxFeedPulse(tasks, goals, links, new Date());
   return (
     <>
       <MaxSectionTitle
@@ -156,11 +161,23 @@ export function MaxFeed({
             <div key={String(label)}>
               <Icon size={18} />
               <span>{String(label)}</span>
-              <strong>{String(value)}</strong>
+              <strong>{loaded ? String(value) : "—"}</strong>
             </div>
           );
         })}
       </div>
+      {!loaded && <p className="mx-footnote" role="status">Saved activity isn't available yet. Counts are not a claim that your workspace is empty.</p>}
+      {objectives.length > 0 && <section className="mx-panel-section" aria-label="Goals needing attention">
+        <h2>Keep your goals moving</h2>
+        {objectives.map(({ goal, overdue, tasks: linked }) => <div className="mx-upcoming" key={goal.id}>
+          <Target size={20} /><div><strong>{goal.title}</strong><small>{overdue ? "Past target date" : "Target today"} · {goal.target} · {linked.filter((t) => t.status === "done").length} completed linked tasks · goal completion is your decision</small></div>
+          <Button variant="ghost" onClick={onGoals}>Review goal<ArrowRight size={15} /></Button>
+        </div>)}
+      </section>}
+      {upcoming.length > 0 && <section className="mx-panel-section" aria-label="Scheduled work">
+        <h2>Coming back for you</h2>
+        {upcoming.map((t) => <div className="mx-upcoming" key={t.id}><CalendarDays size={20} /><div><strong>{employeeLabel(t.goal)}</strong><small>{t.repeat} · {new Date(t.next_run_at ?? "").toLocaleString()} · requires active Cloud</small></div><Button variant="ghost" aria-label={`Review scheduled task ${employeeLabel(t.goal)}`} onClick={() => onOpen(t.id)}>Review<ArrowRight size={15} /></Button></div>)}
+      </section>}
       <div className="mx-brief-card">
         <div className="mx-icon-box">
           <CalendarDays size={24} />
@@ -199,8 +216,8 @@ export function MaxFeed({
           done.map((t) => <MaxTaskCard key={t.id} task={t} onOpen={onOpen} />)
         ) : (
           <MaxEmpty
-            title="Your feed starts with your first task"
-            text="Finished work appears here. A morning brief runs only when you ask or schedule it."
+            title={loaded ? "Your feed starts with your first task" : "Your saved feed needs an account"}
+            text={loaded ? "Finished work appears here. A morning brief runs only when you ask or schedule it." : "Sign in with a verified account when Cloud is active to load your saved work. Nothing has been removed."}
           />
         )}
       </section>

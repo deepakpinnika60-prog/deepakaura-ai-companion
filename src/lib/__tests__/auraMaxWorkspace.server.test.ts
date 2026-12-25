@@ -38,6 +38,26 @@ function fixture(response: { data: unknown; error: unknown }) {
   };
 }
 describe("MAX owner-scoped workspace API", () => {
+  it("saves employee settings under the verified owner without requiring a new table", async () => {
+    const record = { kind: "employee" as const, employeeId: "finance" as const, config: { business: "Neuron", systems: "Sheets", limit: "", rules: "తెలుగు", autopilot: false } };
+    const row = { id: item, content: encodeWorkspace(record), created_at: "today" };
+    const f = fixture({data: row, error: null});
+    const response = await workspaceRequest(f.user, {op: "save", record});
+    expect(response.status).toBe(200);
+    expect(f.q["insert"]).toHaveBeenCalledWith({user_id: uid, content: row.content});
+    expect((await response.json()).record).toMatchObject(record);
+  });
+  it("cannot convert one employee's settings to another employee", async () => {
+    const config = {business: "", systems: "", limit: "", rules: "", autopilot: false};
+    const f = fixture({data: {id: item, content: encodeWorkspace({kind: "employee", employeeId: "finance", config}), created_at: "today"}, error: null});
+    expect((await workspaceRequest(f.user, {op: "save", id: item, record: {kind: "employee", employeeId: "travel", config}})).status).toBe(400);
+    expect(f.q["update"]).not.toHaveBeenCalled();
+  });
+  it("rejects malformed and oversized employee settings before storage", async () => {
+    const f = fixture({data: null, error: null});
+    expect((await workspaceRequest(f.user, {op: "save", record: {kind: "employee", employeeId: "unknown", config: {rules: "x".repeat(201)}}})).status).toBe(400);
+    expect(f.from).not.toHaveBeenCalled();
+  });
   it("rejects malformed input before touching storage", async () => {
     const f = fixture({ data: null, error: null });
     expect(

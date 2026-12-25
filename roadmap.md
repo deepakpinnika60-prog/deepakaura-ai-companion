@@ -1,4 +1,10 @@
 # Current completion tasks
+## MAX non-Cloud gap closure (25 Dec, latest request)
+- [x] Employee preferences use owner-private existing workspace records, explicit save, retained failed drafts, bounded validated settings and account/load guards. No new table or device storage.
+- [x] MAX working rules load independently of fact ranking for every engine step; bounded owner-only reads fail closed before model calls. General AURA facts exclude MAX rules on this path.
+- [x] Personal Feed shows loaded active goal deadlines and valid scheduled work, links back to Goals/task details, distinguishes unavailable counts/history from empty records and never completes a goal automatically.
+- [x] Full regression 1672 passed / 5 skipped; final changed-area 61 passed including two subsequent Feed tests. Three password-gated desktop/compact/phone browser replays passed; Android preparation passed; latest platform build OK. Real providers and live storage were not exercised.
+- [ ] Live persistence, real providers/voice/connectors and device installation await available Cloud/accounts/services. Full Muse parity is not certified; no paid services, credential vault or persistent desktop provisioned.
 ## MAX remaining implementation and verification (25 Dec, current)
 - [x] Private timed reminders use existing Cloud workspace storage: future-time validation, owner read/cron due processing, compare-and-set, Upcoming/Feed, edit/complete/cancel and regression tests. No new paid scheduler or device-only storage.
 - [x] MAX voice entry uses existing Live transport and quota/auth checks, server-locked MAX identity without action tools, explicit Start consent, mute/speaker/interrupt/end/cleanup and reviewed transcript handoff; startup cancellation and stale callback tests passed.

@@ -1624,7 +1624,7 @@ function MaxPage() {
                 </div>
               ) : pane === "feed" ? (
                 <>
-                  <MaxFeed tasks={tasks} onOpen={openTask} onBrief={() => pickIdea(IDEAS[3]?.g ?? "")} />
+                  <MaxFeed tasks={tasks} goals={objectives} links={links} loaded={signedIn === true && workspaceReady && !workspaceError && !loadError} onGoals={() => setPane("goals")} onOpen={openTask} onBrief={() => pickIdea(IDEAS[3]?.g ?? "")} />
                   <AuraMaxReminders reminders={records.filter((r): r is MaxReminder => r.kind === "reminder")} signedIn={signedIn === true} onSave={saveRecord} onDelete={deleteRecord} />
                 </>
               ) : pane === "goals" ? (
@@ -1683,7 +1683,7 @@ function MaxPage() {
                   </div>
                   <p className="mx-idea-description">{GROUP_INFO[group]?.desc}</p>
                   {group === "DIGITAL EMPLOYEES" ? (
-                    <EmployeeDesk onStart={pickIdea} />
+                    <EmployeeDesk onStart={pickIdea} setups={records.filter((r) => r.kind === "employee")} canSave={signedIn === true && workspaceReady && !workspaceMore && !workspaceError} onSave={saveRecord} />
                   ) : (
                     <div className="mx-ideas-grid">
                       {IDEAS.filter((x) =>

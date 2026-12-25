@@ -123,6 +123,8 @@ export async function workspaceRequest(user: RequestUser, raw: unknown): Promise
     )
       return Response.json({ error: "Workspace item not found." }, { status: 404 });
     prior = decodeWorkspace(data);
+    if (body.op === "save" && body.record.kind === "employee" && prior?.kind === "employee" && body.record.employeeId !== prior.employeeId)
+      return Response.json({ error: "An employee setup cannot change its employee." }, { status: 400 });
     if (
       (body.op === "save" && prior?.kind !== body.record.kind) ||
       (body.op === "rule" && !data.content.startsWith(MAX_RULE_PREFIX))
