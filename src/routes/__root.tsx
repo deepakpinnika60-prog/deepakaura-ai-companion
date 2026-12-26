@@ -1,6 +1,4 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { getAuraAccess } from "@/lib/auraAccess.functions";
-import { AuraAccessLock } from "@/components/AuraAccessLock";
 import { MaintenanceBanner } from "@/components/MaintenanceBanner";
 import {
   Outlet,
@@ -9,7 +7,6 @@ import {
   useRouter,
   HeadContent,
   Scripts,
-  redirect,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "sonner";
@@ -79,11 +76,6 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  beforeLoad: async ({ location }) => {
-    if (location.pathname === "/access") return;
-    const access = await getAuraAccess();
-    if (!access.unlocked) throw redirect({ to: "/access" });
-  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -155,7 +147,6 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
-      <AuraAccessLock />
       <MaintenanceBanner />
       <Toaster position="top-center" theme="dark" richColors />
     </QueryClientProvider>

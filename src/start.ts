@@ -1,4 +1,3 @@
-import { setResponseHeader } from "@tanstack/react-start/server";
 import { createStart, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
@@ -26,27 +25,7 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
-const accessMiddleware = createMiddleware().server(async ({ next, request }) => {
-  const { accessExemptPath, accessStatus } = await import("./lib/auraAccess.server");
-  const path = new URL(request.url).pathname;
-  if (accessExemptPath(path)) return next();
-  const status = await accessStatus();
-  if (!status.unlocked) {
-    if (path.startsWith("/api/"))
-      return Response.json(
-        { error: "Unlock the website first." },
-        { status: 401, headers: { "Cache-Control": "no-store" } },
-      );
-    return new Response(null, {
-      status: 302,
-      headers: { Location: "/access", "Cache-Control": "no-store" },
-    });
-  }
-  setResponseHeader("Cache-Control", "private, no-store");
-  return next();
-});
-
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [errorMiddleware, accessMiddleware],
+  requestMiddleware: [errorMiddleware],
 }));

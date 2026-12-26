@@ -1,4 +1,4 @@
-"""Repeatable MAX browser checks. Requires the real access password in the environment; account/provider responses are controlled fixtures, never live delivery evidence."""
+"""Normal account entry and MAX regression. All signed-in data/provider responses are isolated fixtures, never real account or delivery evidence."""
 import asyncio, os, json, base64, time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -17,42 +17,43 @@ async def main():
   page.on('pageerror',lambda e:errors.append(str(e)))
   try:
    await page.goto('http://localhost:8080/max',wait_until='domcontentloaded')
-   await expect(page.get_by_role('button',name='Unlock website',exact=True)).to_be_enabled()
-   await page.get_by_label('Access password',exact=True).fill(os.environ['OWNER_ACCESS_PASSWORD'])
-   await page.get_by_role('button',name='Unlock website',exact=True).click()
-   await expect(page.get_by_role('heading',name='Hi, I’m MAX.',exact=True)).to_be_visible()
-   await page.get_by_role('button',name='Talk to MAX',exact=True).click()
-   await expect(page.get_by_role('dialog')).to_be_visible()
-   await page.keyboard.press('Escape')
-   print('PASS: initial voice opens')
+   await expect(page.get_by_role('link',name='Continue with your AURA account',exact=True)).to_be_visible()
    for width,height in [(1280,1800),(890,582),(390,844)]:
     await page.set_viewport_size({'width':width,'height':height})
-    nav=page.get_by_role('navigation',name='MAX navigation',exact=True).filter(visible=True)
-    for name in ['Feed','Ideas','Goals','Library','Main chat']:
-     await nav.get_by_role('link',name=name,exact=True).click()
-     await expect(nav.get_by_role('link',name=name,exact=True)).to_have_attribute('aria-current','page')
-    await page.get_by_role('button',name='Talk to MAX',exact=True).click()
-    await expect(page.get_by_role('dialog')).to_be_visible()
-    await expect(page.get_by_role('button',name='Start voice',exact=True)).to_be_disabled()
-    await page.keyboard.press('Escape')
-    await expect(page.get_by_role('dialog')).to_have_count(0)
-    await nav.get_by_role('link',name='Feed',exact=True).click()
-    await expect(page.get_by_text("Saved activity isn't available yet. Counts are not a claim that your workspace is empty.",exact=True)).to_be_visible()
-    await page.get_by_role('button',name='New reminder',exact=True).click()
-    await page.get_by_label('Reminder title',exact=True).fill('తెలుగు review')
-    await page.get_by_label('Reminder date and time',exact=True).fill('2099-01-01T12:00')
-    await expect(page.get_by_role('button',name='Save reminder',exact=True)).to_be_disabled()
-    await page.keyboard.press('Escape')
-    await expect(page.get_by_role('dialog')).to_have_count(0)
+    await expect(page.get_by_role('link',name='Continue with your AURA account',exact=True)).to_be_visible()
+    await expect(page.get_by_role('textbox',name='Task for MAX',exact=True)).to_have_count(0)
     assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'horizontal overflow'
-    await page.screenshot(path=str(ROOT/f'unsigned-{width}.png'))
+    await page.screenshot(path=str(ROOT/f'normal-entry-{width}.png'))
+   await page.get_by_role('link',name='Continue with your AURA account',exact=True).click()
+   await expect(page.get_by_role('heading',name='Sign in to AURA',exact=True)).to_be_visible()
+   await expect(page.get_by_role('button',name='Sign in with Google',exact=True)).to_be_visible()
+   await ctx.route('**/auth/v1/**',lambda route:route.fulfill(status=400,json={'error':'invalid_grant','error_description':'Controlled invalid credentials'}))
+   await page.get_by_role('textbox',name='Email address',exact=True).fill('fixture@example.test')
+   await page.get_by_role('button',name='Show password',exact=True).click()
+   await page.get_by_role('textbox',name='Password',exact=True).fill('fixture-not-a-real-password')
+   await page.get_by_role('button',name='Continue',exact=True).click()
+   await expect(page.get_by_text('Controlled invalid credentials',exact=True)).to_be_visible()
+   await expect(page.get_by_role('heading',name='Sign in to AURA',exact=True)).to_be_visible()
+   await page.get_by_role('button',name='Sign up',exact=True).click()
+   await expect(page.get_by_role('heading',name='Create your account',exact=True)).to_be_visible()
+   await expect(page.get_by_role('button',name='Sign up with Google',exact=True)).to_be_visible()
+   await page.get_by_role('textbox',name='Email address',exact=True).fill('fixture@example.test')
+   await page.get_by_role('textbox',name='Password',exact=True).fill('fixture-not-a-real-password')
+   await ctx.route('**/api/auth-otp',lambda route:route.fulfill(status=503,json={'error':'Controlled signup service unavailable'}))
+   await page.get_by_role('button',name='Create account',exact=True).click()
+   await expect(page.get_by_text('Controlled signup service unavailable',exact=True)).to_be_visible()
+   await page.get_by_role('button',name='Sign in',exact=True).click()
+   await expect(page.get_by_role('heading',name='Sign in to AURA',exact=True)).to_be_visible()
+   print('PASS: signup entry and controlled login/signup failure remain usable; no account created')
+   await page.goto('http://localhost:8080/access',wait_until='domcontentloaded')
+   await expect(page.get_by_role('heading',name='Sign in to AURA',exact=True)).to_be_visible()
+   assert page.url.rstrip('/')=='http://localhost:8080','legacy gate must redirect to account entry'
    for endpoint in ['/api/max','/api/max-workspace','/api/live-token']:
     response=await ctx.request.post('http://localhost:8080'+endpoint,data={})
     assert response.status==401,(endpoint,response.status)
-   print('PASS: actual gate, unsigned APIs, five tabs, reminders, voice, desktop/compact/phone; no live provider calls')
+   print('PASS: normal entry, legacy redirect and unsigned APIs on desktop/compact/phone; no live provider calls')
    # Separate controlled UI fixture. Every data/provider request is intercepted; fake token never leaves this sandbox.
    fixtures=await browser.new_context(viewport={'width':1280,'height':1800},reduced_motion='reduce')
-   await fixtures.add_cookies(await ctx.cookies())
    fp=await fixtures.new_page(); fp.on('pageerror',lambda e:errors.append(str(e)))
    calls=[]; history_bad=True
    async def rest(route):
@@ -71,7 +72,7 @@ async def main():
    await fixtures.route('**/auth/v1/**',lambda route:route.fulfill(status=200,json={'id':UID,'email':'fixture@example.com'}))
    await fixtures.route('**/api/max-workspace',workspace)
    await fixtures.route('**/api/max',api)
-   await fp.goto('http://localhost:8080/access',wait_until='domcontentloaded')
+   await fp.goto('http://localhost:8080/',wait_until='domcontentloaded')
    host=urlparse(os.environ.get('VITE_SUPABASE_URL') or os.environ['SUPABASE_URL']).hostname
    key='sb-'+host.split('.')[0]+'-auth-token'
    enc=lambda x:base64.urlsafe_b64encode(json.dumps(x).encode()).decode().rstrip('=')
@@ -79,6 +80,20 @@ async def main():
    token=enc({'alg':'HS256','typ':'JWT'})+'.'+enc({'sub':UID,'exp':exp,'aud':'authenticated','role':'authenticated'})+'.fixture-invalid-signature'
    session={'access_token':token,'refresh_token':'fixture-not-a-real-token','expires_at':exp,'expires_in':7200,'token_type':'bearer','user':{'id':UID,'email':'fixture@example.com','aud':'authenticated','role':'authenticated','app_metadata':{},'user_metadata':{},'created_at':'2026-12-25T00:00:00Z'}}
    await fp.evaluate('([key,value])=>localStorage.setItem(key,value)',[key,json.dumps(session)])
+   await fp.goto('http://localhost:8080/max?task='+TID,wait_until='domcontentloaded')
+   await expect(fp.get_by_role('button',name='Talk to MAX',exact=True)).to_be_visible()
+   await fp.get_by_role('button',name='Talk to MAX',exact=True).click()
+   await expect(fp.get_by_role('dialog')).to_be_visible()
+   await fp.keyboard.press('Escape')
+   await expect(fp.get_by_role('dialog')).to_have_count(0)
+   for width,height in [(1280,1800),(890,582),(390,844)]:
+    await fp.set_viewport_size({'width':width,'height':height})
+    nav=fp.get_by_role('navigation',name='MAX navigation',exact=True).filter(visible=True)
+    for name in ['Feed','Ideas','Goals','Library','Main chat']:
+     await nav.get_by_role('link',name=name,exact=True).click()
+     await expect(nav.get_by_role('link',name=name,exact=True)).to_have_attribute('aria-current','page')
+    assert await fp.evaluate('document.documentElement.scrollWidth <= innerWidth'),'signed-in overflow'
+   await fp.set_viewport_size({'width':1280,'height':1800})
    await fp.goto('http://localhost:8080/max?task='+TID,wait_until='domcontentloaded')
    queue=fp.get_by_role('region',name='Ready for your approval',exact=True)
    await expect(queue).to_be_visible()

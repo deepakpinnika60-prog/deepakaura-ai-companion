@@ -1,4 +1,8 @@
 # Current completion tasks
+## Restore normal account entry before source transfer (26 Dec)
+- [x] Remove temporary password middleware, root gate, lock control and secret-dependent helpers; retain /access as a permanent redirect to normal entry. Restore AURA login/sign-up and MAX account entry without rolling back MAX features or changing Cloud data/provider settings.
+- [x] Chromium verified normal AURA sign-in/sign-up, controlled account/signup failure, legacy /access redirect, signed-out MAX account entry and API 401, signed-in fixture five-tab/voice/approval flows at 1280×1800, 890×582 and 390×844, and AURA isolation. Full regression: 1708 passed / 5 skipped; platform build OK. No real account/provider sign-in or delivery claimed.
+- [ ] New-account live sign-in and saved data require that destination’s own active Cloud, account/provider configuration and secrets; copying code does not transfer these.
 ## MAX hard failure and concurrency verification (25 Dec, latest request)
 - [x] Approval value identity preserves edits/decisions through parent refreshes; synchronous send lock, failure-closed history/retry, stale task/history cancellation, explicit uncertain outcomes and batch-stop rules. Gmail task-card sends reserve the same owner/task/address history as fallback mail; unknown results retain their guard. No real mail sent.
 - [x] Shared actual-instant schedule ordering across Feed, Upcoming and overview; timezone offsets, invalid dates, ties, 350-generation ancestry/cycles and multilingual/corrupt records tested. Rapid tab navigation no longer closes newly opened MAX voice through a delayed effect; explicit navigation closes it.
@@ -45,8 +49,8 @@
 - [x] Server-only shared password, encrypted 24-hour versioned cookie, fail-closed missing secrets, global page/API gate and Lock; existing account/paid checks unchanged.
 - [x] Full regression: 1612 passed / 5 skipped; 11 changed-area tests passed again. Real browser verified missing-secret fail-closed, phone/no overflow, wrong password, real encrypted fixture-session unlock/reload, Lock, tamper rejection, both AURA/MAX, and unchanged account-required API denial. No paid-provider calls or real owner sign-in.
 - [x] Owner saved OWNER_ACCESS_PASSWORD; actual saved-password unlock and Lock passed in the running preview without exposing the secret.
-- [ ] Publish for the website; published-domain unlock is not checked before publication.
-- [ ] Remove temporary gate after January 1, 2027 by owner request; no automatic public opening.
+- [x] Superseded on 26 Dec: owner requested removal before source transfer; no password unlock publication needed.
+- [x] Owner explicitly requested early removal on 26 Dec; normal account access restored.
 ## Temporary login hold (25 Dec)
 - [x] Open AURA and MAX screens without sign-in; no fake account, private data access or server auth changes. Signed-in accounts retain their existing behavior.
 - [x] Chromium verified unsigned AURA entry, blocked chat submission, all five MAX tabs, blocked task start/side-chat save without API mutations, reload and phone preview. 29 targeted tests passed; current build OK, reported utils TS2554 not present in current code. Live AI/data and real signed-in flow not exercised.

@@ -27,6 +27,7 @@ import { retrieveKnowledge, ingestKnowledgeText } from "@/lib/rag.functions";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AuraLogo, AuraWordmark } from "@/components/AuraMark";
+import { AuraLogin } from "@/components/AuraLogin";
 import { AdminPage } from "./admin";
 import { IntelligentBlock, IntelligentPending, hasIntelligent, splitIntelligent } from "@/components/IntelligentUI";
 import { encodeWav } from "@/lib/wav";
@@ -207,8 +208,11 @@ function JarvisPage() {
   /** Returns true when a guest may send; otherwise opens the sign-in modal. */
   const guestGate = useCallback(() => {
     if (userRef.current) return true;
-    toast.info("Testing preview: sign-in is on hold. AI chat and account actions need a verified account.");
-    return false;
+    const n = readGuestCount();
+    if (n >= GUEST_LIMIT) { setAuthOpen(true); return false; }
+    try { localStorage.setItem(GUEST_COUNT_KEY, String(n + 1)); } catch { /* noop */ }
+    setGuestCount(n + 1);
+    return true;
   }, []);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -1798,8 +1802,9 @@ function JarvisPage() {
   if (!pinChecked) return null;
   if (pinEnabled && !pinUnlocked) return <PinLockGate onUnlock={() => setPinUnlocked(true)} />;
   if (!authReady) return null;
-  // Temporary screen preview only: keep user/userRef null and all server checks intact.
-  const viewUser = user ?? { name: "Testing preview", email: "", avatarUrl: null };
+  // Signed-out visitors use the normal account entry, never a placeholder identity.
+  if (!user) return <AuraLogin key={authMode} initialMode={authMode} />;
+  const viewUser = user;
 
   function restoreChat(item: HistoryItem) {
     const full = item.messages;
@@ -1829,11 +1834,6 @@ function JarvisPage() {
 
   return (
     <div id="aura-main" className={`${artifactsOpen && messages.length ? "aura-has-artifacts" : ""} relative w-full overflow-hidden text-foreground lg:pl-[264px] ${messages.length === 0 ? "h-[100dvh]" : "min-h-screen"}`}>
-      {!user && (
-        <div role="status" className="fixed right-3 top-3 z-[60] max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-card/95 px-4 py-2 text-xs text-foreground shadow-sm">
-          Testing preview · Sign-in is on hold. Account actions are unavailable.
-        </div>
-      )}
       {!user && guestCount >= GUEST_LIMIT - 2 && guestCount < GUEST_LIMIT && (
         <div className="fixed left-1/2 top-3 z-[60] -translate-x-1/2 rounded-full border border-border bg-card/90 px-3 py-1 text-xs text-muted-foreground backdrop-blur">
           {GUEST_LIMIT - guestCount} free {GUEST_LIMIT - guestCount === 1 ? "message" : "messages"} left
@@ -1842,11 +1842,7 @@ function JarvisPage() {
       {authOpen && !user && (
         <div className="fixed inset-0 z-[200] overflow-y-auto bg-background/95 backdrop-blur" role="dialog" aria-modal="true">
           <button type="button" aria-label="Close" onClick={() => setAuthOpen(false)} className="fixed right-4 top-4 z-[210] rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground hover:bg-accent">✕</button>
-          <div className="mx-auto max-w-md px-6 pt-24 text-center">
-            <h2 className="text-xl font-semibold">Sign-in is temporarily on hold</h2>
-            <p className="mt-3 text-muted-foreground">You can explore the screens without an account. Private data, AI services and saved work still require a verified account.</p>
-            <Button className="mt-6" onClick={() => setAuthOpen(false)}>Continue exploring</Button>
-          </div>
+          <AuraLogin key={authMode} initialMode={authMode} />
         </div>
       )}
       {/* Cosmic navy backdrop + dune horizon */}

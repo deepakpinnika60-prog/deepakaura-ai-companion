@@ -696,7 +696,7 @@ function MaxPage() {
   const steering = !!current && isActive(current.status);
   async function send() {
     if (signedIn !== true) {
-      toast.info("Starting tasks requires a verified account. Account sign-in is on hold.");
+      toast.info("Sign in with your AURA account to start MAX tasks.");
       return;
     }
     if (loadError || workspaceError || groupingError || !workspaceReady || !linksReady) {
@@ -1330,6 +1330,19 @@ function MaxPage() {
         <Loader2 size={18} />
       </div>
     );
+  if (signedIn === false)
+    return (
+      <div className="max-workspace mx-signin">
+        <AuraMaxBrand size={100} />
+        <span className="mx-eyebrow">NEURON / MAX</span>
+        <h1>Your ambition.<br />A little more possible.</h1>
+        <p>A personal workspace for research, analysis and work that moves forward.</p>
+        <Link to="/" className="mx-signin-button">
+          Continue with your AURA account<ArrowRight size={17} />
+        </Link>
+        <small>One account. Your MAX tasks, kept privately.</small>
+      </div>
+    );
   return (
     <div className="max-workspace mx-app" data-pane={pane}>
       <AuraUpgradeModal
@@ -1342,15 +1355,6 @@ function MaxPage() {
       />
       <aside className="mx-sidebar">{rail}</aside>
       <main className="mx-main">
-        {signedIn === false && (
-          <div role="status" className="mx-account-notice">
-            <ShieldCheck size={15} />
-            <span>
-              Account sign-in is on hold. You can explore MAX; private apps, tasks and saved work
-              still require a verified account.
-            </span>
-          </div>
-        )}
         <header className="mx-header">
           <Button
             variant="ghost"
@@ -1393,7 +1397,7 @@ function MaxPage() {
             </Button>
             <span className="mx-private">
               <ShieldCheck size={13} />
-              {signedIn ? "Private workspace" : "Account on hold"}
+              Private workspace
             </span>
             <Button
               variant="ghost"

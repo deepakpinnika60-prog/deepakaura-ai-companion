@@ -49,4 +49,4 @@
 
 - MAX side chats/goals use owner-scoped tagged `memories` via `/api/max-workspace`; exclude metadata from model memory and queue linked tasks only after metadata saves. Keeps existing storage and engine safe.
 
-- auraAccess uses encrypted versioned cookies, not account/admin identity; remove explicitly, never by date.
+- AURA/MAX use normal accounts, not the retired shared-password gate; retain server bearer checks.
